@@ -17,7 +17,7 @@ def test_avec_une_meteo_ideale_la_frequence_suit_la_saison():
     pied-de-mouton (jusqu'au 15 novembre à 46° N), jamais hors saison, de moins en moins en
     décembre."""
     serie = {"debut": "2025-01-01", "altitude": 300.0,
-             "precipitation_sum": np.full(365, 4.0, dtype=np.float32),
+             "precipitation_sum": np.full(365, 8.0, dtype=np.float32),
              "temperature_2m_min": np.full(365, 5.0, dtype=np.float32),
              "soil_temperature_0_to_7cm_mean": np.full(365, 10.0, dtype=np.float32)}
     pied = next(e for e in E.ESPECES if e.code == "pied_de_mouton")

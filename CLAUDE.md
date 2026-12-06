@@ -73,7 +73,9 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   personnel à 50 m, non indexé » du 2026-10-31)** : une carte publique à 50 m enverrait tout le
   monde aux mêmes coins. Le site est indexé (`pages.INDEXER`, `robots.txt`, plan du site) et la
   carte de tous est en ZONES de 5 × 5 cases (`zones.py` → `data/zones/<bloc>.png`) : par espèce,
-  l'habitat le PLUS FAVORABLE de la zone (forêts hors urbain et zones protégées), l'altitude et
+  le HAUT de la distribution de l'habitat de la zone (`config.HAUT_ZONE`, 80e centile au rang le plus
+  proche, `modele.haut_par_groupe`, depuis le 2026-12-06 ; le maximum d'avant colorait presque toute
+  la forêt ; forêts hors urbain et zones protégées), l'altitude et
   l'ensoleillement moyens, deux drapeaux ; le navigateur y multiplie la saison et la météo
   (`modele.js`, `cases.habitat`, test Python/JS). Jamais rien de plus fin en clair : les couches
   a, b, d des blocs sont chiffrées chaque nuit (`chiffre.py`, AES-256-GCM, clé PBKDF2 du secret
@@ -267,8 +269,8 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   (`data/vue`, comme la carte de l'accueil et « Que chercher ici ? ») puis de 4,6 km au zoom 7 (`CARRES_FINS`,
   `data/vue_fine`, `export_france.VUE_FINE`), rien sous `carre_min_km2` de forêt (5 % du carré) ;
   les espèces des prés gardent leurs communes ; Leaflet choisit ses tuiles au zoom ARRONDI et les
-  retire au zoom exact : les seuils suivent le zoom arrondi ; du zoom 8 à 10,5, l'aperçu de 1,15 km, la MEILLEURE case de chaque
-  pixel (`export_france.Apercu`, la règle des zones ; la moyenne diluée d'avant foncissait d'un
+  retire au zoom exact : les seuils suivent le zoom arrondi ; du zoom 8 à 10,5, l'aperçu de 1,15 km, le haut de distribution
+  de chaque pixel (`export_france.Apercu`, la règle des zones, `HAUT_ZONE` ; la moyenne diluée d'avant foncissait d'un
   coup au zoom 11) ; dès le zoom 11 (`DETAIL`), les zones de 250 m, pour tous ; avec la carte fine,
   les cases de 50 m dès le zoom 13 seulement (`FIN`, `carte.casesA`, décision du 2026-11-08 : du pixel
   de 1,15 km à la case de 50 m d'un coup, l'écart était trop grand ; chaque niveau fait ~4-5 pixels à
@@ -351,6 +353,21 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   `a-propos.html` (test).
 
 ## Calcul
+
+- **Contre l'optimisme (2026-12-06)**, quatre règles mycologiques, pas un réglage sur les
+  observations (mesuré avant : l'habitat du cèpe ≥ 0,40 sur 85 % de la forêt). Dans `especes.py` :
+  (1) une forêt en mélange (codes 1, 7, 12) vaut au plus `MELANGE` (60 %) de la meilleure essence
+  pure qu'elle peut contenir (`plafonner_melanges`, qui ne fait que baisser) : on ne sait pas si
+  l'essence hôte y est ; (2) le relief (`RELIEF_*`, `modele.position_relief`/`facteur_relief`,
+  `positionRelief` en JS) : l'altitude de la case moins la moyenne à 5 cases autour, calculée
+  dans le bloc (coupée au bord) ; une crête ou une bosse (+8 à +40 m) descend jusqu'à 0,6, sol vite
+  sec ; un creux n'est pas récompensé ; (3) l'épisode (`EPISODE_*`) : le facteur « episode » monte de
+  8 à 20 mm sur la plus grosse pluie de 3 jours de la fenêtre de l'espèce (champ
+  `episode_<jmin>_<jmax>_<k>` de l'export, `modele.episode_pluie`) : des petites pluies qui
+  s'additionnent ne déclenchent pas une pousse ; (4) zones et aperçu au 80e centile (plus haut).
+  La validation publie `part_fond_pour_80` (part des forêts témoins retenues pour couvrir 80 % des
+  cas : plus bas = moins optimiste), affichée sur `validation.html`. Climatologie et validation à
+  refaire depuis le poste après ce changement.
 
 - **Couche « d » des blocs** (`sol.py`, ajoutée après coup par `sol.yml`, d'emblée par
   `france.construire_bloc`) : bits 0-6 = pH du sol × 10 (SoilGrids, copie versionnée

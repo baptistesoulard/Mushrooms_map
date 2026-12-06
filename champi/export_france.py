@@ -55,7 +55,7 @@ from . import pages_mois
 from . import prairies
 from . import redaction
 from . import saison_typique
-from .config import DATA, PAS_FIN, RACINE, SITE, SITE_DATA
+from .config import DATA, HAUT_ZONE, PAS_FIN, RACINE, SITE, SITE_DATA
 from .export import ECHELLE, HORS_FORET, JOURS_FUTURS, TRANCHE_M, ecrire_png
 from .france import BLOC, COTE, ECHANTILLON, Bloc
 from .grille import Grille, lonlat_vers_merc
@@ -93,6 +93,31 @@ class Echantillon:
     commune: np.ndarray
     departement: np.ndarray       # rang dans la liste des départements
     ph: np.ndarray                # pH du sol × 10 (0 = inconnu, ou release d'avant la couche « d »)
+    relief: np.ndarray            # hauteur au-dessus du voisinage (m, `modele.position_relief`)
+
+
+def relief_echantillon(lat: np.ndarray, lon: np.ndarray, noms_blocs) -> np.ndarray:
+    """La position dans le relief de chaque case de l'échantillon, lue sur le bloc entier (couche
+    « a ») : `modele.position_relief` a besoin du voisinage, que l'échantillon n'a pas. 0 pour une
+    case dont le bloc manque (ni crête ni creux : le facteur vaut 1)."""
+    from .france import ALTITUDE_DECALAGE
+    x, y = lonlat_vers_merc(lon, lat)
+    bx, by = np.floor(x / COTE).astype(np.int64), np.floor(y / COTE).astype(np.int64)
+    col = np.clip(np.floor((x - bx * COTE) / PAS_FIN).astype(np.int64), 0, BLOC - 1)
+    lig = np.clip(np.floor(((by + 1) * COTE - y) / PAS_FIN).astype(np.int64), 0, BLOC - 1)
+    cle = bx * 100000 + by
+    sortie = np.zeros(len(lat), dtype=np.float32)
+    ordre = np.argsort(cle, kind="stable")
+    debuts = np.flatnonzero(np.r_[True, cle[ordre][1:] != cle[ordre][:-1]])
+    for a, b in zip(debuts, np.r_[debuts[1:], len(ordre)]):
+        sel = ordre[a:b]
+        chemin = HABITAT / "blocs" / f"{bx[sel[0]]}_{by[sel[0]]}_a.png"
+        if not chemin.exists():
+            continue
+        px = np.asarray(Image.open(chemin).convert("RGB"), dtype=np.int32)
+        alt = ((px[..., 0] << 8) | px[..., 1]) - ALTITUDE_DECALAGE
+        sortie[sel] = M.position_relief(alt)[lig[sel], col[sel]]
+    return sortie
 
 
 def charger_habitat() -> tuple[dict, list[dict], list[dict], Echantillon]:
@@ -113,6 +138,7 @@ def charger_habitat() -> tuple[dict, list[dict], list[dict], Echantillon]:
         essence=e["essence"], ouverte=e["ouverte"], roche=e["roche"], protege=e["protege"],
         commune=e["commune"], departement=dep_de_commune[e["commune"]],
         ph=e["ph"] if "ph" in e else np.zeros(len(e["lat"]), dtype=np.uint8),
+        relief=relief_echantillon(e["lat"].astype(np.float64), e["lon"].astype(np.float64), index["blocs"]),
     )
     departements = [{"code": d} for d in deps]
     return index, communes, departements, ech
@@ -136,7 +162,8 @@ def charger_pres(communes: list[dict], departements: list[dict]) -> tuple[Echant
     zero = np.zeros(n, dtype=np.uint8)
     pres = Echantillon(lat=z["lat"], lon=z["lon"], altitude=z["altitude"], ensoleillement=np.zeros(n, np.float32),
                        pente=zero, essence=zero, ouverte=zero.astype(bool), roche=zero, protege=zero.astype(bool),
-                       commune=z["commune"], departement=dep_de_commune[z["commune"]], ph=zero)
+                       commune=z["commune"], departement=dep_de_commune[z["commune"]], ph=zero,
+                       relief=np.zeros(n, np.float32))
     return pres, z["milieu"]
 
 
@@ -158,6 +185,9 @@ def champs_du_jour(meteo: Meteo, k0: int) -> dict[str, np.ndarray]:
         for k in range(JOURS_FUTURS):
             kk = k0 + k
             sortie[f"pluie_{jmin}_{jmax}_{k}"] = meteo.pluie[kk - jmax:kk - jmin + 1].sum(axis=0)
+    for fenetre in fenetres_de_pluie():                 # le plus gros épisode de chaque fenêtre
+        for k in range(JOURS_FUTURS):
+            sortie[f"episode_{fenetre[0]}_{fenetre[1]}_{k}"] = M.episode_pluie(fenetre, k0 + k, meteo.pluie)
     for k in range(JOURS_FUTURS):
         sortie[f"tsol_{k}"] = meteo.tsol_mer[k0 + k - 7:k0 + k].mean(axis=0)
     for d in range(PREMIER_GEL, JOURS_FUTURS):
@@ -189,6 +219,11 @@ class CalculChamps:
                 self._gel[d] = t < E.GEL_SEUIL
             gel += self._gel[d]
         return pluie, tsol, gel
+
+    def episode(self, esp: E.Espece, k: int) -> np.ndarray:
+        """Le plus gros épisode de pluie de la fenêtre (mm), interpolé comme le cumul."""
+        jmin, jmax = esp.pluie_jours
+        return self._v(f"episode_{jmin}_{jmax}_{k}")
 
 
 def ecrire_meteo_blocs(champs: dict, meteo: Meteo, noms_blocs) -> list[str]:
@@ -258,8 +293,9 @@ def table_communes(codes: np.ndarray) -> np.ndarray:
 
 
 class Apercu:
-    """La meilleure case de l'échantillon par pixel de 1,15 km (hors zones protégées) : la règle des
-    zones de 250 m (`zones.py`, l'habitat le plus favorable de la zone), pour qu'en zoomant les
+    """Un haut de distribution (`config.HAUT_ZONE`, le maximum jusqu'au 2026-12-06) des cases de
+    l'échantillon par pixel de 1,15 km (hors zones protégées) : la règle des zones de 250 m
+    (`zones.py`), pour qu'en zoomant les
     couleurs s'affinent sans changer de ton. Jusqu'au 2026-11-07, la moyenne réduite là où la forêt
     est clairsemée : plus pâle, la carte foncissait d'un coup au passage aux zones."""
 
@@ -274,9 +310,8 @@ class Apercu:
         self.vide = np.bincount(self.pixel[self.libre], minlength=self.nb) == 0
 
     def image(self, indice: np.ndarray) -> np.ndarray:
-        meilleur = np.zeros(self.nb)
-        np.maximum.at(meilleur, self.pixel[self.libre], indice[self.libre])
-        code = np.clip(np.round(meilleur * ECHELLE), 0, ECHELLE).astype(np.uint8)
+        haut = M.haut_par_groupe(self.pixel[self.libre], indice[self.libre], self.nb, HAUT_ZONE)
+        code = np.clip(np.round(haut * ECHELLE), 0, ECHELLE).astype(np.uint8)
         return np.where(self.vide, HORS_FORET, code).astype(np.uint8).reshape(self.grille.ny, self.grille.nx)
 
 
@@ -553,7 +588,7 @@ def exporter(meteo: Meteo | None = None) -> dict:
         if foret:
             e_, calc, surf, selections = ech, calcul, km2, par_dep
             habitat = M.facteur_habitat(esp, ech.essence, ech.ouverte, ech.roche, ech.altitude, ech.pente, ech.lat,
-                                        ph=ech.ph)
+                                        ph=ech.ph, relief=ech.relief)
         else:
             e_, calc, surf, selections = pres, calcul_pres, km2_pres, par_dep_pres
             habitat = M.facteur_habitat_pre(esp, milieux, pres.altitude, pres.lat)
@@ -563,7 +598,7 @@ def exporter(meteo: Meteo | None = None) -> dict:
             jour = meteo.dates[k0 + k]
             saison = M.facteur_saison(esp, jour, e_.lat)
             pluie, tsol, gel = calc.entrees(esp, k)
-            facteurs = M.facteurs_meteo(esp, pluie, tsol, gel)
+            facteurs = M.facteurs_meteo(esp, pluie, tsol, gel, calc.episode(esp, k))
             ind = M.indice(habitat, saison, facteurs)
             if foret:
                 image = apercu.image(ind)

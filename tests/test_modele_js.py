@@ -36,7 +36,7 @@ for (const esp of f.regles.especes) {
   res[esp.code] = f.jours.map((j) => f.cases.map((c) => {
     const r = M.evaluer(esp, c, meteo, j, f.regles.communs);
     const p = r.parts;
-    ecartParts = Math.max(ecartParts, Math.abs(p.essence * p.sol * p.altitude * p.pente * p.ouverte - r.habitat));
+    ecartParts = Math.max(ecartParts, Math.abs(p.essence * p.sol * p.altitude * p.pente * p.relief * p.ouverte - r.habitat));
     return r.indice;
   }));
   bloc[esp.code] = f.jours.map((j) => Array.from(M.indices(esp, prep, meteo, j, f.regles.communs)));
@@ -52,6 +52,8 @@ def _fixture(rng, debut: date, lat0: float):
     for jmin, jmax in fenetres_de_pluie():
         for k in range(JOURS_FUTURS):
             champs[f"pluie_{jmin}_{jmax}_{k}"] = rng.integers(0, 900, (12, 15))
+        for k in range(JOURS_FUTURS):
+            champs[f"episode_{jmin}_{jmax}_{k}"] = rng.integers(0, 400, (12, 15))
     for k in range(JOURS_FUTURS):
         champs[f"tsol_{k}"] = rng.integers(20, 260, (12, 15))
     for d in range(PREMIER_GEL, JOURS_FUTURS):
@@ -66,6 +68,8 @@ def _fixture(rng, debut: date, lat0: float):
         "ouverte": rng.random(n) < 0.2, "roche": rng.integers(0, 4, n).astype(np.uint8),
         # pH × 10 du sol, 0 (inconnu) une fois sur cinq : la roche reprend alors la main.
         "ph": np.where(rng.random(n) < 0.2, 0, rng.integers(35, 85, n)).astype(np.uint8),
+        # Hauteur au-dessus du voisinage (m) : creux, replats et crêtes.
+        "relief": rng.uniform(-60, 60, n).astype(np.float32),
     }
     jours = [debut + timedelta(days=k) for k in range(JOURS_FUTURS)]
     return lats, lons, champs, cases, jours
@@ -85,11 +89,12 @@ def test_navigateur_egal_export(tmp_path, debut, lat0, sol_ph):
     attendu = {}
     for esp in especes:
         hab = M.facteur_habitat(esp, c["essence"], c["ouverte"], c["roche"], c["altitude"], c["pente"], c["lat"],
-                                ph=c["ph"])
+                                ph=c["ph"], relief=c["relief"])
         attendu[esp.code] = []
         for k, jour in enumerate(jours):
             pluie, tsol, gel = calcul.entrees(esp, k)
-            ind = M.indice(hab, M.facteur_saison(esp, jour, c["lat"]), M.facteurs_meteo(esp, pluie, tsol, gel))
+            ind = M.indice(hab, M.facteur_saison(esp, jour, c["lat"]),
+                           M.facteurs_meteo(esp, pluie, tsol, gel, calcul.episode(esp, k)))
             attendu[esp.code].append(ind)
 
     regles = E.en_json()
@@ -157,7 +162,7 @@ def test_zones_navigateur_egal_python(tmp_path):
         for k, jour in enumerate(jours):
             pluie, tsol, gel = calcul.entrees(esp, k)
             attendu[esp.code].append(M.indice(habitat[esp.code], M.facteur_saison(esp, jour, c["lat"]),
-                                              M.facteurs_meteo(esp, pluie, tsol, gel)))
+                                              M.facteurs_meteo(esp, pluie, tsol, gel, calcul.episode(esp, k))))
     regles = E.en_json()
     regles["especes"] = [e for e in regles["especes"] if e["milieu"] == "foret"]
     entree = {
@@ -180,3 +185,27 @@ def test_zones_navigateur_egal_python(tmp_path):
             np.testing.assert_allclose(obtenu["bloc"][code][k], ind, atol=2e-4, err_msg=f"{code}, jour {k} (bloc)")
             n_positifs += int((ind > 0.01).sum())
     assert n_positifs > 10
+
+
+COUREUR_RELIEF = """
+import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const [, , modele, entree, sortie] = process.argv;
+const M = await import(pathToFileURL(modele).href);
+const f = JSON.parse(readFileSync(entree, "utf8"));
+writeFileSync(sortie, JSON.stringify(Array.from(M.positionRelief(Float64Array.from(f.alt), f.n, f.communs))));
+"""
+
+
+def test_relief_navigateur_egal_python(tmp_path):
+    """La position dans le relief (crêtes), bords du bloc compris : la même en Python et en JS."""
+    rng = np.random.default_rng(5)
+    n = 40
+    alt = (rng.normal(0, 30, (n, n)).cumsum(0).cumsum(1) / 10 + 800).round()
+    (tmp_path / "entree.json").write_text(json.dumps({"alt": alt.ravel().tolist(), "n": n,
+                                                      "communs": E.en_json()["communs"]}))
+    (tmp_path / "coureur.mjs").write_text(COUREUR_RELIEF)
+    subprocess.run([NODE, str(tmp_path / "coureur.mjs"), str(SITE / "modele.js"), str(tmp_path / "entree.json"),
+                    str(tmp_path / "sortie.json")], check=True)
+    js = np.array(json.loads((tmp_path / "sortie.json").read_text())).reshape(n, n)
+    np.testing.assert_allclose(js, M.position_relief(alt), atol=1e-3)

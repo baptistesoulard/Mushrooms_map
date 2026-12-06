@@ -33,7 +33,8 @@ def test_geometrie():
     assert tailles[-1] == BLOC - (Z.N - 1) * Z.ZONE == 7
 
 
-def test_habitat_le_plus_favorable_de_la_zone():
+def test_habitat_haut_de_distribution_de_la_zone():
+    """Le quantile HAUT_ZONE des cases boisées libres de la zone, relief compris (depuis le 2026-12-06)."""
     rng = np.random.default_rng(3)
     a, b, c, d, lat = _bloc(rng)
     c[:10, :10, 2] = 1                                  # une zone protégée en coin
@@ -42,15 +43,18 @@ def test_habitat_le_plus_favorable_de_la_zone():
     assert plans.shape == (Z.PLANS, Z.N, Z.N) and plans.dtype == np.uint8
     essence = a[..., 2] & 15
     alt = ((a[..., 0].astype(np.int32) << 8) | a[..., 1]) - ALTITUDE_DECALAGE
+    relief = M.position_relief(alt)
+    libre = (essence > 0) & (c[..., 2] == 0) & (d < 128)
     for k, esp in enumerate(E.DE_FORET):
         h = M.facteur_habitat(esp, essence, (a[..., 2] >> 4) & 1, b[..., 2] & 3, alt, b[..., 0],
-                              np.broadcast_to(lat[:, None], essence.shape), ph=d & 127)
-        h = np.where((essence > 0) & (c[..., 2] == 0) & (d < 128), h, 0)
+                              np.broadcast_to(lat[:, None], essence.shape), ph=d & 127, relief=relief)
         for zl, zc in [(3, 7), (50, 50), (Z.N - 1, Z.N - 1), (Z.N - 1, 0)]:
             l0, c0 = zl * Z.ZONE, zc * Z.ZONE
             l1 = BLOC if zl == Z.N - 1 else l0 + Z.ZONE
             c1 = BLOC if zc == Z.N - 1 else c0 + Z.ZONE
-            assert plans[k, zl, zc] == np.round(h[l0:l1, c0:c1].max() * np.float32(255)), (esp.code, zl, zc)
+            v = np.sort(h[l0:l1, c0:c1][libre[l0:l1, c0:c1]])
+            attendu = v[int(np.ceil(Z.HAUT_ZONE * len(v) - 1e-9)) - 1]
+            assert plans[k, zl, zc] == np.round(float(attendu) * 255), (esp.code, zl, zc)
     e = len(E.DE_FORET)
     drapeaux = plans[e + 3]
     assert drapeaux[0, 0] & Z.BOISEE and not drapeaux[0, 0] & Z.FORET, "zone protégée : de la forêt, pas d'indice"

@@ -66,18 +66,50 @@ export function facteurPh(esp, ph) {
   return esp.ph_plancher + (1 - esp.ph_plancher) * trapeze(ph / 10, a, b, cc, d);
 }
 
+// Crêtes et hauts de versant : la hauteur de la case au-dessus de son voisinage (positionRelief).
+export function facteurRelief(relief, c) {
+  const [, debut, fin, plancher] = c.relief;
+  const baisse = (relief - debut) / (fin - debut) * (1 - plancher);
+  return Math.min(Math.max(1 - baisse, plancher), 1);
+}
+
+// La hauteur (m) de chaque case d'un bloc (altitudes à plat, n × n) au-dessus de la moyenne de son
+// voisinage carré (c.relief[0] cases de chaque côté, coupé au bord) : modele.position_relief.
+export function positionRelief(alt, n, c) {
+  const r = c.relief[0], s = new Float64Array((n + 1) * (n + 1));
+  for (let i = 0; i < n; i++) {
+    let ligne = 0;
+    for (let j = 0; j < n; j++) {
+      ligne += alt[i * n + j];
+      s[(i + 1) * (n + 1) + j + 1] = s[i * (n + 1) + j + 1] + ligne;
+    }
+  }
+  const sortie = new Float32Array(n * n);
+  for (let i = 0; i < n; i++) {
+    const l0 = Math.max(i - r, 0), l1 = Math.min(i + r + 1, n);
+    for (let j = 0; j < n; j++) {
+      const c0 = Math.max(j - r, 0), c1 = Math.min(j + r + 1, n);
+      const somme = s[l1 * (n + 1) + c1] - s[l0 * (n + 1) + c1] - s[l1 * (n + 1) + c0] + s[l0 * (n + 1) + c0];
+      sortie[i * n + j] = alt[i * n + j] - somme / ((l1 - l0) * (c1 - c0));
+    }
+  }
+  return sortie;
+}
+
 // Pour une espèce qui le demande (esp.sol_ph), le pH remplace la roche là où il est connu.
-export function facteurHabitat(esp, essence, ouverte, roche, altitude, pente, lat, c, ph = 0) {
+// relief : la hauteur au-dessus du voisinage (null : ignoré).
+export function facteurHabitat(esp, essence, ouverte, roche, altitude, pente, lat, c, ph = 0, relief = null) {
   const sol = esp.sol_ph && ph > 0 ? facteurPh(esp, ph) : (esp.roches[roche] ?? 0);
   let f = (esp.essences[essence] ?? 0) * sol;
   f *= facteurAltitude(esp, altitude, lat, c);
   f *= facteurPente(pente, c);
+  if (relief !== null) f *= facteurRelief(relief, c);
   return ouverte ? f * c.foret_ouverte : f;
 }
 
 // Les facteurs de l'habitat d'une case, un par un, pour dire lequel limite (fenêtre d'une case).
 // Leur produit, dans cet ordre, est facteurHabitat : tests/test_modele_js.py le vérifie.
-export function partsHabitat(esp, essence, ouverte, roche, altitude, pente, lat, c, ph = 0) {
+export function partsHabitat(esp, essence, ouverte, roche, altitude, pente, lat, c, ph = 0, relief = null) {
   const parLePh = Boolean(esp.sol_ph && ph > 0);
   const [plein] = plafondAltitude(esp, lat, c);
   return {
@@ -85,6 +117,7 @@ export function partsHabitat(esp, essence, ouverte, roche, altitude, pente, lat,
     sol: parLePh ? facteurPh(esp, ph) : (esp.roches[roche] ?? 0),
     altitude: facteurAltitude(esp, altitude, lat, c),
     pente: facteurPente(pente, c),
+    relief: relief === null ? 1 : facteurRelief(relief, c),
     ouverte: ouverte ? c.foret_ouverte : 1,
     parLePh, plafond: plein,
     plancher: esp.plancher[1] > 0 ? esp.plancher[1] + c.hopkins_metres * (c.latitude_ref - lat) : null,
@@ -99,9 +132,11 @@ export function temperatureLocale(tMer, altitude, gradient, ensoleillement = 0, 
   return tMer - gradient * altitude + soleil * ensoleillement;
 }
 
-export function facteursMeteo(esp, pluie, tSol, gel) {
+// episode : le plus gros épisode de pluie de la fenêtre (mm) ; son facteur suit c.episode.
+export function facteursMeteo(esp, pluie, tSol, gel, episode, c) {
   return {
     pluie: montee(pluie, ...esp.pluie_mm),
+    episode: montee(episode, c.episode[1], c.episode[2]),
     sol: trapeze(tSol, ...esp.sol),
     gel: Math.pow(esp.gel, gel),
   };
@@ -173,6 +208,7 @@ export function indices(esp, prep, meteo, jour, c) {
   const k = prep.cases;
   const [jmin, jmax] = esp.pluie_jours;
   const pluie = interpoler(prep, meteo.champ(`pluie_${jmin}_${jmax}_${jour.k}`));
+  const episode = interpoler(prep, meteo.champ(`episode_${jmin}_${jmax}_${jour.k}`));
   const tsol = interpoler(prep, meteo.champ(`tsol_${jour.k}`));
   const geles = [];
   for (let d = jour.k - 6; d <= jour.k; d++) geles.push(gele(prep, meteo, d, c));
@@ -181,7 +217,7 @@ export function indices(esp, prep, meteo, jour, c) {
   for (let i = 0; i < prep.n; i++) {
     const h = k.habitat ? k.habitat[esp.code][i]
       : facteurHabitat(esp, k.essence[i], k.ouverte[i], k.roche[i], k.altitude[i], k.pente[i], k.lat[i], c,
-                       k.ph ? k.ph[i] : 0);
+                       k.ph ? k.ph[i] : 0, k.relief ? k.relief[i] : null);
     if (h === 0) continue;
     let s = saisons.get(k.lat[i]);
     if (s === undefined) { s = facteurSaison(esp, jour, k.lat[i], c); saisons.set(k.lat[i], s); }
@@ -189,8 +225,8 @@ export function indices(esp, prep, meteo, jour, c) {
     let gel = 0;
     for (const g of geles) gel += g[i];
     const f = facteursMeteo(esp, pluieEfficace(pluie[i], k.ensoleillement[i], c),
-      temperatureLocale(tsol[i], k.altitude[i], c.gradient_sol, k.ensoleillement[i], c.soleil_sol), gel);
-    sortie[i] = h * s * f.pluie * f.sol * f.gel;
+      temperatureLocale(tsol[i], k.altitude[i], c.gradient_sol, k.ensoleillement[i], c.soleil_sol), gel, episode[i], c);
+    sortie[i] = h * s * f.pluie * f.episode * f.sol * f.gel;
   }
   return sortie;
 }
@@ -203,21 +239,25 @@ export function indices(esp, prep, meteo, jour, c) {
 export function evaluer(esp, cas, meteo, jour, c) {
   const zone = cas.habitat !== undefined;
   const habitat = zone ? cas.habitat
-    : facteurHabitat(esp, cas.essence, cas.ouverte, cas.roche, cas.altitude, cas.pente, cas.lat, c, cas.ph ?? 0);
+    : facteurHabitat(esp, cas.essence, cas.ouverte, cas.roche, cas.altitude, cas.pente, cas.lat, c, cas.ph ?? 0,
+                     cas.relief ?? null);
   const parts = zone ? null
-    : partsHabitat(esp, cas.essence, cas.ouverte, cas.roche, cas.altitude, cas.pente, cas.lat, c, cas.ph ?? 0);
+    : partsHabitat(esp, cas.essence, cas.ouverte, cas.roche, cas.altitude, cas.pente, cas.lat, c, cas.ph ?? 0,
+                   cas.relief ?? null);
   const saison = facteurSaison(esp, jour, cas.lat, c);
   const it = interpolateur(meteo.lats, meteo.lons, cas.lat, cas.lon);
   const [jmin, jmax] = esp.pluie_jours;
   const pluie = pluieEfficace(it(meteo.champ(`pluie_${jmin}_${jmax}_${jour.k}`)), cas.ensoleillement, c);
+  const episode = it(meteo.champ(`episode_${jmin}_${jmax}_${jour.k}`));
   const tSol = temperatureLocale(it(meteo.champ(`tsol_${jour.k}`)), cas.altitude, c.gradient_sol,
                                  cas.ensoleillement, c.soleil_sol);
   let gel = 0;
   for (let d = jour.k - 6; d <= jour.k; d++) {
     if (temperatureLocale(it(meteo.champ(`tmin_${d}`)), cas.altitude, c.gradient_air) < c.gel_seuil) gel++;
   }
-  const f = facteursMeteo(esp, pluie, tSol, gel);
-  return { habitat, parts, saison, pluie, tSol, gel, facteurs: f, indice: habitat * saison * f.pluie * f.sol * f.gel };
+  const f = facteursMeteo(esp, pluie, tSol, gel, episode, c);
+  return { habitat, parts, saison, pluie, episode, tSol, gel, facteurs: f,
+           indice: habitat * saison * f.pluie * f.episode * f.sol * f.gel };
 }
 
 // --- La saison typique (champi/saison_typique.py) -----------------------------------
@@ -247,7 +287,7 @@ export function indicesTypiques(esp, cases, v, T, c) {
   for (let i = 0; i < n; i++) {
     const h = k.habitat ? k.habitat[esp.code][i]
       : facteurHabitat(esp, k.essence[i], k.ouverte[i], k.roche[i], k.altitude[i], k.pente[i], k.lat[i], c,
-                       k.ph ? k.ph[i] : 0);
+                       k.ph ? k.ph[i] : 0, k.relief ? k.relief[i] : null);
     if (h === 0) continue;
     sortie[i] = h * meteoTypique(v, T, k.lat[i], k.lon[i], k.altitude[i]);
   }

@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from .especes import EPISODE_JOURS, EPISODE_MM
+
 NBSP = " "
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
         "septembre", "octobre", "novembre", "décembre"]
@@ -90,6 +92,9 @@ def rediger(esp: dict, faits: dict) -> dict:
         phrases.append(
             f"Il a trop peu plu entre {j_max} et {j_min} jours avant : {nombre(faits['pluie_moy'])}{NBSP}mm "
             f"en moyenne sur {lieux(esp)}, quand il en faut environ {nombre(esp['pluie_mm'][1])}.")
+    elif lim == "episode":
+        phrases.append(f"Pas de grosse pluie entre {j_max} et {j_min} jours avant : la pousse attend un épisode "
+                       f"d'au moins {nombre(EPISODE_MM[1])}{NBSP}mm en {EPISODE_JOURS}{NBSP}jours.")
     elif lim == "sol_froid":
         seuil = esp["sol"][1]
         if faits.get("froid_au_dessus") is not None:

@@ -1,8 +1,9 @@
 """Le calcul de l'indice, sans aucune entrée-sortie : des tableaux entrent, des tableaux sortent.
 
     indice = habitat × météo
-    habitat = essence × roche × altitude (plafond, et plancher en montagne) × pente (× forêt ouverte)
-    météo   = saison × pluie × température du sol × gel
+    habitat = essence × roche × altitude (plafond, et plancher en montagne) × pente × relief
+              (× forêt ouverte)
+    météo   = saison × pluie × épisode pluvieux × température du sol × gel
 
 Un produit, pas une moyenne : chaque facteur peut à lui seul fermer la porte (pas de cèpe
 sous une gelée, quelle que soit la forêt). C'est un INDICE de favorabilité entre 0 et 1,
@@ -94,9 +95,11 @@ def facteur_ph(esp: E.Espece, ph) -> np.ndarray:
     return (esp.ph_plancher + (1 - esp.ph_plancher) * t).astype(np.float32)
 
 
-def facteur_habitat(esp: E.Espece, essence, ouverte, roche, altitude, pente, lat, ph=None) -> np.ndarray:
+def facteur_habitat(esp: E.Espece, essence, ouverte, roche, altitude, pente, lat, ph=None,
+                    relief=None) -> np.ndarray:
     """`ph` (× 10, 0 = inconnu) : pour une espèce `sol_ph`, il remplace l'affinité pour la
-    roche là où il est connu ; pour les autres, il est ignoré."""
+    roche là où il est connu ; pour les autres, il est ignoré. `relief` : la hauteur de la case
+    au-dessus de son voisinage (`position_relief`), None pour l'ignorer."""
     tab_ess = np.zeros(256, dtype=np.float32)
     for k, v in esp.essences.items():
         tab_ess[k] = v
@@ -109,7 +112,50 @@ def facteur_habitat(esp: E.Espece, essence, ouverte, roche, altitude, pente, lat
     f = tab_ess[essence] * sol
     f = f * facteur_altitude(esp, altitude, lat)
     f = f * facteur_pente(pente)
+    if relief is not None:
+        f = f * facteur_relief(relief)
     return np.where(ouverte, f * E.FORET_OUVERTE, f).astype(np.float32)
+
+
+def position_relief(altitude: np.ndarray) -> np.ndarray:
+    """La hauteur (m) de chaque case au-dessus de la moyenne de son voisinage carré (RELIEF_RAYON
+    cases de chaque côté, coupé au bord du bloc), sur une grille d'altitudes 2D (un bloc). Même
+    calcul que `site/modele.js` (`positionRelief`)."""
+    alt = np.asarray(altitude, dtype=np.float64)
+    r = E.RELIEF_RAYON
+    ny, nx = alt.shape
+    s = np.zeros((ny + 1, nx + 1))
+    s[1:, 1:] = alt.cumsum(0).cumsum(1)
+    i, j = np.arange(ny), np.arange(nx)
+    l0, l1 = np.clip(i - r, 0, ny)[:, None], np.clip(i + r + 1, 0, ny)[:, None]
+    c0, c1 = np.clip(j - r, 0, nx)[None, :], np.clip(j + r + 1, 0, nx)[None, :]
+    somme = s[l1, c1] - s[l0, c1] - s[l1, c0] + s[l0, c0]
+    return (alt - somme / ((l1 - l0) * (c1 - c0))).astype(np.float32)
+
+
+def facteur_relief(relief) -> np.ndarray:
+    """1 jusqu'à RELIEF_DEBUT m au-dessus du voisinage, RELIEF_PLANCHER dès RELIEF_FIN m (crêtes)."""
+    r = np.asarray(relief, dtype=np.float32)
+    baisse = (r - E.RELIEF_DEBUT) / (E.RELIEF_FIN - E.RELIEF_DEBUT) * (1 - E.RELIEF_PLANCHER)
+    return np.clip(1 - baisse, E.RELIEF_PLANCHER, 1).astype(np.float32)
+
+
+def haut_par_groupe(groupe: np.ndarray, valeurs: np.ndarray, n_groupes: int, q: float) -> np.ndarray:
+    """Le quantile q (au rang le plus proche : la ⌈q·n⌉-ième valeur dans l'ordre croissant) des valeurs de chaque
+    groupe ; 0 pour un groupe vide. Les zones de 250 m et l'aperçu prennent un haut de
+    distribution (q = 0,8), pas le maximum : une seule bonne case ne colore plus toute la zone."""
+    groupe, valeurs = np.asarray(groupe), np.asarray(valeurs)
+    sortie = np.zeros(n_groupes, dtype=np.float64)
+    if not len(groupe):
+        return sortie
+    ordre = np.lexsort((valeurs, groupe))
+    g = groupe[ordre]
+    n = np.bincount(g, minlength=n_groupes)
+    debut = np.concatenate([[0], np.cumsum(n)[:-1]])
+    plein = n > 0
+    rang = debut[plein] + np.ceil(q * n[plein] - 1e-9).astype(np.int64) - 1
+    sortie[plein] = valeurs[ordre][rang]
+    return sortie
 
 
 def facteur_habitat_pre(esp: E.Espece, milieu, altitude, lat) -> np.ndarray:
@@ -158,13 +204,28 @@ def entrees_meteo(esp: E.Espece, k: int, pluie, tmin, tsol, ensoleillement):
     return pluie_efficace(fenetre, ensoleillement), t_sol, gel
 
 
-def facteurs_meteo(esp: E.Espece, pluie_fenetre, t_sol_moyenne, jours_gel) -> dict[str, np.ndarray]:
-    """Les trois facteurs météo d'une case, séparés pour pouvoir dire lequel limite."""
-    return {
+def episode_pluie(pluie_jours: tuple[int, int], k: int, pluie) -> np.ndarray:
+    """Le plus gros épisode de la fenêtre de pluie du jour `k` : la plus forte somme de
+    EPISODE_JOURS jours de suite, tous dans la fenêtre (`pluie_jours`), en mm. Pluie brute :
+    l'épisode dit qu'il a plu fort, le cumul (efficace) dit ce qu'il en reste au sol."""
+    j_min, j_max = pluie_jours
+    n = E.EPISODE_JOURS
+    fenetre = np.asarray(pluie[k - j_max:k - j_min + 1], dtype=np.float32)
+    cumul = np.concatenate([np.zeros((1, *fenetre.shape[1:]), np.float32), np.cumsum(fenetre, axis=0)])
+    return (cumul[n:] - cumul[:-n]).max(axis=0)
+
+
+def facteurs_meteo(esp: E.Espece, pluie_fenetre, t_sol_moyenne, jours_gel, episode=None) -> dict[str, np.ndarray]:
+    """Les facteurs météo d'une case, séparés pour pouvoir dire lequel limite. `episode` (mm,
+    `episode_pluie`) : sans lui, pas de facteur d'épisode (anciens appels, tests)."""
+    f = {
         "pluie": montee(pluie_fenetre, *esp.pluie_mm),
         "sol": trapeze(t_sol_moyenne, *esp.sol),
         "gel": np.power(np.float32(esp.gel), np.asarray(jours_gel, dtype=np.float32)).astype(np.float32),
     }
+    if episode is not None:
+        f["episode"] = montee(episode, *E.EPISODE_MM)
+    return f
 
 
 def indice(habitat, saison: float, facteurs: dict[str, np.ndarray]) -> np.ndarray:

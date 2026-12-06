@@ -18,6 +18,9 @@ PAS_FIN = 72.0
 # d'habitat de la validation (positions connues à 1 km près). Les bords de grille sont
 # calés sur ce pas pour que le regroupement tombe juste.
 FACTEUR_ZONE = 5
+# Les zones de 250 m et l'aperçu prennent ce quantile de leurs cases (2026-12-06 ; le maximum avant) :
+# un haut de distribution, pour qu'une case isolée ne colore pas toute une zone.
+HAUT_ZONE = 0.8
 PAS_ZONE = PAS_FIN * FACTEUR_ZONE
 
 # Marge autour du département, pour que les cases du bord aient leurs voisines.

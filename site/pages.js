@@ -163,7 +163,8 @@ function espece(e, minCas, ou) {
   }
   s.append(el("div", { class: "tableau" }, t));
   s.append(el("p", { class: "muet" }, `${e.observations.toLocaleString("fr-FR")} observations datées au jour ${ou}.` +
-    (h.part_hors_foret !== undefined ? ` ${pct(h.part_hors_foret)} des cas d'habitat tombent hors forêt selon la BD Forêt.` : "")));
+    (h.part_hors_foret !== undefined ? ` ${pct(h.part_hors_foret)} des cas d'habitat tombent hors forêt selon la BD Forêt.` : "") +
+    (h.part_fond_pour_80 !== undefined ? ` Pour couvrir 80 % des cas, l'habitat retient ${pct(h.part_fond_pour_80)} des zones boisées.` : "")));
   return s;
 }
 

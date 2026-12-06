@@ -5,7 +5,7 @@ dit plus alors où chercher l'automne venu. La saison typique répond à « où 
 pour chaque mois, l'indice MOYEN des jours de ce mois sur `ANNEES`, case par case.
 
 L'habitat ne change pas d'un jour à l'autre, donc la moyenne de l'indice (habitat × météo) est
-l'habitat × la moyenne de la météo (saison × pluie × sol × gel). Ce module calcule cette météo
+l'habitat × la moyenne de la météo (saison × pluie × épisode × sol × gel). Ce module calcule cette météo
 moyenne une fois, sur une grille de 0,25° (ERA5, le dépôt AWS d'Open-Meteo, comme la validation),
 à plusieurs altitudes (`ALTITUDES`) parce que la température dépend de l'altitude et que la
 moyenne ne se corrige pas après coup. Chaque nuit, l'export multiplie l'habitat de chaque case par
@@ -175,6 +175,12 @@ def meteo_moyenne(esp: E.Espece, debut: date, pluie, tmin, tsol, relief, lats, m
     cumul = np.concatenate([np.zeros((1, *pluie.shape[1:]), np.float32), np.cumsum(pluie, axis=0)])
     k = np.arange(max(jmax, 7), n)
     fenetre = cumul[k - jmin + 1] - cumul[k - jmax]             # pluie[k - jmax : k - jmin + 1]
+    # Le plus gros épisode de la fenêtre (`modele.episode_pluie`) : les sommes de EPISODE_JOURS jours
+    # finissant au jour d, pour d de k - jmax + n - 1 à k - jmin, et leur maximum.
+    n_ep = E.EPISODE_JOURS
+    roulant = cumul[n_ep:] - cumul[:-n_ep]                      # roulant[d - n + 1] : jours d - n + 1 … d
+    vues = np.lib.stride_tricks.sliding_window_view(roulant, jmax - jmin + 2 - n_ep, axis=0)
+    episode = vues[k - jmax].max(axis=-1)
     cumul_sol = np.concatenate([np.zeros((1, *tsol.shape[1:]), np.float32), np.cumsum(tsol, axis=0)])
     sol_moyen = (cumul_sol[k] - cumul_sol[k - 7]) / 7           # tsol[k - 7 : k]
     saison = np.stack([M.facteur_saison(esp, debut + timedelta(days=int(j)), lats) for j in k])        # jours × lat × 1
@@ -185,8 +191,8 @@ def meteo_moyenne(esp: E.Espece, debut: date, pluie, tmin, tsol, relief, lats, m
         froid = (tmin + E.GRADIENT_AIR * ecart) < E.GEL_SEUIL
         cumul_gel = np.concatenate([np.zeros((1, *froid.shape[1:]), np.int32), np.cumsum(froid, axis=0)])
         gel = cumul_gel[k + 1] - cumul_gel[k - 6]               # tmin[k - 6 : k + 1]
-        f = M.facteurs_meteo(esp, fenetre, sol_moyen + E.GRADIENT_SOL * ecart, gel)
-        m = saison * f["pluie"] * f["sol"] * f["gel"]
+        f = M.facteurs_meteo(esp, fenetre, sol_moyen + E.GRADIENT_SOL * ecart, gel, episode)
+        m = saison * f["pluie"] * f["episode"] * f["sol"] * f["gel"]
         for mois in range(1, 13):
             sel = gk & (mk == mois)
             if sel.any():

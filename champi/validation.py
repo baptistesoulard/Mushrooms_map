@@ -261,10 +261,11 @@ def lieux(df: pd.DataFrame, blocs: Blocs) -> pd.DataFrame:
         cols["dep"][sel] = blocs.dep_commune[b["commune"][l, c]]
         couverture = np.minimum(1.0, n_f / CASES_ZONE / COUVERTURE_PLEINE)
         lat = Bloc.depuis_nom(nom).grille().latitudes()[:, None]
+        relief = M.position_relief(b["altitude"])
         for e in E.DE_FORET:
             for variante, esp_v, ph in (("_roche", e, None), ("_ph", replace(e, sol_ph=True), b["ph"])):
                 h = np.where(foret, M.facteur_habitat(esp_v, b["essence"], b["ouverte"], b["roche"],
-                                                      b["altitude"], b["pente"], lat, ph=ph), 0)
+                                                      b["altitude"], b["pente"], lat, ph=ph, relief=relief), 0)
                 moy = np.divide(_somme_zone(h, l, c), n_f, out=np.zeros(len(sel)), where=n_f > 0)
                 cols[e.code + variante][sel] = moy * couverture
             cols[e.code][sel] = cols[e.code + ("_ph" if e.sol_ph else "_roche")][sel]
@@ -326,6 +327,10 @@ def test_habitat(esp: E.Espece, cas: pd.DataFrame, fond: pd.DataFrame, rng) -> d
         "part_bonnes_zones": round(float((m_cas >= 0.4).mean()), 3),
         "part_bonnes_zones_fond": round(float((m_tem >= 0.4).mean()), 3),
         "part_hors_foret": round(float((f_cas < 0.16).mean()), 3),
+        # L'optimisme de l'habitat (2026-12-06) : la part des zones du fond qu'il faut retenir, en
+        # partant des meilleures, pour couvrir 80 % des cas. 0,8 : l'habitat ne trie rien ; plus
+        # c'est bas, plus la carte désigne peu de forêt pour autant de trouvailles.
+        "part_fond_pour_80": round(float((m_tem >= np.quantile(m_cas, 0.2)).mean()), 3),
     }
 
 
@@ -522,7 +527,7 @@ def indices_meteo(esp: E.Espece, serie: dict, altitude: float, ensoleillement: f
         p, t, g = M.entrees_meteo(esp, k, pluie, tmin, tsol, ensoleillement)
         if np.isnan(p) or np.isnan(t):
             continue
-        f = M.facteurs_meteo(esp, p, t, g)
+        f = M.facteurs_meteo(esp, p, t, g, M.episode_pluie(esp.pluie_jours, k, pluie))
         sortie[jour] = (s, float(M.indice(1.0, s, f)))
     return sortie
 

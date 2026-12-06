@@ -11,7 +11,7 @@ import { installerGuide } from "./guide.js";
 import { niveau as niveauZone, partsZone } from "./ici.js";
 import { liensItineraire } from "./itineraire.js";
 import { datesSaison, evaluer, facteurHabitat, facteurSaison, indices, indicesTypiques, meteoTypique, partsHabitat,
-  preparer } from "./modele.js";
+  positionRelief, preparer } from "./modele.js";
 import { partager } from "./partage.js";
 
 const R = 6378137;
@@ -251,8 +251,12 @@ async function demarrer() {
       lat: new Float64Array(nf), lon: new Float64Array(nf), altitude: new Float64Array(nf),
       ensoleillement: new Float64Array(nf), pente: new Float64Array(nf), essence: new Uint8Array(nf),
       ouverte: new Uint8Array(nf), public: new Uint8Array(nf), roche: new Uint8Array(nf), orientation: new Uint8Array(nf),
-      ph: new Uint8Array(nf),
+      ph: new Uint8Array(nf), relief: new Float32Array(nf),
     };
+    // Crêtes : la position de chaque case dans le relief, lue sur l'altitude du bloc entier.
+    const altitudes = new Float64Array(n);
+    for (let i = 0; i < n; i++) altitudes[i] = ((a.d[i * 4] << 8) | a.d[i * 4 + 1]) - B.altitude_decalage;
+    const relief = positionRelief(altitudes, B.taille, communs);
     const y1 = (by + 1) * B.cote, x0 = bx * B.cote;
     foret.forEach((i, f) => {
       const q = i * 4, lig = Math.floor(i / B.taille), col = i % B.taille;
@@ -267,6 +271,7 @@ async function demarrer() {
       cases.roche[f] = b.d[q + 2] & 3;
       cases.orientation[f] = b.d[q + 2] >> 2;
       cases.ph[f] = d ? d.d[q] & 127 : 0;
+      cases.relief[f] = relief[i];
     });
     return { nom, essence, protege, commune, urbain, foret: Int32Array.from(foret), cases, prep: null };
   });
@@ -1456,7 +1461,8 @@ async function demarrer() {
   // Une case (ou une zone) à la saison typique : son habitat × la météo moyenne du mois à son altitude.
   function evaluerTypique(e, cas, tv) {
     const zone = cas.habitat !== undefined;
-    const args = [e, cas.essence, cas.ouverte, cas.roche, cas.altitude, cas.pente, cas.lat, communs, cas.ph ?? 0];
+    const args = [e, cas.essence, cas.ouverte, cas.roche, cas.altitude, cas.pente, cas.lat, communs, cas.ph ?? 0,
+      cas.relief ?? null];
     const habitat = zone ? cas.habitat : facteurHabitat(...args);
     const meteo = meteoTypique(tv, T, cas.lat, cas.lon, cas.altitude);
     return { habitat, parts: zone ? null : partsHabitat(...args), meteo, indice: habitat * meteo };
@@ -1488,7 +1494,8 @@ async function demarrer() {
     }
     const k = h.cases;
     const cas = { essence: k.essence[f], ouverte: k.ouverte[f], roche: k.roche[f], altitude: k.altitude[f],
-                  pente: k.pente[f], ensoleillement: k.ensoleillement[f], lat: k.lat[f], lon: k.lon[f], ph: k.ph[f] };
+                  pente: k.pente[f], ensoleillement: k.ensoleillement[f], lat: k.lat[f], lon: k.lon[f], ph: k.ph[f],
+                  relief: k.relief[f] };
     const jour = jourDe(etat.jour);
     const r = tv ? evaluerTypique(e, cas, tv) : evaluer(e, cas, meteo, jour, communs);
     div.append(score(r.indice));
@@ -1516,6 +1523,8 @@ async function demarrer() {
       : basse ? (p.altitude > 0 ? "un peu basse pour l'espèce" : "trop basse pour l'espèce")
         : p.altitude > 0 ? "près de son plafond" : "au-dessus de son plafond", p.altitude);
     tuile("Exposition", leg.orientations[k.orientation[f]], `pente ${fr.format(cas.pente)}°`, p.pente);
+    tuile("Relief", cas.relief > communs.relief[1] ? "Crête ou bosse" : cas.relief < -communs.relief[1] ? "Creux, vallon" : "Replat ou versant",
+      `${fr.format(Math.round(cas.relief))} m par rapport aux alentours`, p.relief);
     if (tv) tuileTypique(tuile, r); else tuilesMeteo(tuile, e, r, jour, cas.lat);
     div.append(detailCase(tuiles, tv ? `Indice ${e.de}, ${libelleCarte()}. Case de 50 m ; météo ERA5 à 0,25°.`
       : `Indice ${e.de}, ${carte.jours[etat.jour].libelle}. Case de 50 m ; météo AROME à 2,5 km.`));
@@ -1529,6 +1538,8 @@ async function demarrer() {
     const [jmin, jmax] = e.pluie_jours;
     tuile("Pluie", `${fr.format(r.pluie)} mm`, `entre ${jmax} et ${jmin} jours avant ; pleine pousse dès ${fr.format(p1)} mm`,
       r.facteurs.pluie);
+    tuile("Grosse pluie", `${fr.format(r.episode)} mm`, `le plus en ${communs.episode[0]} jours de suite ; ` +
+      `pleine pousse dès ${fr.format(communs.episode[2])} mm`, r.facteurs.episode);
     tuile("Sol, 7 jours", `${fr1.format(r.tSol)} °C`, r.tSol < s1 ? `trop froid : il faut ${fr.format(s1)} °C`
       : r.tSol > s2 ? `trop chaud : au-delà de ${fr.format(s2)} °C` : `de ${fr.format(s1)} à ${fr.format(s2)} °C : bien`,
       r.facteurs.sol);
@@ -1693,12 +1704,15 @@ async function demarrer() {
         ? `l'altitude, trop basse (pleine dès ${fr.format(p.plancher)} m ici)`
         : p.altitude > 0 ? `l'altitude, près de son plafond (${fr.format(p.plafond)} m ici)`
           : "l'altitude, au-dessus de son plafond"],
-      [p.pente, `la pente (${fr.format(cas.pente)}°)`]];
+      [p.pente, `la pente (${fr.format(cas.pente)}°)`],
+      [p.relief, "une crête ou une bosse, au sol vite sec"]];
     const facteurs = [
       ...habitat,
       [r.saison, phaseSaison(e, r.saison, jour, cas.lat).toLowerCase()],
       [r.facteurs.pluie, `la pluie : ${fr.format(r.pluie)} mm entre ${jmax} et ${jmin} jours avant, ` +
         `il en faut ${fr.format(p1)} pour une pleine pousse`],
+      [r.facteurs.episode, `pas de grosse pluie récente (${fr.format(r.episode)} mm en ${communs.episode[0]} jours au plus, ` +
+        `il en faut ${fr.format(communs.episode[2])})`],
       [r.facteurs.sol, r.tSol < s1 ? `le sol, trop froid (${fr1.format(r.tSol)} °C sur 7 jours, il faut ${fr.format(s1)} °C)`
         : `le sol, trop chaud (${fr1.format(r.tSol)} °C sur 7 jours, au-delà de ${fr.format(s2)} °C)`],
       [r.facteurs.gel, `le gel (${r.gel} jour${r.gel > 1 ? "s" : ""} sur les 7 derniers)`],

@@ -11,7 +11,7 @@ Codes d'essence : `habitat.ESSENCES` ; codes de roche : `habitat.ROCHES` ; milie
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 
 @dataclass(frozen=True)
@@ -77,6 +77,27 @@ SECHERESSE_SUD = 0.25   # part de la pluie « perdue » sur un versant plein sud
 GEL_SEUIL = -1.0        # °C, température minimale de l'air qui compte comme un jour de gel
 FORET_OUVERTE = 0.8     # facteur pour une forêt ouverte (couvert clairsemé)
 PENTE_DEBUT, PENTE_FIN, PENTE_PLANCHER = 30.0, 45.0, 0.2   # sols minces, terrain dangereux
+# Crêtes et hauts de versant (2026-12-06) : sols minces, drainés, exposés au vent, qui sèchent les
+# premiers ; les fonds et les replats gardent l'humidité. La position se lit dans le relief : la case
+# plus haute que la moyenne de son voisinage (RELIEF_RAYON cases de chaque côté, ~275 m) est sur une
+# bosse. Rien sous RELIEF_DEBUT m au-dessus du voisinage, RELIEF_PLANCHER dès RELIEF_FIN m. Un fond
+# de vallon n'est pas favorisé : le produit ne dépasse jamais 1, et un fond peut être engorgé.
+RELIEF_RAYON = 5
+RELIEF_DEBUT, RELIEF_FIN, RELIEF_PLANCHER = 8.0, 40.0, 0.6
+# Les forêts « en mélange » de la BD Forêt (2026-12-06) : aucune essence n'y couvre 75 % du
+# peuplement. L'arbre hôte d'une espèce n'en est donc qu'une partie, souvent la moitié ou moins :
+# leur affinité est plafonnée à MELANGE × la meilleure affinité des essences qui les composent
+# (feuillus, conifères, ou les deux pour la forêt mixte). Avant, 0,6 à 0,9 : la note d'une forêt
+# favorable, pas celle d'une forêt dont on ignore la composition (52 % de la forêt).
+MELANGE = 0.6
+FEUILLUS, CONIFERES = (2, 3, 4, 5), (8, 9, 10, 11)
+MELANGES = {1: FEUILLUS, 7: FEUILLUS + CONIFERES, 12: CONIFERES}
+# La pluie déclenche la pousse (2026-12-06) : un cumul de deux ou trois semaines ne suffit pas, il
+# faut un épisode, EPISODE_JOURS jours de suite qui totalisent au moins EPISODE_MM[0] mm (plein dès
+# EPISODE_MM[1] mm), dans la même fenêtre que le cumul (`pluie_jours`). Des petites pluies
+# régulières mouillent l'humus sans lancer les fructifications.
+EPISODE_JOURS = 3
+EPISODE_MM = (8.0, 20.0)
 # pH du sol (SoilGrids) à la place de la roche : pour les espèces des sols acides seulement
 # (`sol_ph`). SoilGrids distingue bien les sols acides mais tasse les calcaires vers 6 : une règle
 # calcicole n'y atteint pas son seuil, l'espèce garde la roche. Mesuré le 2026-11-01 (validation,
@@ -462,6 +483,19 @@ ESPECES: list[Espece] = [
 ]
 
 PAR_CODE = {e.code: e for e in ESPECES}
+
+
+def plafonner_melanges(e: Espece) -> Espece:
+    """Les forêts en mélange plafonnées à MELANGE × la meilleure de leurs essences (jamais relevées)."""
+    if e.milieu != "foret":
+        return e
+    ess = dict(e.essences)
+    for code, parts in MELANGES.items():
+        ess[code] = round(min(ess.get(code, 0.0), MELANGE * max(e.essences.get(k, 0.0) for k in parts)), 3)
+    return replace(e, essences=ess)
+
+
+ESPECES = [plafonner_melanges(e) for e in ESPECES]
 DE_FORET = [e for e in ESPECES if e.milieu == "foret"]
 DES_PRES = [e for e in ESPECES if e.milieu == "pre"]
 
@@ -488,6 +522,8 @@ def en_json() -> dict:
             "soleil_sol": SOLEIL_SOL, "secheresse_sud": SECHERESSE_SUD,
             "gel_seuil": GEL_SEUIL, "foret_ouverte": FORET_OUVERTE,
             "pente": [PENTE_DEBUT, PENTE_FIN, PENTE_PLANCHER],
+            "relief": [RELIEF_RAYON, RELIEF_DEBUT, RELIEF_FIN, RELIEF_PLANCHER],
+            "episode": [EPISODE_JOURS, *EPISODE_MM], "melange": MELANGE,
             "latitude_ref": LATITUDE_REF, "hopkins_jours": HOPKINS_JOURS,
             "hopkins_metres": HOPKINS_METRES,
         },

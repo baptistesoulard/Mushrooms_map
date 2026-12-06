@@ -6,9 +6,10 @@ qui a le mot de passe (`chiffre.py`). Pour que le 50 m ne se refasse pas à part
 publié, les zones ne portent que des agrégats, calculés chaque nuit dans Actions à partir des
 blocs de la release, avant leur chiffrement :
 
-- pour chaque espèce de forêt, l'habitat le plus favorable de la zone (le maximum de
-  `modele.facteur_habitat` sur ses cases boisées, hors zones urbanisées et protégées) : la zone
-  dit « il y a ici de quoi », sans dire où ;
+- pour chaque espèce de forêt, un haut de distribution de l'habitat de la zone (le quantile
+  `config.HAUT_ZONE` de `modele.facteur_habitat` sur ses cases boisées, hors zones urbanisées et
+  protégées ; le maximum jusqu'au 2026-12-06, qu'une seule bonne case suffisait à colorer) : la zone
+  dit « il y a ici de quoi », sans dire où. Le relief (crêtes) est lu sur le bloc entier ;
 - l'altitude et l'ensoleillement moyens de ces cases, pour ramener la météo à la zone ;
 - deux drapeaux : des forêts (protégées comprises), et une majorité de forêts publiques.
 
@@ -38,7 +39,7 @@ from PIL import Image
 
 from . import especes as E
 from . import modele as M
-from .config import FACTEUR_ZONE, SITE, SITE_DATA
+from .config import FACTEUR_ZONE, HAUT_ZONE, SITE, SITE_DATA
 from .france import ALTITUDE_DECALAGE, BLOC, Bloc
 from .sources import ecrire_json
 
@@ -82,11 +83,12 @@ def agreger(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray | None, l
     plans = np.zeros((PLANS, N, N), dtype=np.uint8)
     if foret.any():
         lig, col = np.nonzero(foret)
+        relief = M.position_relief(altitude)[lig, col]
+        zone = zone_de(lig) * N + zone_de(col)
         for k, esp in enumerate(E.DE_FORET):
-            h = np.zeros(essence.shape, dtype=np.float32)
-            h[lig, col] = M.facteur_habitat(esp, essence[lig, col], ouverte[lig, col], roche[lig, col],
-                                            altitude[lig, col], pente[lig, col], lats[lig, col], ph=ph[lig, col])
-            plans[k] = np.round(_par_zone(np.maximum, h) * 255).astype(np.uint8)
+            h = M.facteur_habitat(esp, essence[lig, col], ouverte[lig, col], roche[lig, col], altitude[lig, col],
+                                  pente[lig, col], lats[lig, col], ph=ph[lig, col], relief=relief)
+            plans[k] = np.round(M.haut_par_groupe(zone, h, N * N, HAUT_ZONE) * 255).reshape(N, N).astype(np.uint8)
     n = _par_zone(np.add, foret.astype(np.int32))
     vide = np.maximum(n, 1)
     alt = np.round(_par_zone(np.add, np.where(foret, altitude, 0).astype(np.float64)) / vide).astype(np.int32)

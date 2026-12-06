@@ -55,8 +55,9 @@ def test_moyenne_des_jours():
     m = S.meteo_moyenne(esp, debut, pluie, tmin, tsol, relief, lats, mois, garde)
     attendu = []
     for d in (d for d in jours if d.year == 2023 and d.month == 10):
-        f = M.facteurs_meteo(esp, np.float32(4.0 * (esp.pluie_jours[1] - esp.pluie_jours[0] + 1)), np.float32(12.0), 0)
-        attendu.append(M.facteur_saison(esp, d, 45.0) * f["pluie"] * f["sol"] * f["gel"])
+        f = M.facteurs_meteo(esp, np.float32(4.0 * (esp.pluie_jours[1] - esp.pluie_jours[0] + 1)), np.float32(12.0), 0,
+                             np.float32(4.0 * E.EPISODE_JOURS))
+        attendu.append(M.facteur_saison(esp, d, 45.0) * f["pluie"] * f["episode"] * f["sol"] * f["gel"])
     assert m[9, 0, 0, 0] == pytest.approx(float(np.mean(attendu)), abs=1e-5)
     # Plus haut, plus froid : jamais plus favorable qu'au niveau de la mer quand le sol est déjà frais.
     assert m[9, -1, 0, 0] <= m[9, 0, 0, 0] + 1e-9
