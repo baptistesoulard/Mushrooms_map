@@ -393,8 +393,7 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
               "la pluie des dernières semaines et la météo des 7 prochains jours.</p>",
               f'  <p class="en-bref">{e(en_bref(especes, nat))}</p>',
               '  <p class="actions"><a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a>'
-              '<a class="bouton" href="carte/?autour" data-une-lien>Autour de moi</a>'
-              '<a class="bouton" href="departements/" id="mon-departement">Mon département</a></p>',
+              '<a class="bouton" href="carte/?autour" data-une-lien>Autour de moi</a></p>',
               '  <form class="aller-departement" action="departements/" data-aller-departement>',
               '  <label for="aller-departement">Un département</label>',
               f'  <select id="aller-departement" name="d"><option value="">Choisir…</option>{choix}</select>',
