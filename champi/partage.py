@@ -33,7 +33,7 @@ NETTETE_UNE = 2                              # ses images, à deux pixels par pi
 FOND, TRAIT, TEXTE, TEXTE_2, TEXTE_3 = "#fbfaf7", "#e2ded5", "#1d1b17", "#57534a", "#6f6a5f"
 CLASSES = ["#f9d7a6", "#f2a65a", "#d9662b", "#9c3510", "#5e1b13"]   # --classe-1 à --classe-5
 # Les verdicts (0 hors saison à 4 favorable), comme `.carte-deps path.n0` à `.n4` dans style.css.
-NIVEAUX_COULEURS = ["#cfc9bd", "#ebe7df", CLASSES[1], CLASSES[2], CLASSES[3]]
+NIVEAUX_COULEURS = ["#f3f1ec", "#dcd6cb", CLASSES[1], CLASSES[2], CLASSES[3]]
 FORET = "#dfe6d3"                 # forêt à l'indice très faible : la forme des massifs
 VOISINS = "#e6e3dc"               # la forêt des départements voisins, pour situer
 POLICES = {
