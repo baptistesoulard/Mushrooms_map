@@ -211,7 +211,7 @@ function filtres(barre) {
 
 // Les départements : la carte se repeint à l'espèce et au jour choisis, le classement aussi.
 const NIVEAUX = ["hors saison", "conditions défavorables", "pousse possible, sans plus",
-  "bonnes conditions par endroits", "bonnes conditions"];
+  "conditions favorables par endroits", "conditions favorables"];
 function carteDepartements(choix) {
   const d = JSON.parse(document.getElementById("niveaux-deps").textContent);
   const liens = [...document.querySelectorAll(".carte-deps a[data-dep]")];
@@ -235,7 +235,7 @@ function carteDepartements(choix) {
     const [bons, endroits] = x.tete[jour];
     const zone = document.getElementById("classement-deps");
     zone.replaceChildren();
-    for (const [codes, quoi] of [[bons, "Bonnes conditions"], [endroits, "Par endroits"]]) {
+    for (const [codes, quoi] of [[bons, "Conditions favorables"], [endroits, "Par endroits"]]) {
       if (!codes.length) continue;
       const p = el("p", {}, el("strong", {}, quoi), ` (${codes.length}) : `);
       codes.forEach((c, k) => p.append(k ? ", " : "", lien(c)));

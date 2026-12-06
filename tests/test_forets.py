@@ -84,17 +84,17 @@ def test_section_et_questions_des_forets():
     html = "\n".join(P.section_forets(forets, ESPECES, JOURS, "en Vendée"))
     assert "<h2>Où chercher en Vendée : les forêts publiques</h2>" in html
     assert ('<th scope="row">Forêt domaniale de Mervent<span class="cl">2 548 ha</span></th>'
-            "<td>Cèpe : bon</td><td>dim. 1 : cèpe, bon</td>") in html
+            "<td>Cèpe : favorable</td><td>dim. 1 : cèpe, favorable</td>") in html
     assert "<td>rien de favorable</td><td>mar. 3 : cèpe, par endroits</td>" in html
     assert P._statut({"nom": "Forêt du Hâvre du Payré", "nature": "autre"}) == "publique"
     assert P._statut({"nom": "Forêt départementale d'Aizenay", "nature": "autre"}) == ""
-    r = {"cepe": [{"niveau": 4, "verdict": "Bonnes conditions", "phrases": [], "indice_moyen": 1.0,
+    r = {"cepe": [{"niveau": 4, "verdict": "Conditions favorables", "phrases": [], "indice_moyen": 1.0,
                    "communes": [{"nom": "Mervent"}]}] * 8,
          "girolle": [{"niveau": 1, "verdict": "Conditions défavorables", "phrases": [], "indice_moyen": 0.2,
                       "communes": []}] * 8}
     qr = dict(P.questions({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00", forets))
     assert ("Parmi les forêts publiques, les mieux placées aujourd'hui sont la forêt domaniale de Mervent "
-            "(cèpe, bon) et la forêt domaniale des Pays de Monts (cèpe, par endroits).") in qr["Où chercher des champignons en Vendée ?"]
+            "(cèpe, favorable) et la forêt domaniale des Pays de Monts (cèpe, par endroits).") in qr["Où chercher des champignons en Vendée ?"]
     page = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00",
                               forets=forets)
     assert "les forêts de Mervent, des Pays de Monts et d&#x27;Aizenay" in page     # la description

@@ -138,7 +138,7 @@ def test_carte_de_la_une():
     assert re.search(r'<a class="une-fond" href="carte/\?espece=cepe"><img src="data/partage/carte-france-cepe\.png\?v=\d+"',
                      une)
     assert re.findall(r'<a href="carte/\?departement=(\w+)&amp;espece=cepe" data-dep', une) == ["01", "2A", "85"]
-    assert "<title>Vendée : bonnes conditions</title>" in une and "<title>Corse-du-Sud : hors saison</title>" in une
+    assert "<title>Vendée : conditions favorables</title>" in une and "<title>Corse-du-Sud : hors saison</title>" in une
     box = carte_departements.cadre_une(contours)[0]
     assert f'height="{round(partage.LARGEUR_UNE * box[3] / box[2])}"' in une
     assert f'<svg viewBox="-16 -16 {contours["largeur"] + 32} {contours["hauteur"] + 32}"' in une

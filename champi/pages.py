@@ -24,7 +24,7 @@ from .redaction import JOURS, MOIS, NBSP
 
 INDEXER = True
 NOM = "Champimétéo"
-NIVEAUX_COURTS = ["hors saison", "défavorable", "possible", "par endroits", "bon"]
+NIVEAUX_COURTS = ["hors saison", "défavorable", "possible", "par endroits", "favorable"]
 JOURS_COURTS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 # Le plan du pied de page, en chemins depuis la racine du site.
 PLAN = [("./", "Accueil"), ("carte/", "La carte"), ("en-ce-moment.html", "En ce moment"),
@@ -388,7 +388,7 @@ def pied(racine: str) -> str:
 
 
 LEGENDE = """  <div class="legende-semaine">
-    <span><span class="pastille n4"></span>bon</span>
+    <span><span class="pastille n4"></span>favorable</span>
     <span><span class="pastille n3"></span>par endroits</span>
     <span><span class="pastille n2"></span>possible</span>
     <span><span class="pastille vide"></span>défavorable</span>

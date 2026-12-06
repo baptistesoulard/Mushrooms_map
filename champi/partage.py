@@ -182,7 +182,7 @@ def image(titre: str, sous_titre: str, carte: Image.Image, legende_carte: str,
         y += pas
     # Légende de la semaine.
     x, y = gauche, y + 12
-    for n, mot in ((4, "bon"), (3, "par endroits"), (2, "possible")):
+    for n, mot in ((4, "favorable"), (3, "par endroits"), (2, "possible")):
         d.rounded_rectangle((x, y, x + 18, y + 18), radius=4, fill=CLASSES[n - 1])
         d.text((x + 24, y + 9), mot, fill=TEXTE_2, font=police(16), anchor="lm")
         x += 24 + police(16).getlength(mot) + 22

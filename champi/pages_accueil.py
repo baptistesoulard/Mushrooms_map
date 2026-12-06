@@ -350,7 +350,7 @@ def une_carte(especes: list[dict], nat: dict, departements: list[dict], genere_l
     # Les verdicts, comme la carte des départements ; un carré blanc n'a pas assez de forêt.
     lignes += ['  <div class="legende-semaine une-legende">'
                + "".join(f'<span><span class="pastille n{n}"></span>{mot}</span>' for n, mot in
-                         ((4, "bon"), (3, "par endroits"), (2, "possible"), (1, "défavorable"), (0, "hors saison")))
+                         ((4, "favorable"), (3, "par endroits"), (2, "possible"), (1, "défavorable"), (0, "hors saison")))
                + "</div>",
                f"  <figcaption>{e(v['legende'])}</figcaption>",
                "  </figure>"]
