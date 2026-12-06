@@ -54,6 +54,7 @@ from . import pages_especes
 from . import pages_mois
 from . import prairies
 from . import redaction
+from . import saison_typique
 from .config import DATA, PAS_FIN, RACINE, SITE, SITE_DATA
 from .export import ECHELLE, HORS_FORET, JOURS_FUTURS, TRANCHE_M, ecrire_png
 from .france import BLOC, COTE, ECHANTILLON, Bloc
@@ -309,6 +310,68 @@ class Vue:
         return np.concatenate([c.reshape(self.ny, self.nx) for c in self.couches]).astype(np.uint8)
 
 
+class Typique:
+    """La saison typique (`saison_typique.py`) : pour chaque mois, l'habitat de chaque case × la météo
+    moyenne de ce mois à sa position et à son altitude. Mêmes images que les jours, nommées par le
+    mois (`apercu/<code>_t<mois>.png`, `vue/t<mois>.png`, `communes/<code>_t<mois>.png`) : la carte
+    les lit comme un jour de plus. Et pour chaque espèce, la part de la forêt de France à l'indice
+    « bon » (≥ 0,40) chaque mois : le mois que la carte propose hors saison."""
+
+    def __init__(self, table: saison_typique.Table, apercu: Apercu, km2: np.ndarray, ech: Echantillon):
+        self.table, self.apercu, self.km2 = table, apercu, km2
+        self.poids = table.poids(ech.lat, ech.lon, ech.altitude)
+        self.vues = [Vue(apercu, km2) for _ in range(12)]
+        self.vues_fines = [Vue(apercu, km2, VUE_FINE) for _ in range(12)]
+        self.parts: dict[str, list[float]] = {}
+
+    def foret(self, esp: E.Espece, habitat: np.ndarray) -> None:
+        libre = self.apercu.libre
+        surface = float(self.km2[libre].sum()) or 1.0
+        parts = []
+        for mois in range(1, 13):
+            if esp.code in self.table.valeurs:
+                ind = M.indice(habitat, 1.0, {"meteo": self.poids(esp.code, mois)})
+                ecrire_png(SITE_DATA / "apercu" / f"{esp.code}_t{mois}.png", self.apercu.image(ind))
+            else:                       # une espèce venue après la table : rien, mais les couches restent en ordre
+                ind = np.zeros(len(habitat), dtype=np.float32)
+            self.vues[mois - 1].ajouter(ind)
+            self.vues_fines[mois - 1].ajouter(ind)
+            parts.append(round(float(self.km2[libre & (ind >= M.CLASSES[2][0])].sum()) / surface, 4))
+        if esp.code in self.table.valeurs:
+            self.parts[esp.code] = parts
+
+    def pres(self, esp: E.Espece, habitat: np.ndarray, pres: Echantillon, km2_pres: np.ndarray,
+             n_communes: int, communes_px: np.ndarray) -> None:
+        if esp.code not in self.table.valeurs:
+            return
+        poids = self.table.poids(pres.lat, pres.lon, pres.altitude)
+        parts = []
+        for mois in range(1, 13):
+            ind = M.indice(habitat, 1.0, {"meteo": poids(esp.code, mois)})
+            codes = indices_communes(pres.commune, km2_pres, ind, n_communes)
+            ecrire_png(SITE_DATA / "communes" / f"{esp.code}_t{mois}.png", table_communes(codes))
+            ecrire_png(SITE_DATA / "apercu" / f"{esp.code}_t{mois}.png", codes[communes_px])
+            parts.append(round(float(km2_pres[ind >= M.CLASSES[2][0]].sum()) / (float(km2_pres.sum()) or 1.0), 4))
+        self.parts[esp.code] = parts
+
+    def ecrire(self, especes: list[E.Espece], calmes: dict[str, bool]) -> dict:
+        for mois in range(1, 13):
+            ecrire_png(SITE_DATA / "vue" / f"t{mois}.png", self.vues[mois - 1].image())
+            ecrire_png(SITE_DATA / "vue_fine" / f"t{mois}.png", self.vues_fines[mois - 1].image())
+        for esp in especes:
+            if esp.code in self.parts:
+                for mois in range(1, 13):
+                    ecrire_png(SITE_DATA / "typique" / f"{esp.code}_{mois}.png", self.table.image(esp.code, mois))
+        return {**self.table.en_dict(),
+                "especes": {c: {"parts": p, "calme": calmes.get(c, False)} for c, p in self.parts.items()}}
+
+
+def calme(classement_du_jour: list[dict]) -> bool:
+    """Aucun département n'a assez de forêt aux bonnes conditions pour un verdict « par endroits »
+    (`redaction.SEUILS_NIVEAU`) : la carte du jour n'a rien à montrer, elle propose la saison typique."""
+    return max((c["part_bon"] for c in classement_du_jour), default=0.0) < redaction.SEUILS_NIVEAU["endroits"]
+
+
 def pixels_vue(grille: Grille, lat: np.ndarray, lon: np.ndarray) -> tuple[np.ndarray, int, int]:
     """Le carré de la grille de « Que chercher ici ? » (VUE pixels d'aperçu de `grille`) de chaque
     point, et la taille de cette grille (nx, ny)."""
@@ -457,10 +520,13 @@ def exporter(meteo: Meteo | None = None) -> dict:
     resumes = {d["code"]: {} for d in departements}
     classement = {}
     meilleure = None
+    calmes = {}                      # pas une forêt aux bonnes conditions aujourd'hui : la saison typique
     une = {}                         # le verdict de chaque carré aujourd'hui : les cartes de l'accueil
     carres, nx_c, ny_c = pixels_vue(g_apercu, ech.lat, ech.lon)
     vues = [Vue(apercu, km2) for _ in range(JOURS_FUTURS)]
     vues_fines = [Vue(apercu, km2, VUE_FINE) for _ in range(JOURS_FUTURS)]
+    table = saison_typique.charger()
+    typique = Typique(table, apercu, km2, ech) if table else None
     # Les prés (espèces des champs) : leur propre échantillon, jamais publié point par point.
     lus = charger_pres(communes, departements)
     if lus:
@@ -526,9 +592,18 @@ def exporter(meteo: Meteo | None = None) -> dict:
                 jour_classement.append((dep["code"], f["indice_moyen"], f["part_bon"]))
             jour_classement.sort(key=lambda t: -t[1])
             classement[esp.code].append([{"dep": d, "indice": i, "part_bon": p} for d, i, p in jour_classement[:12]])
+            if k == 0:
+                calmes[esp.code] = calme([{"part_bon": p} for _, _, p in jour_classement])
+        if typique and foret:
+            typique.foret(esp, habitat)
+        elif typique:
+            typique.pres(esp, habitat, pres, km2_pres, len(communes), communes_px)
         print(f"  {esp.nom} ({time.time() - t0:.0f} s)")
     for k, v in enumerate(vues_fines):
         ecrire_png(SITE_DATA / "vue_fine" / f"{k}.png", v.image())
+    resume_typique = typique.ecrire(especes, calmes) if typique else None
+    if typique:
+        print(f"  saison typique ({time.time() - t0:.0f} s)")
     for k, v in enumerate(vues):
         ecrire_png(SITE_DATA / "vue" / f"{k}.png", v.image())
 
@@ -589,6 +664,9 @@ def exporter(meteo: Meteo | None = None) -> dict:
         "classement": classement,
         "fiabilite": fiabilite,
         "habituel": {"seuil": clim["seuil"], "periode": clim["periode"]} if clim else None,
+        # La saison typique (saison_typique.py) : la table de la météo moyenne, et par espèce la part
+        # de la forêt de France à 0,40 et plus chaque mois, et si la carte du jour est vide (calme).
+        "typique": resume_typique,
         "habitat_construit_le": index["construit_le"],
         "blocs_manquants": len(index.get("manquants", [])),
     }

@@ -219,3 +219,37 @@ export function evaluer(esp, cas, meteo, jour, c) {
   const f = facteursMeteo(esp, pluie, tSol, gel);
   return { habitat, parts, saison, pluie, tSol, gel, facteurs: f, indice: habitat * saison * f.pluie * f.sol * f.gel };
 }
+
+// --- La saison typique (champi/saison_typique.py) -----------------------------------
+// La météo moyenne d'un mois (saison × pluie × sol × gel, sur trois années passées), en table :
+// T = { lat0, lon0, pas, ny, nx, altitudes, par } (carte.json, typique), v = les octets de
+// data/typique/<code>_<mois>.png (une bande de ny lignes par altitude, latitudes croissantes).
+// Bilinéaire en latitude et longitude, linéaire en altitude : saison_typique.Poids, même règle.
+export function meteoTypique(v, T, lat, lon, altitude) {
+  const fi = (lat - T.lat0) / T.pas, fj = (lon - T.lon0) / T.pas;
+  const i0 = Math.min(Math.max(Math.floor(fi), 0), T.ny - 2);
+  const j0 = Math.min(Math.max(Math.floor(fj), 0), T.nx - 2);
+  const wi = Math.min(Math.max(fi - i0, 0), 1), wj = Math.min(Math.max(fj - j0, 0), 1);
+  const A = T.altitudes, na = A.length;
+  const fa = Math.min(Math.max((altitude - A[0]) / (A[1] - A[0]), 0), na - 1);
+  const a0 = Math.min(Math.floor(fa), na - 2), wa = fa - a0;
+  const plan = (a) => {
+    const p = (a * T.ny + i0) * T.nx + j0, q = p + T.nx;
+    return (v[p] * (1 - wi) + v[q] * wi) * (1 - wj) + (v[p + 1] * (1 - wi) + v[q + 1] * wi) * wj;
+  };
+  return (plan(a0) * (1 - wa) + plan(a0 + 1) * wa) / T.par;
+}
+
+// L'indice typique de chaque case (ou zone) d'un bloc : l'habitat × la météo moyenne du mois.
+export function indicesTypiques(esp, cases, v, T, c) {
+  const k = cases, n = k.lat.length;
+  const sortie = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const h = k.habitat ? k.habitat[esp.code][i]
+      : facteurHabitat(esp, k.essence[i], k.ouverte[i], k.roche[i], k.altitude[i], k.pente[i], k.lat[i], c,
+                       k.ph ? k.ph[i] : 0);
+    if (h === 0) continue;
+    sortie[i] = h * meteoTypique(v, T, k.lat[i], k.lon[i], k.altitude[i]);
+  }
+  return sortie;
+}
