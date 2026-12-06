@@ -224,6 +224,10 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   valeurs dans `partage.NIVEAUX_COULEURS` (test). Légende compacte sur la carte (`legende-carte`,
   ordinateur seulement). Mode sombre : le plan gris inversé, l'indice posé sans mode produit
   (il disparaîtrait sur le sombre). Sur la une, un seul choix de département (la liste).
+  **Accent vert sapin (2026-12-06)**, choisi sur maquettes contre le brun et un bleu : #2f5d3e en clair,
+  #8fca9e en sombre (`--accent`, `icones.ACCENT`, `theme-color`, manifeste) ; l'accent n'est jamais une
+  couleur de l'indice. Le sous-bois passe au vert pâle, ses champignons restent bruns ; en sombre, ses
+  tons ressortent sur `--surface` (1,3 à 2,1 ; ils s'y fondaient).
 - **Conçu en Haute-Savoie (2026-11-25)** : « Conçu en Haute-Savoie, pour toute la France » dans le
   pied commun, une phrase dans « Comment ça marche » de l'accueil, « D'où vient le site » dans
   `a-propos.html`, chacun avec un lien vers `departements/haute-savoie/` (le poids de la page, et un

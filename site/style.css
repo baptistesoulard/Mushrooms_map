@@ -7,8 +7,10 @@
   --texte: #1d1b17;
   --texte-2: #57534a;
   --texte-3: #6f6a5f;   /* 5,2 sur --fond, 4,8 sur --surface-2 (AA) ; #7a756a avant le 2026-12-06 */
-  --accent: #9c3510;
-  --accent-doux: #fbeee3;
+  /* Accent vert sapin depuis le 2026-12-06 (brun #9c3510 avant, la couleur de la classe 4) :
+     l'interface ne se confond plus avec l'indice. 7,3 sur --fond, blanc dessus 7,6. */
+  --accent: #2f5d3e;
+  --accent-doux: #e8f0e9;
   --alerte-fond: #fff4e0;
   --alerte-trait: #e9b44c;
   /* Indice : une seule teinte, du clair au foncé (lumière OKLab 0,90 → 0,33 ; entre voisines,
@@ -50,8 +52,8 @@
     --texte: #f4f2ec;
     --texte-2: #c9c5ba;
     --texte-3: #9d988c;
-    --accent: #f2a65a;
-    --accent-doux: #3a2a1f;
+    --accent: #8fca9e;
+    --accent-doux: #1e2b22;
     --alerte-fond: #33291a;
     --alerte-trait: #9a7429;
     --barre: #f2a65a;
@@ -70,8 +72,8 @@
   --texte: #f4f2ec;
   --texte-2: #c9c5ba;
   --texte-3: #9d988c;
-  --accent: #f2a65a;
-  --accent-doux: #3a2a1f;
+  --accent: #8fca9e;
+  --accent-doux: #1e2b22;
   --alerte-fond: #33291a;
   --alerte-trait: #9a7429;
   --barre: #f2a65a;

@@ -42,7 +42,7 @@ RENVOI = """
 APPLI = """
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
-<meta name="theme-color" content="#9c3510">"""
+<meta name="theme-color" content="#2f5d3e">"""
 
 
 

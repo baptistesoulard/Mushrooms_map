@@ -20,7 +20,7 @@ CHAPEAU = "M15.5 38C15.5 29.5 23 24 32 24C41 24 48.5 29.5 48.5 38C48.5 39.6 47.5
 PIED = "M27.2 42.4C24 46.2 22.6 51.6 25.4 55.4C27.4 58.1 36.6 58.1 38.6 55.4C41.4 51.6 40 46.2 36.8 42.4Z"   # renflé, comme un cèpe
 
 # Les couleurs fixes (favicon, icônes) ; dans les pages, elles suivent le thème (style.css).
-BRUN = "#9c3510"           # --accent du thème clair : la goutte
+ACCENT = "#2f5d3e"         # --accent du thème clair (vert sapin) : la goutte
 CHAPEAU_C = "#f3dcbc"
 PIED_C = "#fbf3e6"
 FOND = "#fbfaf7"           # --fond du thème clair, fond des icônes
@@ -34,15 +34,16 @@ def svg_marque(taille: int = 30, page: bool = True) -> str:
                 f'<path class="marque-goutte" d="{GOUTTE}"/><path class="marque-chapeau" d="{CHAPEAU}"/>'
                 f'<path class="marque-pied" d="{PIED}"/></svg>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-            f'<path d="{GOUTTE}" fill="{BRUN}"/><path d="{CHAPEAU}" fill="{CHAPEAU_C}"/>'
+            f'<path d="{GOUTTE}" fill="{ACCENT}"/><path d="{CHAPEAU}" fill="{CHAPEAU_C}"/>'
             f'<path d="{PIED}" fill="{PIED_C}"/></svg>\n')
 
 
 # --- Le sous-bois : le décor du bas des bandeaux et du pied de page -------------------------
 
-# Collines, arbres, sol, champignons : clair, puis sombre (accordés à --surface et --accent-doux).
-SOUS_BOIS_COULEURS = {"sous-bois.svg": ("#f1e6d8", "#e8d6c1", "#dcc3a6", "#9c3510"),
-                      "sous-bois-sombre.svg": ("#221f1b", "#2a2520", "#332b23", "#f2a65a")}
+# Collines, arbres, sol, champignons : clair, puis sombre (accordés à --surface et --accent-doux,
+# vert sapin depuis le 2026-12-06 ; les champignons gardent leur brun).
+SOUS_BOIS_COULEURS = {"sous-bois.svg": ("#e4ece2", "#d6e2d4", "#c4d3c1", "#9c3510"),
+                      "sous-bois-sombre.svg": ("#2b362d", "#36473a", "#425746", "#f2a65a")}   # ressortent sur --surface (#201f1c)
 
 
 def sous_bois(colline: str, arbre: str, sol: str, champi: str) -> str:
@@ -116,7 +117,7 @@ def dessiner(taille: int, part: float = .8, arrondi: float = .0):
     def p(chemin):
         return [(decal + x * echelle, decal + y * echelle) for x, y in points(chemin)]
 
-    for chemin, couleur in ((GOUTTE, BRUN), (CHAPEAU, CHAPEAU_C), (PIED, PIED_C)):
+    for chemin, couleur in ((GOUTTE, ACCENT), (CHAPEAU, CHAPEAU_C), (PIED, PIED_C)):
         d.polygon(p(chemin), fill=couleur)
     return im.resize((taille, taille), Image.LANCZOS)
 
