@@ -33,6 +33,6 @@ def test_chemins_echantillonnes():
     im = I.dessiner(64, part=1)
     couleur = lambda c: tuple(int(c[k:k + 2], 16) for k in (1, 3, 5))     # noqa: E731
     assert im.size == (64, 64)
-    assert im.getpixel((32, 16))[:3] == couleur(I.BRUN)                  # la goutte
+    assert im.getpixel((32, 16))[:3] == couleur(I.ACCENT)                # la goutte
     assert im.getpixel((32, 32))[:3] == couleur(I.CHAPEAU_C)             # le chapeau, en réserve
     assert im.getpixel((32, 50))[:3] == couleur(I.PIED_C)                # le pied

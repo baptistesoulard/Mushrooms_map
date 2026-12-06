@@ -27,7 +27,7 @@ const CONTOURS_FINS_JUSQUA = 13.5;     // … jusqu'à ce zoom
 const CLE_ESPECE = "champi-espece";    // gardées dans le navigateur (voir a-propos.html)
 const CLE_DEPARTEMENT = "champi-departement";
 const CLE_FOND = "champi-fond";
-const NIVEAU_COURT = ["hors saison", "défavorable", "possible", "par endroits", "bon"];
+const NIVEAU_COURT = ["hors saison", "défavorable", "possible", "par endroits", "favorable"];
 const OPACITE = 175;                   // sur 255 : le fond de carte reste lisible
 const PROTEGE = 252;                   // code d'une case protégée (hachures)
 const CENTRES_ANTIPOISON = [           // centres-antipoison.net, vérifié le 2026-10-31
@@ -519,6 +519,18 @@ async function demarrer() {
     },
   });
   new ControleFonds({ position: "topright" }).addTo(map);
+  // La légende compacte, posée sur la carte (2026-12-06) : celle du panneau est souvent sous la
+  // ligne de flottaison. Remplie par legende(), à chaque changement de niveau.
+  const ControleLegende = L.Control.extend({
+    onAdd() {
+      const div = L.DomUtil.create("div", "legende-carte");
+      div.id = "legende-carte";
+      div.setAttribute("aria-hidden", "true");   // la légende du panneau reste la référence
+      L.DomEvent.disableClickPropagation(div);
+      return div;
+    },
+  });
+  new ControleLegende({ position: "bottomleft" }).addTo(map);
 
   // Position Mercator du centre de chaque pixel d'une tuile.
   function axes(coords) {
@@ -1241,14 +1253,18 @@ async function demarrer() {
 
   function legende() {
     const z = $("legende");
+    const compacte = $("legende-carte");
     z.replaceChildren();
+    compacte?.replaceChildren();
+    const marque = (pastille, nom) => compacte?.append(el("span", {}, pastille, nom));
     if (vueFrance()) {
       for (const n of [4, 3, 2, 1, 0]) {
         z.append(el("div", {}, el("span", { class: `pastille n${n}` }), NIVEAU_COURT[n][0].toUpperCase() + NIVEAU_COURT[n].slice(1)));
+        marque(el("span", { class: `pastille n${n}` }), NIVEAU_COURT[n]);
       }
       z.append(el("div", {}, el("span", { class: "pastille vide" }), "Sans couleur : trop peu de forêt dans le carré"));
       z.append(el("p", { class: "muet" }, `Vue France : chaque carré d'environ ${kmCarre(GRILLES[grilleCarres()])} km au verdict des départements ` +
-        `(« bon » dès ${Math.round(carte.niveaux.bon * 100)} % de sa forêt à l'indice bon). Zoomez pour l'indice, forêt par forêt.`));
+        `(« favorable » dès ${Math.round(carte.niveaux.bon * 100)} % de sa forêt à l'indice bon ou mieux). Zoomez pour l'indice, forêt par forêt.`));
       return;
     }
     for (let k = carte.classes.length - 1; k >= 1; k--) {
@@ -1256,6 +1272,7 @@ async function demarrer() {
       const bas = carte.classes[k - 1].seuil;
       z.append(el("div", {}, el("span", { class: "pastille", style: `background:rgb(${c.join(",")})` }),
         `${carte.classes[k].nom} (${fr2.format(bas)} et plus)`));
+      marque(el("span", { class: "pastille", style: `background:rgb(${c.join(",")})` }), carte.classes[k].nom);
     }
     z.append(el("div", {}, el("span", { class: "pastille hachure" }),
       "Zone protégée : réglementation propre, pas d'indice"));

@@ -42,7 +42,7 @@ RENVOI = """
 APPLI = """
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
-<meta name="theme-color" content="#9c3510">"""
+<meta name="theme-color" content="#2f5d3e">"""
 
 
 
@@ -350,7 +350,7 @@ def une_carte(especes: list[dict], nat: dict, departements: list[dict], genere_l
     # Les verdicts, comme la carte des départements ; un carré blanc n'a pas assez de forêt.
     lignes += ['  <div class="legende-semaine une-legende">'
                + "".join(f'<span><span class="pastille n{n}"></span>{mot}</span>' for n, mot in
-                         ((4, "bon"), (3, "par endroits"), (2, "possible"), (1, "défavorable"), (0, "hors saison")))
+                         ((4, "favorable"), (3, "par endroits"), (2, "possible"), (1, "défavorable"), (0, "hors saison")))
                + "</div>",
                f"  <figcaption>{e(v['legende'])}</figcaption>",
                "  </figure>"]
@@ -393,8 +393,7 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
               "la pluie des dernières semaines et la météo des 7 prochains jours.</p>",
               f'  <p class="en-bref">{e(en_bref(especes, nat))}</p>',
               '  <p class="actions"><a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a>'
-              '<a class="bouton" href="carte/?autour" data-une-lien>Autour de moi</a>'
-              '<a class="bouton" href="departements/" id="mon-departement">Mon département</a></p>',
+              '<a class="bouton" href="carte/?autour" data-une-lien>Autour de moi</a></p>',
               '  <form class="aller-departement" action="departements/" data-aller-departement>',
               '  <label for="aller-departement">Un département</label>',
               f'  <select id="aller-departement" name="d"><option value="">Choisir…</option>{choix}</select>',

@@ -75,7 +75,7 @@ def test_sol_qui_freine_sans_contredire_le_verdict():
     « trop froid » le contredirait (vu le 2026-10-31 : « Bonnes conditions » puis « trop froid
     presque partout »). Contre-épreuve : verdict défavorable, « trop » reste juste."""
     bon = R.rediger(esp("trompette"), _faits(part_bon=0.35, limitant="sol_froid"))
-    assert bon["verdict"] == "Bonnes conditions"
+    assert bon["verdict"] == "Conditions favorables"
     assert "trop" not in bon["phrases"][-1] and "frais presque partout" in bon["phrases"][-1]
     mauvais = R.rediger(esp("trompette"), _faits(limitant="sol_froid"))
     assert "trop froid presque partout" in mauvais["phrases"][-1]

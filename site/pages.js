@@ -167,17 +167,13 @@ function espece(e, minCas, ou) {
   return s;
 }
 
-// Accueil : « Mon département » mène au dernier département affiché sur la carte (gardé tel quel
-// par carte.js), sinon à la liste des départements.
-function monDepartement(bouton) {
+// Accueil : la liste des départements s'ouvre sur le dernier affiché sur la carte (gardé tel quel
+// par carte.js). Un seul choix de département sur la une depuis le 2026-12-06 (plus de bouton
+// « Mon département » : sur téléphone, il repoussait la carte de France sous l'écran).
+function monDepartement(choix) {
   let code = null;
   try { code = localStorage.getItem("champi-departement"); } catch { /* rien de gardé */ }
-  const lien = code && document.querySelector(`[data-departement="${CSS.escape(code)}"]`);
-  if (!lien) return;
-  bouton.href = lien.getAttribute("href");
-  bouton.textContent = `Mon département : ${lien.textContent.replace(/^\S+\s/, "")}`;
-  const choix = document.getElementById("aller-departement");
-  if (choix) choix.value = code;
+  if (code && [...choix.options].some((o) => o.value === code)) choix.value = code;
 }
 
 // Accueil : le choix d'un département mène à sa page ; sans choix, à la liste.
@@ -211,7 +207,7 @@ function filtres(barre) {
 
 // Les départements : la carte se repeint à l'espèce et au jour choisis, le classement aussi.
 const NIVEAUX = ["hors saison", "conditions défavorables", "pousse possible, sans plus",
-  "bonnes conditions par endroits", "bonnes conditions"];
+  "conditions favorables par endroits", "conditions favorables"];
 function carteDepartements(choix) {
   const d = JSON.parse(document.getElementById("niveaux-deps").textContent);
   const liens = [...document.querySelectorAll(".carte-deps a[data-dep]")];
@@ -235,7 +231,7 @@ function carteDepartements(choix) {
     const [bons, endroits] = x.tete[jour];
     const zone = document.getElementById("classement-deps");
     zone.replaceChildren();
-    for (const [codes, quoi] of [[bons, "Bonnes conditions"], [endroits, "Par endroits"]]) {
+    for (const [codes, quoi] of [[bons, "Conditions favorables"], [endroits, "Par endroits"]]) {
       if (!codes.length) continue;
       const p = el("p", {}, el("strong", {}, quoi), ` (${codes.length}) : `);
       codes.forEach((c, k) => p.append(k ? ", " : "", lien(c)));
@@ -307,7 +303,7 @@ function perime(p) {
 
 const datee = document.querySelector("[data-premier-jour]");
 if (datee) perime(datee);
-if (document.getElementById("mon-departement")) monDepartement(document.getElementById("mon-departement"));
+if (document.getElementById("aller-departement")) monDepartement(document.getElementById("aller-departement"));
 for (const b of document.querySelectorAll("[data-filtres]")) filtres(b);
 for (const c of document.querySelectorAll("[data-carte-deps]")) carteDepartements(c);
 for (const g of document.querySelectorAll("[data-une-especes]")) uneCarte(g);

@@ -450,7 +450,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                    '  <div class="carte-deps-cote">',
                    f'  <h2 id="titre-carte-deps">{e(defaut["nom"])}, {e(date_longue(jours[0]))}</h2>',
                    '  <div class="legende-semaine">',
-                   '    <span><span class="pastille n4"></span>bon</span>',
+                   '    <span><span class="pastille n4"></span>favorable</span>',
                    '    <span><span class="pastille n3"></span>par endroits</span>',
                    '    <span><span class="pastille n2"></span>possible</span>',
                    '    <span><span class="pastille n1"></span>défavorable</span>',
@@ -486,7 +486,7 @@ def _classement(x: dict, jour: dict, noms: dict) -> list[str]:
     """Les départements aux bonnes conditions, puis par endroits, ceux qui ont le plus de forêt
     favorable d'abord (`pages.national`) ; la même liste que repeint pages.js."""
     lignes = []
-    for n, quoi in ((4, "Bonnes conditions"), (3, "Par endroits")):
+    for n, quoi in ((4, "Conditions favorables"), (3, "Par endroits")):
         if jour[n]:
             lignes.append(f"  <p><strong>{quoi}</strong> ({len(jour[n])}) : "
                           + ", ".join(f'<a href="{slug(noms.get(c, c))}/">{e(noms.get(c, c))}</a>' for c in jour[n]) + ".</p>")

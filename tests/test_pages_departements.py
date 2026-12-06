@@ -12,7 +12,7 @@ ESPECES = [
     {"code": "morille", "nom": "Morille", "de": "de la morille", "latin": "Morchella spp."},
 ]
 VERDICTS = ["Hors saison", "Conditions défavorables", "Pousse possible, sans plus",
-            "Bonnes conditions par endroits", "Bonnes conditions"]
+            "Conditions favorables par endroits", "Conditions favorables"]
 
 
 def jour(niveau, communes=("Pouzauges", "Mauléon")):
@@ -94,7 +94,7 @@ def test_chiffres_de_tete():
     assert P.chiffres(esp, r, JOURS) == [
         ("Le mieux placé aujourd'hui", "Cèpe", "Pousse possible, sans plus"),
         ("Forêt aux bonnes conditions", "34 %", "des 503 km² de forêt, pour le cèpe"),
-        ("Meilleur jour de la semaine", "Mardi 3 novembre", "Cèpe : bon"),
+        ("Meilleur jour de la semaine", "Mardi 3 novembre", "Cèpe : favorable"),
         ("D'habitude à cette date", "7 années sur 10", "en France, la météo du cèpe est favorable"),
     ]
     hors = resumes([0] * 8, [0] * 8, [0] * 8)
@@ -126,7 +126,7 @@ def test_index_par_numero():
     r = {d["code"]: resumes([4] * 8, [4] * 8, [0] * 8) for d in deps}
     page = P.page_index(deps, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
     assert re.findall(r'<li><a href="([\w-]+)/">', page) == ["correze", "corse-du-sud", "cote-d-or"]
-    assert "bon : cèpe et girolle" in page
+    assert "favorable : cèpe et girolle" in page
 
 
 def test_carte_des_departements():
@@ -146,7 +146,7 @@ def test_carte_des_departements():
     assert donnees["defaut"] == "cepe" and donnees["ordre"] == ["19", "2A", "21"]
     assert donnees["especes"]["cepe"]["niveaux"][:2] == ["324", "424"]
     assert donnees["especes"]["girolle"]["niveaux"][0] == "031"
-    assert '<strong>Bonnes conditions</strong> (1) : <a href="cote-d-or/">Côte-d&#x27;Or</a>' in page
+    assert '<strong>Conditions favorables</strong> (1) : <a href="cote-d-or/">Côte-d&#x27;Or</a>' in page
 
 
 def donnees_pages(page: str) -> dict:

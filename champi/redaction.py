@@ -15,8 +15,8 @@ NIVEAUX = {
     0: "Hors saison",
     1: "Conditions défavorables",
     2: "Pousse possible, sans plus",
-    3: "Bonnes conditions par endroits",
-    4: "Bonnes conditions",
+    3: "Conditions favorables par endroits",
+    4: "Conditions favorables",
 }
 
 

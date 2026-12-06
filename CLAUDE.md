@@ -44,6 +44,10 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   (`redaction.SEUILS_NIVEAU`) : « bon » dès 30 % de sa forêt depuis le 2026-11-07 (15 % avant ;
   choix de rédaction, mesuré sur l'export du jour : chanterelle en tube de 66 à 50 départements,
   pied-de-mouton de 91 à 86, sa forêt dépassant 0,40 aux trois quarts presque partout).
+  **Deux échelles, deux vocabulaires (2026-12-06)** : la carte nomme les classes d'une case (Faible,
+  Moyen, Bon, Très bon, Excellent) ; un département, une zone ou une forêt a un VERDICT (hors saison,
+  défavorable, possible, par endroits, favorable : `pages.NIVEAUX_COURTS`, `carte.js NIVEAU_COURT`,
+  `redaction.NIVEAUX`). Jamais « bon » pour un verdict : le même mot y désignait deux couleurs.
 - **Ce qui est habituel à cette date** (`climatologie.py` → `data/climatologie.json`, versionné,
   recalculé à la main après la validation) : par espèce et par décade, la part des jours où sa
   météo (indice sans l'habitat) atteint 0,5, sur la météo passée de la validation. Affiché à côté
@@ -213,6 +217,17 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   la barre, test). Le sous-bois dessiné est en fichiers (`img/sous-bois[-sombre].svg`, `icones.py`),
   posé en fond par le jeton `--sous-bois` des deux thèmes. Un trait à l'accent devant les titres de section. La hauteur de la barre est `--hauteur-barre` ; `--barre` est la couleur des tranches
   d'altitude (le même nom pour les deux vidait la carte sur téléphone en mode sombre).
+- **Charte, jetons (2026-12-06)** : trois arrondis (`--rayon-s`, `--rayon`, `--rayon-l`) et cinq
+  tailles de texte (`--t-xs` à `--t-l`, les titres à part) dans `style.css` ; pas de valeur en dur
+  hors de ces jetons. Contrastes AA : `--texte-3` à #6f6a5f ; texte foncé sur la classe 3. Verdicts
+  sans couleur d'indice : hors saison presque blanc (#f3f1ec), défavorable gris (#dcd6cb), mêmes
+  valeurs dans `partage.NIVEAUX_COULEURS` (test). Légende compacte sur la carte (`legende-carte`,
+  ordinateur seulement). Mode sombre : le plan gris inversé, l'indice posé sans mode produit
+  (il disparaîtrait sur le sombre). Sur la une, un seul choix de département (la liste).
+  **Accent vert sapin (2026-12-06)**, choisi sur maquettes contre le brun et un bleu : #2f5d3e en clair,
+  #8fca9e en sombre (`--accent`, `icones.ACCENT`, `theme-color`, manifeste) ; l'accent n'est jamais une
+  couleur de l'indice. Le sous-bois passe au vert pâle, ses champignons restent bruns ; en sombre, ses
+  tons ressortent sur `--surface` (1,3 à 2,1 ; ils s'y fondaient).
 - **Conçu en Haute-Savoie (2026-11-25)** : « Conçu en Haute-Savoie, pour toute la France » dans le
   pied commun, une phrase dans « Comment ça marche » de l'accueil, « D'où vient le site » dans
   `a-propos.html`, chacun avec un lien vers `departements/haute-savoie/` (le poids de la page, et un
