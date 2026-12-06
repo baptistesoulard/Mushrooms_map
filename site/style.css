@@ -225,6 +225,9 @@ legend { font-weight: 600; font-size: .85rem; color: var(--texte-2); padding: 0;
 }
 .choix label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .choix .niv { font-size: .75rem; color: var(--texte-3); font-weight: 400; }
+/* La saison typique : le mois montré, sous les jours. */
+.choix-mois { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: .87rem; }
+.choix-mois .muet { font-size: .8rem; }
 /* L'espèce choisie : son dessin, son nom, son état ; un toucher ouvre la liste illustrée. */
 .choix-espece-bouton {
   width: 100%; display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; padding: 6px 10px;

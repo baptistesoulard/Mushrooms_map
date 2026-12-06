@@ -51,6 +51,20 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   qu'un verdict ne dit pas s'il est ordinaire (le pied-de-mouton « bon » dans 95 départements début
   novembre, question de l'utilisateur du 2026-11-02). Un repère pour le lecteur : aucune règle ni
   aucun seuil n'en dépend.
+- **Saison typique (2026-12-06)** (`saison_typique.py` → `data/saison_typique.npz`, versionné, refait à
+  la main par `python -m champi.saison_typique`, ~10 min de réseau, possible depuis le cloud) : par espèce et
+  par mois, la météo (saison × pluie × sol × gel, ensoleillement nul) MOYENNE des jours de ce mois sur
+  `ANNEES` (trois années complètes : une seule dépend trop de sa météo), sur la grille ERA5 de 0,25° et à
+  sept altitudes (la température ne se corrige pas après la moyenne). Moyenne de l'indice = habitat ×
+  moyenne de la météo : l'export la multiplie chaque nuit à l'habitat de l'échantillon (`export_france.Typique`
+  → `apercu/<code>_t<mois>.png`, `vue[_fine]/t<mois>.png`, `communes/<code>_t<mois>.png`, et
+  `typique/<code>_<mois>.png`, la table) ; la carte lit « t10 » comme un jour de plus et calcule les zones
+  (et les cases de la carte fine) avec `modele.meteoTypique` (test Python/JS). Elle y bascule seule quand la
+  carte du jour est vide pour l'espèce (`carte.json` `typique.especes[code].calme` : aucun département
+  « par endroits ») sauf lien daté ou choix de l'utilisateur, sur le mois courant s'il pèse au moins la
+  moitié du meilleur mois de l'espèce, sinon sur le meilleur ; un bandeau le dit et ramène au jour. Le
+  panneau (verdicts, semaine) reste au jour. Aucune règle ni aucun seuil n'en dépend. À avancer d'un an
+  (`ANNEES`) chaque janvier, puis relancer.
 - **Public à 250 m, fin à 50 m sous mot de passe (décision du 2026-11-06, remplace « site
   personnel à 50 m, non indexé » du 2026-10-31)** : une carte publique à 50 m enverrait tout le
   monde aux mêmes coins. Le site est indexé (`pages.INDEXER`, `robots.txt`, plan du site) et la
@@ -317,7 +331,7 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   GoatCounter, `soulabat.goatcounter.com`, sans cookie ni donnée personnelle ; pas son script mais
   `site/compteur.js` (une image vers `/count` : page, titre, site d'origine, largeur d'écran), chargé
   par `pages.js`, `carte.js` et les pages écrites à la main qui n'ont pas `pages.js` ; seulement sur
-  champimeteo.fr. Événements de la carte : `espece-<code>` (choix au toucher), `carte-fine-par-lien`,
+  champimeteo.fr. Événements de la carte : `espece-<code>` (choix au toucher), `saison-typique` (un mois choisi), `carte-fine-par-lien`,
   `carte-fine-par-mot-de-passe`, `lien-acces-envoye`. Le tableau de bord est chez GoatCounter. Toute nouvelle clé `localStorage` se déclare dans
   `a-propos.html` (test).
 
@@ -407,6 +421,7 @@ python -m champi.france bloc 18_156     # un bloc, pour essayer (habitat/)
 python -m champi.validation meteo       # réseau ; la météo passée des cas, sans attendre le fond
 python -m champi.validation             # réseau (~1 h la 1re fois) ; demande site/habitat/ ; caches dans cache/validation/
 python -m champi.climatologie           # après la validation, ~5 min : data/climatologie.json (ce qui est habituel)
+python -m champi.saison_typique         # réseau, ~10 min : data/saison_typique.npz (la saison typique de la carte)
 python -m champi.prairies               # réseau, ~10 min : data/prairies.npz (les prés), à refaire avec l'habitat
 python -m champi.carte_departements     # réseau, quelques secondes : data/departements_carte.json (contours)
 python -m champi.forets                 # réseau, quelques minutes : data/forets_publiques.json.gz (forêts publiques nommées)

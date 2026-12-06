@@ -10,7 +10,8 @@ import { cleDuLien, cleGardee, dechiffrer, deriver, garder, importer, lienAcces,
 import { installerGuide } from "./guide.js";
 import { niveau as niveauZone, partsZone } from "./ici.js";
 import { liensItineraire } from "./itineraire.js";
-import { datesSaison, evaluer, facteurSaison, indices, preparer } from "./modele.js";
+import { datesSaison, evaluer, facteurHabitat, facteurSaison, indices, indicesTypiques, meteoTypique, partsHabitat,
+  preparer } from "./modele.js";
 import { partager } from "./partage.js";
 
 const R = 6378137;
@@ -181,7 +182,16 @@ async function demarrer() {
     p.textContent = `Cette carte a été calculée le ${dateLongue(carte.jours[0].date)} : la mise à jour ` +
       "quotidienne n'a pas eu lieu. Les jours proposés commencent donc avant aujourd'hui.";
   }
+  // Un jour (son rang dans carte.jours) ou un mois de la saison typique (« t10 » : octobre), que
+  // la carte lit comme un jour de plus (data/apercu/<espèce>_t10.png, data/vue/t10.png…) ; un mois
+  // vaut son 15 pour la saison (le verdict des carrés, la fenêtre d'une case).
+  const typiqueDe = (k) => (typeof k === "string" && k[0] === "t" ? Number(k.slice(1)) : null);
   const jourDe = (k) => {
+    const mois = typiqueDe(k);
+    if (mois) {
+      const a = Number(aujourdhui.slice(0, 4));
+      return { annee: a, num: Date.UTC(a, mois - 1, 15) / 864e5, k };
+    }
     const [a, m, j] = carte.jours[k].date.split("-").map(Number);
     return { annee: a, num: Date.UTC(a, m - 1, j) / 864e5, k };
   };
@@ -203,6 +213,9 @@ async function demarrer() {
     return v;
   });
   const annexes = memoire(2, (nom) => fetch(nom).then((r) => r.json()));   // communes, zones protégées
+  // La saison typique (champi/saison_typique.py) : la météo moyenne d'un mois, par espèce, en table.
+  const T = carte.typique;
+  const typiques = memoire(6, (cle) => octets(`data/typique/${cle}.png`));
 
   // Habitat d'un bloc : les cases boisées, à plat, plus ce qu'il faut pour dessiner. La couche
   // « d » (champi.sol) : bits 0-6 = pH du sol × 10, bit 7 = zone urbanisée, dont les bois ne
@@ -340,10 +353,10 @@ async function demarrer() {
   const cleCodes = (nom, esp, k, publiques, fin) => `${nom}|${esp}|${k}|${publiques ? 1 : 0}|${fin ? 1 : 0}`;
   const codesBlocs = memoire(60, async (cle) => {
     const [nom, esp, k, publiques, fin] = cle.split("|");
-    if (fin === "0") return codesZones(nom, esp, Number(k), publiques === "1");
-    const [h, m] = await Promise.all([habitats(nom), meteos(nom)]);
-    if (!h.prep) h.prep = preparer(h.cases, m);
-    const ind = indices(especes[esp], h.prep, m, jourDe(Number(k)), communs);
+    const kk = typiqueDe(k) ? k : Number(k);
+    if (fin === "0") return codesZones(nom, esp, kk, publiques === "1");
+    const h = await habitats(nom);
+    const ind = await indicesBloc(h, nom, esp, kk);
     const codes = new Uint8Array(B.taille * B.taille);
     h.foret.forEach((i, f) => {
       if (publiques === "1" && !h.cases.public[f]) return;
@@ -354,10 +367,18 @@ async function demarrer() {
 
   // La carte publique : l'indice de chaque zone de 250 m, peint sur toutes ses cases ; les cases
   // protégées des zones boisées restent hachurées (couche c, en clair).
+  // L'indice des cases (ou des zones) d'un bloc : la météo du jour, ou celle, moyenne, d'un mois.
+  async function indicesBloc(h, nom, esp, k) {
+    const mois = typiqueDe(k);
+    if (mois) return indicesTypiques(especes[esp], h.cases, await typiques(`${esp}_${mois}`), T, communs);
+    const m = await meteos(nom);
+    if (!h.prep) h.prep = preparer(h.cases, m);
+    return indices(especes[esp], h.prep, m, jourDe(k), communs);
+  }
+
   async function codesZones(nom, esp, k, publiques) {
-    const [z, m, cc] = await Promise.all([zonesBloc(nom), meteos(nom), couchesC(nom)]);
-    if (!z.prep) z.prep = preparer(z.cases, m);
-    const ind = indices(especes[esp], z.prep, m, jourDe(k), communs);
+    const [z, cc] = await Promise.all([zonesBloc(nom), couchesC(nom)]);
+    const ind = await indicesBloc(z, nom, esp, k);
     const parZone = new Uint8Array(Z.n * Z.n);
     z.rang.forEach((f, i) => {
       if (f >= 0 && !(publiques && !(z.drapeaux[i] & 2))) parZone[i] = Math.min(carte.echelle, Math.round(ind[f] * carte.echelle));
@@ -401,8 +422,29 @@ async function demarrer() {
     departement: depDemande ?? (deps[memoDep]?.centre ? memoDep : "74"),
     espece: [demande.get("espece"), lire(CLE_ESPECE)].find((c) => especes[c]) ?? carte.especes[0].code,
     jour: jourDemande >= 0 ? jourDemande : jourDepart,
+    typique: null,      // la saison typique : le mois montré (1-12), ou null pour la météo du jour
+    typiqueChoisie: false, // l'utilisateur a choisi (mois, ou météo du jour) : plus de bascule seule
     filtre: null,       // mode exploration : les critères, ou null pour l'indice
     publiques: false,   // l'indice des seules forêts publiques (régime forestier)
+  };
+
+  // Ce que peint la carte : le jour choisi, ou le mois de la saison typique.
+  const kCarte = () => (etat.typique ? `t${etat.typique}` : etat.jour);
+  const libelleCarte = () => (etat.typique ? `saison typique ${MOIS_DE[etat.typique - 1]}`
+    : carte.jours[etat.jour].libelle);
+  // Hors saison (la carte du jour vide pour l'espèce, carte.typique.especes[code].calme), la carte
+  // passe seule à la saison typique : le mois courant s'il compte, sinon le meilleur mois de l'espèce.
+  // Pas si l'utilisateur a déjà choisi, ni si un lien a demandé un jour.
+  const typiqueAuto = () => {
+    const t = T?.especes?.[etat.espece];
+    if (!t || etat.typiqueChoisie || jourDemande >= 0) return;
+    if (!t.calme) { etat.typique = null; return; }
+    etat.typique = moisTypique(etat.espece);
+  };
+  const moisTypique = (code) => {
+    const parts = T.especes[code].parts, ici = Number(aujourdhui.slice(5, 7));
+    const max = Math.max(...parts);
+    return parts[ici - 1] >= max / 2 && max > 0 ? ici : parts.indexOf(max) + 1;
   };
 
   // --- Feuille du bas (téléphone) --------------------------------------------------------
@@ -732,8 +774,8 @@ async function demarrer() {
       const filtre = etat.filtre;
       const codesDe = filtre
         ? (nom) => codesFiltre(`${nom}#${JSON.stringify(filtre)}`)
-        : desPres(etat.espece) ? (nom) => codesCommunes(`${nom}|${etat.espece}|${etat.jour}`)
-          : (nom) => codesBlocs(cleCodes(nom, etat.espece, etat.jour, etat.publiques, casesA(coords.z)));
+        : desPres(etat.espece) ? (nom) => codesCommunes(`${nom}|${etat.espece}|${kCarte()}`)
+          : (nom) => codesBlocs(cleCodes(nom, etat.espece, kCarte(), etat.publiques, casesA(coords.z)));
       const [er, eg, eb] = pal.exploration;
       const alpha = !filtre && desPres(etat.espece) ? OPACITE_COMMUNES : 0;
       const noms = new Set();
@@ -891,18 +933,31 @@ async function demarrer() {
     activer({ centrer: false, auto: true });
   }
 
-  async function rafraichirCalques() {
-    $("bandeau-pres").hidden = !desPres(etat.espece);
-    if (desPres(etat.espece)) {
-      $("bandeau-pres").textContent = `${especes[etat.espece].nom} : les prés sont presque tous privés, la carte ` +
-        "ne les note pas un par un. Chaque commune prend la couleur de l'ensemble de ses prés.";
+  // Le bandeau par-dessus la carte : la saison typique (et le retour à la météo du jour), les prés.
+  function bandeau() {
+    const z = $("bandeau-pres"), contenu = [];
+    if (etat.typique) {
+      contenu.push(el("strong", {}, `Saison typique ${MOIS_DE[etat.typique - 1]}`),
+        ` : l'indice moyen des jours ${MOIS_DE[etat.typique - 1]} de ${T.periode[0]} à ${T.periode[1]}, pas la météo du jour. `,
+        el("button", { type: "button", class: "lien", onclick: () => choisirTypique(null) }, "Voir la météo du jour"));
     }
-    const demande = `${etat.espece}_${etat.jour}`;
+    if (desPres(etat.espece)) {
+      if (contenu.length) contenu.push(el("br"));
+      contenu.push(`${especes[etat.espece].nom} : les prés sont presque tous privés, la carte ` +
+        "ne les note pas un par un. Chaque commune prend la couleur de l'ensemble de ses prés.");
+    }
+    z.replaceChildren(...contenu);
+    z.hidden = !contenu.length;
+  }
+
+  async function rafraichirCalques() {
+    bandeau();
+    const k = kCarte(), demande = `${etat.espece}_${k}`;
     const [a, c] = await Promise.all([apercus(demande),
-      Promise.all(Object.entries(GRILLES).map(async ([nom, G]) => [nom, await verdictsCarres(etat.espece, etat.jour, G)]))
+      Promise.all(Object.entries(GRILLES).map(async ([nom, G]) => [nom, await verdictsCarres(etat.espece, k, G)]))
         .then((l) => (l.length && l.every(([, v]) => v) ? Object.fromEntries(l) : null))
         .catch((err) => { console.error(err); return null; })]);
-    if (demande !== `${etat.espece}_${etat.jour}`) return;   // l'utilisateur a déjà changé d'avis
+    if (demande !== `${etat.espece}_${kCarte()}`) return;   // l'utilisateur a déjà changé d'avis
     apercu = a;
     carres = c;
     coteFrance = vueFrance();
@@ -910,7 +965,7 @@ async function demarrer() {
     calqueCarres.redraw();
     legende();
     calqueDetail.redraw();
-    if (etat.jour + 1 < carte.jours.length) apercus(`${etat.espece}_${etat.jour + 1}`).catch(() => {});
+    if (!etat.typique && etat.jour + 1 < carte.jours.length) apercus(`${etat.espece}_${etat.jour + 1}`).catch(() => {});
   }
 
   // --- Panneau --------------------------------------------------------------------
@@ -987,6 +1042,15 @@ async function demarrer() {
     etat.espece = code;
     ecrire(CLE_ESPECE, code);
     evenement(`espece-${code}`);
+    typiqueAuto();
+    tout();
+  }
+
+  // La saison typique : un mois (1-12), ou null pour revenir à la météo du jour.
+  function choisirTypique(mois) {
+    etat.typique = mois;
+    etat.typiqueChoisie = true;
+    if (mois) evenement("saison-typique");
     tout();
   }
 
@@ -995,10 +1059,29 @@ async function demarrer() {
     zone.replaceChildren();
     carte.jours.forEach((j, k) => {
       const input = el("input", { type: "radio", name: "jour", value: String(k) });
-      input.checked = k === etat.jour;
-      input.addEventListener("change", () => { etat.jour = k; tout(); });
+      input.checked = !etat.typique && k === etat.jour;
+      input.addEventListener("change", () => { etat.jour = k; etat.typique = null; etat.typiqueChoisie = true; tout(); });
       zone.append(el("label", { title: j.libelle }, input, jourCourt(j.date, aujourdhui)));
     });
+    // La saison typique : un choix de plus, puis le mois (sans table, rien : un export d'avant).
+    const t = T?.especes?.[etat.espece];
+    if (t) {
+      const input = el("input", { type: "radio", name: "jour", value: "typique" });
+      input.checked = Boolean(etat.typique);
+      input.addEventListener("change", () => choisirTypique(moisTypique(etat.espece)));
+      zone.append(el("label", { title: "L'indice moyen de chaque mois, sur trois années passées" }, input, "Saison typique"));
+    }
+    const mois = $("choix-mois");
+    mois.hidden = !(t && etat.typique);
+    if (!mois.hidden) {
+      const s = $("choix-mois-liste");
+      if (!s.options.length) {
+        MOIS.forEach((m, k) => s.append(el("option", { value: String(k + 1) }, m[0].toUpperCase() + m.slice(1))));
+        s.addEventListener("change", () => choisirTypique(Number(s.value)));
+      }
+      s.value = String(etat.typique);
+      $("choix-mois-texte").textContent = `Moyenne ${T.periode[0]}-${T.periode[1]}, pas une prévision.`;
+    }
     enVue(zone);
   }
 
@@ -1121,7 +1204,7 @@ async function demarrer() {
   async function queChercherIci() {
     const V = carte.vue;
     if (!V) return;
-    const moi = ++tourIci, k = etat.jour;
+    const moi = ++tourIci, k = kCarte();
     let v;
     try { v = await vues(k); } catch (err) { console.error(err); return; }
     if (moi !== tourIci) return;
@@ -1139,7 +1222,7 @@ async function demarrer() {
     ol.replaceChildren();
     const petite = (zone.c1 - zone.c0 + 1) * (zone.l1 - zone.l0 + 1) <= 4;
     $("ici-texte").textContent = surface ? `Dans les forêts de la zone affichée${petite ? " et autour (9 km)" : ""}, ` +
-      `${carte.jours[k].libelle}, au même verdict que les départements. Un clic choisit l'espèce.` : "";
+      `${typiqueDe(k) ? libelleCarte() : carte.jours[k].libelle}, au même verdict que les départements. Un clic choisit l'espèce.` : "";
     if (!surface) { ol.append(el("li", { class: "muet" }, "Pas de forêt calculée dans la zone affichée.")); return; }
     for (const x of liste) {
       ol.append(el("li", {}, el("button", { type: "button", class: x.code === etat.espece ? "choisi" : "",
@@ -1313,21 +1396,23 @@ async function demarrer() {
     const nom = `${bx}_${by}`;
     const i = Math.floor(((by + 1) * B.cote - y) / B.pas) * B.taille + Math.floor((x - bx * B.cote) / B.pas);
     try {
+      // La saison typique : la météo moyenne du mois remplace celle du jour (les prés ont leurs communes).
+      const tv = etat.typique && !desPres(etat.espece) ? await typiques(`${etat.espece}_${etat.typique}`) : null;
       if (desPres(etat.espece)) {
         const [commune, table, communes] = await Promise.all([
-          communesBloc(nom), tablesCommunes(`${etat.espece}_${etat.jour}`), annexes("habitat/communes.json")]);
+          communesBloc(nom), tablesCommunes(`${etat.espece}_${kCarte()}`), annexes("habitat/communes.json")]);
         montrer(fenetreCommune(commune[i], table[commune[i]], communes, c.ll));
         return;
       }
       if (!casesA(Math.round(map.getZoom()))) {
         const [z, m, cc, communes, infos] = await Promise.all([zonesBloc(nom), meteos(nom), couchesC(nom),
           annexes("habitat/communes.json"), annexes("habitat/blocs.json")]);
-        montrer(fenetreZone(z, m, cc, i, communes, infos.blocs[nom], c.ll));
+        montrer(fenetreZone(z, m, cc, i, communes, infos.blocs[nom], c.ll, tv));
         return;
       }
       const [h, m, communes, zones] = await Promise.all([
         habitats(nom), meteos(nom), annexes("habitat/communes.json"), annexes("habitat/blocs.json")]);
-      montrer(fenetre(h, m, i, communes, zones.blocs[nom], c.ll));
+      montrer(fenetre(h, m, i, communes, zones.blocs[nom], c.ll, tv));
     } catch (err) {
       console.error(err);
       montrer("Les détails de cette case n'ont pas pu se charger.");
@@ -1351,7 +1436,20 @@ async function demarrer() {
 
   // La fenêtre d'une case, en tuiles : l'indice sur 100 et sa classe, ce qui le retient, puis
   // chaque facteur, la propriété de la forêt et les actions (y aller, noter, Géoportail).
-  function fenetre(h, meteo, i, communes, infoBloc, ll) {
+  // Une case (ou une zone) à la saison typique : son habitat × la météo moyenne du mois à son altitude.
+  function evaluerTypique(e, cas, tv) {
+    const zone = cas.habitat !== undefined;
+    const args = [e, cas.essence, cas.ouverte, cas.roche, cas.altitude, cas.pente, cas.lat, communs, cas.ph ?? 0];
+    const habitat = zone ? cas.habitat : facteurHabitat(...args);
+    const meteo = meteoTypique(tv, T, cas.lat, cas.lon, cas.altitude);
+    return { habitat, parts: zone ? null : partsHabitat(...args), meteo, indice: habitat * meteo };
+  }
+  const raisonTypique = (r) => [`Habitat ${Math.round(r.habitat * 100)} /100, météo moyenne `,
+    `${MOIS_DE[etat.typique - 1]} ${Math.round(r.meteo * 100)} /100 à cette altitude (${T.periode[0]}-${T.periode[1]}).`];
+  const tuileTypique = (tuile, r) => tuile("Météo typique", `${Math.round(r.meteo * 100)} /100`,
+    `moyenne des jours ${MOIS_DE[etat.typique - 1]}, ${T.periode[0]}-${T.periode[1]} : saison, pluie, sol et gel`, r.meteo);
+
+  function fenetre(h, meteo, i, communes, infoBloc, ll, tv = null) {
     const e = especes[etat.espece];
     const com = communes[h.commune[i] - 1];
     const div = el("div", { class: "case-fenetre" });
@@ -1375,9 +1473,9 @@ async function demarrer() {
     const cas = { essence: k.essence[f], ouverte: k.ouverte[f], roche: k.roche[f], altitude: k.altitude[f],
                   pente: k.pente[f], ensoleillement: k.ensoleillement[f], lat: k.lat[f], lon: k.lon[f], ph: k.ph[f] };
     const jour = jourDe(etat.jour);
-    const r = evaluer(e, cas, meteo, jour, communs);
+    const r = tv ? evaluerTypique(e, cas, tv) : evaluer(e, cas, meteo, jour, communs);
     div.append(score(r.indice));
-    div.append(el("p", { class: "raison" }, ...raison(e, r, cas, jour)));
+    div.append(el("p", { class: "raison" }, ...(tv ? raisonTypique(r) : raison(e, r, cas, jour))));
     div.append(el("p", { class: `statut ${k.public[f] ? "public" : "prive"}` },
       el("strong", {}, k.public[f] ? "Forêt publique" : "Forêt probablement privée"),
       k.public[f] ? " : cueillette familiale tolérée en général, dans la limite des arrêtés. "
@@ -1401,8 +1499,9 @@ async function demarrer() {
       : basse ? (p.altitude > 0 ? "un peu basse pour l'espèce" : "trop basse pour l'espèce")
         : p.altitude > 0 ? "près de son plafond" : "au-dessus de son plafond", p.altitude);
     tuile("Exposition", leg.orientations[k.orientation[f]], `pente ${fr.format(cas.pente)}°`, p.pente);
-    tuilesMeteo(tuile, e, r, jour, cas.lat);
-    div.append(detailCase(tuiles, `Indice ${e.de}, ${carte.jours[etat.jour].libelle}. Case de 50 m ; météo AROME à 2,5 km.`));
+    if (tv) tuileTypique(tuile, r); else tuilesMeteo(tuile, e, r, jour, cas.lat);
+    div.append(detailCase(tuiles, tv ? `Indice ${e.de}, ${libelleCarte()}. Case de 50 m ; météo ERA5 à 0,25°.`
+      : `Indice ${e.de}, ${carte.jours[etat.jour].libelle}. Case de 50 m ; météo AROME à 2,5 km.`));
     return div;
   }
 
@@ -1469,7 +1568,7 @@ async function demarrer() {
 
   // La fenêtre d'une zone de 250 m (carte publique) : son indice, ce qui le retient, la météo.
   // L'habitat est le plus favorable de la zone ; ni essence, ni roche, ni pente : c'est la carte fine.
-  function fenetreZone(z, meteo, cc, i, communes, infoBloc, ll) {
+  function fenetreZone(z, meteo, cc, i, communes, infoBloc, ll, tv = null) {
     const e = especes[etat.espece];
     const com = communes[cc.commune[i] - 1];
     const div = el("div", { class: "case-fenetre" });
@@ -1491,9 +1590,9 @@ async function demarrer() {
     const cas = { habitat: k.habitat[e.code][f], altitude: k.altitude[f], ensoleillement: k.ensoleillement[f],
                   lat: k.lat[f], lon: k.lon[f] };
     const jour = jourDe(etat.jour);
-    const r = evaluer(e, cas, meteo, jour, communs);
+    const r = tv ? evaluerTypique(e, cas, tv) : evaluer(e, cas, meteo, jour, communs);
     div.append(score(r.indice));
-    div.append(el("p", { class: "raison" }, ...raison(e, r, cas, jour)));
+    div.append(el("p", { class: "raison" }, ...(tv ? raisonTypique(r) : raison(e, r, cas, jour))));
     const publique = z.drapeaux[zi] & 2;
     div.append(el("p", { class: `statut ${publique ? "public" : "prive"}` },
       el("strong", {}, publique ? "Surtout des forêts publiques" : "Surtout des forêts privées"),
@@ -1506,9 +1605,9 @@ async function demarrer() {
     tuile("Habitat", `${Math.round(r.habitat * 100)} /100`, "forêt, sol, altitude et pente : le meilleur de la zone",
       r.habitat);
     tuile("Altitude", `${fr.format(cas.altitude)} m`, "moyenne des forêts de la zone", 1);
-    tuilesMeteo(tuile, e, r, jour, cas.lat);
-    div.append(detailCase(tuiles, `Indice ${e.de}, ${carte.jours[etat.jour].libelle}. Zone de 250 m : l'habitat le ` +
-      "plus favorable de la zone, la météo à son altitude moyenne (AROME à 2,5 km)." +
+    if (tv) tuileTypique(tuile, r); else tuilesMeteo(tuile, e, r, jour, cas.lat);
+    div.append(detailCase(tuiles, `Indice ${e.de}, ${libelleCarte()}. Zone de 250 m : l'habitat le ` +
+      `plus favorable de la zone, la météo à son altitude moyenne (${tv ? "ERA5 à 0,25°" : "AROME à 2,5 km"}).` +
       (!carte.fine ? "" : cleFine ? " Zoomez pour les cases de 50 m." : " Les cases de 50 m : carte fine, dans Mes outils.")));
     return div;
   }
@@ -1532,7 +1631,7 @@ async function demarrer() {
       el("span", { class: "score-valeur" }, String(Math.round(v * 100)), el("small", {}, " /100")),
       el("span", { class: "score-classe" }, carte.classes[kc].nom), jauge(v)));
     div.append(el("p", { class: "muet score-jour" }, `Indice moyen des prés de la commune, pour ${e.nom.toLowerCase()}, ` +
-      `${carte.jours[etat.jour].libelle}`));
+      `${libelleCarte()}`));
     div.append(el("p", {}, "Les prés sont presque tous privés : la carte ne les note pas un par un. Dans un pré, " +
       "les champignons appartiennent au propriétaire, il faut son accord. ",
       el("a", { href: "avant-de-partir.html#proprietaire" }, "Les règles")));
@@ -1710,6 +1809,7 @@ async function demarrer() {
     etat.espece = meilleure.code;
   }
   if (depDemande) onglet("departement");
+  typiqueAuto();
   tout();
   // Première visite : l'écran d'accueil (un seul), puis la demande de position (elle attend la
   // fermeture). « Revoir la présentation » ouvre la visite complète.
@@ -1728,6 +1828,7 @@ async function demarrer() {
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
   "septembre", "octobre", "novembre", "décembre"];
+const MOIS_DE = MOIS.map((m) => (/^[ao]/.test(m) ? `d'${m}` : `de ${m}`));
 
 function dateCourte(mmjj) {
   const [m, j] = mmjj.split("-").map(Number);
