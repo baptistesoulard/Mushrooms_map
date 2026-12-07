@@ -202,3 +202,12 @@ def test_grille_calee_et_grossie():
 def test_pas_au_sol_vers_50_m():
     g = Grille(*lonlat_vers_merc(6.0, 46.0), 72.0, 10, 10)
     assert g.pas_au_sol().mean() == pytest.approx(50, abs=1)
+
+
+def test_episode_de_pluie_retire_pour_la_morille():
+    """Le printemps n'attend pas un gros orage (2026-12-07) : un facteur d'épisode égal à 1, quelle que
+    soit la pluie ; les espèces d'automne gardent le leur."""
+    morille, cepe = E.PAR_CODE["morille"], E.PAR_CODE["cepe"]
+    assert not morille.episode and cepe.episode
+    assert M.facteurs_meteo(morille, 30.0, 10.0, 0, 0.0)["episode"] == 1.0
+    assert M.facteurs_meteo(cepe, 30.0, 12.0, 0, 0.0)["episode"] == 0.0

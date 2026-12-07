@@ -136,7 +136,7 @@ export function temperatureLocale(tMer, altitude, gradient, ensoleillement = 0, 
 export function facteursMeteo(esp, pluie, tSol, gel, episode, c) {
   return {
     pluie: montee(pluie, ...esp.pluie_mm),
-    episode: montee(episode, c.episode[1], c.episode[2]),
+    episode: esp.episode === false ? 1 : montee(episode, c.episode[1], c.episode[2]),
     sol: trapeze(tSol, ...esp.sol),
     gel: Math.pow(esp.gel, gel),
   };

@@ -370,6 +370,13 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   s'additionnent ne déclenchent pas une pousse ; (4) zones et aperçu au 80e centile (plus haut).
   La validation publie `part_fond_pour_80` (part des forêts témoins retenues pour couvrir 80 % des
   cas : plus bas = moins optimiste), affichée sur `validation.html`.
+- **Morille (2026-12-07)**, mesurée par `champi/etude_morille.py` (variantes et critères d'adoption fixés
+  avant la mesure ; résultats par le workflow, jamais réglés sur les cas) : pas d'épisode de pluie
+  (`Espece.episode=False`, facteur égal à 1 en Python et en JS : le sol du printemps est gorgé d'eau) et
+  plage de sol abaissée de 2 °C (3-6-13-17, la morille de montagne sort à la fonte des neiges). La météo
+  passe de 0,66 à 0,71 d'AUC sur toute la saison, au niveau du calendrier seul (0,70). L'habitat reste
+  proche du hasard (0,54) : la BD Forêt ne la voit pas ; piste, des sources hors forêt (Corine, rivières).
+  `data/saison_typique.npz` refait ; `data/validation.json` à relancer (workflow « Validation »).
 - **Validation dans GitHub Actions (2026-12-07)** : `validation.yml`, lancé à la main, fait la
   validation puis la climatologie, commite `data/validation.json` et `data/climatologie.json` sur
   main et relance la carte. Windows bloque désormais la DLL d'omfiles sur le poste, et le cloud de

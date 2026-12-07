@@ -224,7 +224,8 @@ def facteurs_meteo(esp: E.Espece, pluie_fenetre, t_sol_moyenne, jours_gel, episo
         "gel": np.power(np.float32(esp.gel), np.asarray(jours_gel, dtype=np.float32)).astype(np.float32),
     }
     if episode is not None:
-        f["episode"] = montee(episode, *E.EPISODE_MM)
+        f["episode"] = (montee(episode, *E.EPISODE_MM) if esp.episode
+                        else np.ones_like(np.asarray(episode, dtype=np.float32)))
     return f
 
 

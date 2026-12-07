@@ -1549,8 +1549,10 @@ async function demarrer() {
     const [jmin, jmax] = e.pluie_jours;
     tuile("Pluie", `${fr.format(r.pluie)} mm`, `entre ${jmax} et ${jmin} jours avant ; pleine pousse dès ${fr.format(p1)} mm`,
       r.facteurs.pluie);
-    tuile("Grosse pluie", `${fr.format(r.episode)} mm`, `le plus en ${communs.episode[0]} jours de suite ; ` +
-      `pleine pousse dès ${fr.format(communs.episode[2])} mm`, r.facteurs.episode);
+    if (e.episode !== false) {
+      tuile("Grosse pluie", `${fr.format(r.episode)} mm`, `le plus en ${communs.episode[0]} jours de suite ; ` +
+        `pleine pousse dès ${fr.format(communs.episode[2])} mm`, r.facteurs.episode);
+    }
     tuile("Sol, 7 jours", `${fr1.format(r.tSol)} °C`, r.tSol < s1 ? `trop froid : il faut ${fr.format(s1)} °C`
       : r.tSol > s2 ? `trop chaud : au-delà de ${fr.format(s2)} °C` : `de ${fr.format(s1)} à ${fr.format(s2)} °C : bien`,
       r.facteurs.sol);

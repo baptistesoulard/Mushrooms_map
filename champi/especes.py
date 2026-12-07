@@ -66,6 +66,9 @@ class Espece:
     # Cover (`prairies.MILIEUX`, codes 1 à 5) au lieu des essences et des roches.
     milieu: str = "foret"
     prairies: dict[int, float] = field(default_factory=dict)
+    # L'épisode de pluie (`EPISODE_*`) conditionne la pousse : faux pour une espèce de printemps, dont
+    # le sol sort de l'hiver gorgé d'eau (la morille, 2026-12-07 : voir son entrée).
+    episode: bool = True
 
 
 # --- Paramètres communs à toutes les espèces ---------------------------------------
@@ -282,12 +285,16 @@ ESPECES: list[Espece] = [
         roches={0: 0.7, 1: 1.0, 2: 0.4, 3: 0.8},
         altitude=(1300, 1800),
         pluie_jours=(3, 21), pluie_mm=(10, 30),
-        sol=(5, 8, 13, 17), gel=0.6,
+        # Sol 3-6-13-17 (2026-12-07), plus bas de 2 °C que 5-8-13-17 : la morille de montagne sort à la
+        # fonte des neiges, sol encore froid, et la plage d'avant fermait la porte à 38 % de ses sorties
+        # au-dessus de 600 m. Essai fixé avant la mesure (`etude_morille.py`), adopté parce que l'écart
+        # apparié à « sans épisode » excluait 0 en France, en montagne et en plaine.
+        sol=(3, 6, 13, 17), gel=0.6,
         ph=(5.0, 6.5, 8.5, 9.0), ph_plancher=0.3,
         habitat_texte="Bords de rivières, frênaies, peupleraies et vergers en plaine ; "
                       "en montagne, clairières, coupes et lisières de résineux, souvent sur "
                       "calcaire. Elle suit les perturbations (coupes, chantiers, brûlis).",
-        meteo_texte="Au printemps, quand le sol se réchauffe vers 8 à 12 °C après la fonte "
+        meteo_texte="Au printemps, quand le sol se réchauffe vers 6 à 13 °C après la fonte "
                     "des neiges, avec de l'humidité ; un retour du gel la stoppe.",
         description="Chapeau conique à arrondi, de 5 à 15 cm, creusé d'alvéoles comme une "
                     "éponge, séparées par des côtes ; beige, jaune, gris ou brun noir selon "
@@ -297,6 +304,11 @@ ESPECES: list[Espece] = [
                    "circonvolutions de cerveau, sans alvéoles, intérieur cloisonné en plusieurs "
                    "cavités. Verpe ou morillon : chapeau posé comme une cloche, libre du pied. "
                    "La morille elle-même est toxique crue ou mal cuite.",
+        # Pas d'épisode de pluie (2026-12-07) : au printemps le sol sort de l'hiver gorgé d'eau, et la
+        # morille suit surtout son réchauffement (Mihail, McIlvainea 23, 2014 : aucun lien net entre
+        # la pluie et la date des premières morilles). Mesuré par `etude_morille.py` : l'épisode
+        # faisait baisser sa vérification météo, son retrait la relève sans rien régler sur les cas.
+        episode=False,
         limites=["Ses milieux de prédilection (frênes, ripisylves, coupes récentes, brûlis) "
                  "sont mal décrits par la BD Forêt : l'habitat de la morille est le moins "
                  "fiable de la carte."],
