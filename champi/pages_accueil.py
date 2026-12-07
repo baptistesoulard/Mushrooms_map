@@ -375,7 +375,7 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
                 f"La carte des champignons en France, mise à jour chaque matin : où les conditions sont "
                 f"bonnes ({noms_especes(especes)}), aujourd'hui et pour 7 jours, forêt par forêt.",
 
-                "", "", image=image_partage("france", genere_le), plus=APPLI + RENVOI, large=True,
+                "", "", image=image_partage("france", genere_le), plus=APPLI + RENVOI,
                 ld=[site_web(), page_web(titre, "", genere_le)])
     par_numero = sorted(departements, key=lambda d: cle_departement(d["code"]))
     choix = "".join(f'<option value="{d["code"]}" data-page="{chemin_departement(d["code"], d["nom"])}">'
