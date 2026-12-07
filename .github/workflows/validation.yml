@@ -56,8 +56,12 @@ jobs:
           git add data/validation.json data/climatologie.json
           if git diff --cached --quiet; then echo "Rien de changé"; exit 0; fi
           git commit -m "Validation et climatologie refaites (workflow Validation)"
+          git status --short                       # ce que la validation a touché d'autre (non commité)
+          git stash push --include-untracked --quiet || true
+          pousse=0
           for i in 1 2 3 4; do
-            git pull --rebase origin main && git push origin HEAD:main && break
+            if git pull --rebase origin main && git push origin HEAD:main; then pousse=1; break; fi
             sleep $((i * 10))
           done
+          [ "$pousse" = 1 ] || { echo "Poussée impossible sur main"; exit 1; }
           gh workflow run carte.yml --ref main
