@@ -816,7 +816,11 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
   font: inherit; padding: 7px 8px; border: 1px solid var(--trait); border-radius: var(--rayon);
   background: var(--surface); color: var(--texte); max-width: 100%;
 }
-.une-carte { margin: 0; }
+/* Ordinateur : le texte en haut à gauche, le choix du département dessous, la carte à droite sur
+   les deux rangs. Téléphone (une colonne) : texte, carte, puis le choix, dans l'ordre de la page. */
+.une-texte { grid-column: 1; grid-row: 1; align-self: end; }
+.une > .aller-departement { grid-column: 1; grid-row: 2; align-self: start; margin-top: 0; }
+.une-carte { margin: 0; grid-column: 2; grid-row: 1 / span 2; }
 .une-especes { margin-bottom: 10px; }
 .une-especes[hidden] { display: none; }
 .une-especes button { font-size: var(--t-s); padding: 3px 11px 3px 4px; }
@@ -844,6 +848,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .une-carte figcaption { font-size: var(--t-xs); color: var(--texte-3); margin-top: 4px; }
 @media (max-width: 760px) {
   .une { grid-template-columns: 1fr; padding: 22px 18px 70px; }
+  .une-texte, .une > .aller-departement, .une-carte { grid-column: 1; grid-row: auto; }
   .une-carte { max-width: 420px; }
 }
 .bloc { margin-top: 40px; }

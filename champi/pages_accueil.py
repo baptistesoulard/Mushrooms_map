@@ -382,7 +382,7 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
                     f'{d["code"]} – {e(d["nom"])}</option>' for d in par_numero)
 
     # 1. La réponse du jour, la carte de France, et les trois chemins : la carte, autour de soi,
-    #    son département (un choix ; sans JavaScript, la liste des départements).
+    #    son département (un choix, sous la carte ; sans JavaScript, la liste des départements).
     lignes = ['  <div class="accueil">',
               '  <section class="une">',
               '  <div class="une-texte">',
@@ -394,13 +394,15 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
               f'  <p class="en-bref">{e(en_bref(especes, nat))}</p>',
               '  <p class="actions"><a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a>'
               '<a class="bouton" href="carte/?autour" data-une-lien>Autour de moi</a></p>',
-              '  <form class="aller-departement" action="departements/" data-aller-departement>',
-              '  <label for="aller-departement">Un département</label>',
-              f'  <select id="aller-departement" name="d"><option value="">Choisir…</option>{choix}</select>',
-              '  <button type="submit" class="bouton">Voir</button>',
-              "  </form>",
               "  </div>"]
     lignes += une_carte(especes, nat, departements, genere_le, contours)
+    # Le choix du département après la carte : sur téléphone, la carte paraît dès l'ouverture
+    # (2026-12-07) ; sur ordinateur, il reste dans la colonne du texte (style.css).
+    lignes += ['  <form class="aller-departement" action="departements/" data-aller-departement>',
+               '  <label for="aller-departement">Un département</label>',
+               f'  <select id="aller-departement" name="d"><option value="">Choisir…</option>{choix}</select>',
+               '  <button type="submit" class="bouton">Voir</button>',
+               "  </form>"]
     lignes.append("  </section>")
 
     # 2. Les espèces en saison, illustrées : leur état aujourd'hui, ce que la semaine change.
