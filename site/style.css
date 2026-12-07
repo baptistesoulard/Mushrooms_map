@@ -300,7 +300,9 @@ legend { font-weight: 600; font-size: var(--t-s); color: var(--texte-2); padding
 
 /* Les fonds : le plan grisé fait ressortir l'indice ; l'estompage s'y multiplie. */
 .leaflet-layer.fond-gris { filter: grayscale(.85) brightness(1.04) contrast(.95); }
-.leaflet-layer.estompage { mix-blend-mode: multiply; opacity: .5; }
+/* L'ombrage reste pâle (0,5 sans filtre jusqu'au 2026-12-07) : ses gris foncés se confondaient
+   avec les tons bruns de l'indice, posé par-dessus en mode produit. */
+.leaflet-layer.estompage { mix-blend-mode: multiply; opacity: .35; filter: contrast(.7) brightness(1.1); }
 /* L'indice (calque « indice », carte.js) en mode produit : le texte et les routes du plan, sombres,
    restent lisibles sous ses couleurs, comme sous un surligneur. Pas sur les photos aériennes. */
 .leaflet-indice-pane { mix-blend-mode: multiply; }
@@ -321,6 +323,25 @@ legend { font-weight: 600; font-size: var(--t-s); color: var(--texte-2); padding
 }
 .bandeau-pres { top: calc(var(--hauteur-barre) + 12px); }
 @media (max-width: 820px) { .bandeau-pres { left: 56px; right: 12px; top: calc(var(--hauteur-barre) + 64px); } }
+.bandeau-pres .bandeau-detail { display: block; margin-top: 2px; }
+.bandeau-pres .deplier, .bandeau-pres .etroit { display: none; }
+/* Sur téléphone, une ligne : le titre et le retour au jour ; « ? » déplie l'explication. */
+@media (max-width: 820px) {
+  .bandeau-pres { padding: 6px 8px 6px 12px; }
+  .bandeau-pres .bandeau-ligne { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .bandeau-pres .bandeau-ligne strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .bandeau-pres .bandeau-ligne .large { display: none; }
+  .bandeau-pres .bandeau-ligne .etroit { display: inline; }
+  .bandeau-pres .bandeau-ligne .lien { flex: none; }
+  .bandeau-pres .deplier {
+    flex: none; display: inline-grid; place-items: center; margin-left: auto; width: 26px; height: 26px; padding: 0;
+    font: inherit; font-weight: 700; color: var(--texte-2); background: none;
+    border: 1px solid var(--trait); border-radius: 50%; cursor: pointer;
+  }
+  .bandeau-pres.ouvert .deplier { background: var(--fond); }
+  .bandeau-pres .bandeau-detail { display: none; }
+  .bandeau-pres.ouvert .bandeau-detail { display: block; margin-top: 4px; }
+}
 
 label.case.publiques { margin-top: 10px; }
 .departement { display: grid; gap: 4px; margin-top: 16px; font-size: var(--t-s); font-weight: 600; color: var(--texte-2); }

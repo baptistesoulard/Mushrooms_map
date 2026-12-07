@@ -951,20 +951,31 @@ async function demarrer() {
   }
 
   // Le bandeau par-dessus la carte : la saison typique (et le retour à la météo du jour), les prés.
+  // Sur téléphone, une ligne (le titre et le retour au jour) ; l'explication se déplie au toucher.
   function bandeau() {
-    const z = $("bandeau-pres"), contenu = [];
+    const z = $("bandeau-pres"), lignes = [], details = [];
     if (etat.typique) {
-      contenu.push(el("strong", {}, `Saison typique ${MOIS_DE[etat.typique - 1]}`),
-        ` : l'indice moyen des jours ${MOIS_DE[etat.typique - 1]} de ${T.periode[0]} à ${T.periode[1]}, pas la météo du jour. `,
-        el("button", { type: "button", class: "lien", onclick: () => choisirTypique(null) }, "Voir la météo du jour"));
+      lignes.push(el("strong", {}, `Saison typique ${MOIS_DE[etat.typique - 1]}`), " ",
+        el("button", { type: "button", class: "lien", onclick: () => choisirTypique(null) },
+        el("span", { class: "large" }, "Voir la météo du jour"), el("span", { class: "etroit" }, "Météo du jour")));
+      details.push(`L'indice moyen des jours ${MOIS_DE[etat.typique - 1]} de ${T.periode[0]} à ${T.periode[1]}, pas la météo du jour.`);
     }
     if (desPres(etat.espece)) {
-      if (contenu.length) contenu.push(el("br"));
-      contenu.push(`${especes[etat.espece].nom} : les prés sont presque tous privés, la carte ` +
-        "ne les note pas un par un. Chaque commune prend la couleur de l'ensemble de ses prés.");
+      if (lignes.length) lignes.push(" · ");
+      lignes.push(el("strong", {}, `${especes[etat.espece].nom} : commune par commune`));
+      details.push("Les prés sont presque tous privés, la carte ne les note pas un par un. " +
+        "Chaque commune prend la couleur de l'ensemble de ses prés.");
     }
-    z.replaceChildren(...contenu);
-    z.hidden = !contenu.length;
+    const deplier = el("button", { type: "button", class: "deplier", "aria-expanded": "false",
+      "aria-label": "Afficher l'explication" }, "?");
+    deplier.addEventListener("click", () => {
+      const ouvert = z.classList.toggle("ouvert");
+      deplier.setAttribute("aria-expanded", String(ouvert));
+    });
+    z.classList.remove("ouvert");
+    z.replaceChildren(el("span", { class: "bandeau-ligne" }, ...lignes, deplier),
+      ...details.map((t) => el("span", { class: "bandeau-detail" }, t)));
+    z.hidden = !lignes.length;
   }
 
   async function rafraichirCalques() {
