@@ -1,0 +1,54 @@
+# Étude de la morille (champi/etude_morille.py) : variantes fixées d'avance, mesurées avec les plans
+# et les caches de la validation. Tourne sur la branche d'étude seulement, ne touche pas à main :
+# commite etudes/morille.json sur la branche. À retirer avec l'étude.
+name: Étude morille
+
+on:
+  push:
+    branches: [claude/project-thread-26ynm7]
+    paths: [champi/etude_morille.py, .github/workflows/etude-morille.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: etude-morille
+  cancel-in-progress: true
+
+jobs:
+  etudier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Habitat de la France
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download habitat -p habitat.tar -D "$RUNNER_TEMP"
+          mkdir -p site/habitat
+          tar -xf "$RUNNER_TEMP/habitat.tar" -C site/habitat
+      - name: Caches de la validation (lecture seule)
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/validation
+          key: validation-
+          restore-keys: validation-
+      - name: Étude
+        run: python -m champi.etude_morille
+      - name: Commiter le résultat sur la branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add etudes/morille.json
+          git commit -m "Étude de la morille : résultats" || exit 0
+          for i in 1 2 3 4; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break
+            sleep $((i * 10))
+          done
