@@ -106,5 +106,14 @@
   "source": "https://commons.wikimedia.org/wiki/File:2012-10-03_Agaricus_campestris.jpg",
   "largeur": 500,
   "hauteur": 360
+ },
+ "sparassis": {
+  "fichier": "Sparassis_crispa_3.jpg",
+  "auteur": "Puchatech K.",
+  "licence": "CC BY-SA 3.0",
+  "lien_licence": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Sparassis_crispa_3.jpg",
+  "largeur": 500,
+  "hauteur": 409
  }
 }
