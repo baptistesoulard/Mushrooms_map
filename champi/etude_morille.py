@@ -26,24 +26,22 @@ from .config import DATA
 from .habitat import ESSENCES
 
 SORTIE = DATA.parent / "etudes" / "morille.json"
-MORILLE = E.PAR_CODE["morille"]
+# Pas E.PAR_CODE : construit avant le plafonnement des mélanges, il donne l'habitat d'avant le 2026-12-06.
+MORILLE = next(e for e in E.ESPECES if e.code == "morille")
 
 # Les variantes de la météo, fixées avant toute mesure. Chacune change le moins possible.
 VARIANTES = {
     "actuel": {},
-    # L'épisode (8 à 20 mm en 3 jours, 2026-12-06) a été écrit pour les poussées d'automne qui
-    # suivent un gros orage. Au printemps, les sols sortent de l'hiver gorgés d'eau ; Mihail
-    # (2014, Missouri) ne trouve aucun lien net entre la pluie et la date des premières morilles.
+    # (1) Le changement proposé : pas d'épisode de pluie pour la morille. Au printemps, les sols
+    # sortent de l'hiver gorgés d'eau ; Mihail (2014, Missouri) ne trouve aucun lien net entre la
+    # pluie et la date des premières morilles. Critère d'adoption, fixé avant la mesure : écart
+    # apparié à « actuel » (toute la saison, France) dont l'intervalle exclut 0.
     "sans_episode": {"episode": False},
-    # Mihail (2014) : le meilleur prédicteur de la première morille est la chaleur du sol cumulée
-    # sur 20 jours (au-dessus de 0 °C), plus stable d'une année à l'autre que celle de l'air et
-    # que la pluie. Le mycélium répond à un réchauffement soutenu, pas à une semaine douce.
-    "sol_20_jours": {"jours_sol": 20},
-    # Les morilles supportent les petites gelées de mars-avril (une gelée ralentit, ne tue pas) :
-    # un jour de gel à 0,6 retire 40 % de l'indice, trois jours 78 %.
-    "gel_adouci": {"gel": 0.85},
-    # Les trois ensemble : une météo de printemps.
-    "printemps": {"episode": False, "jours_sol": 20, "gel": 0.85},
+    # (2) Le sol, fixé avant la mesure : plage de température du sol abaissée de 2 °C (3, 6, 13, 17)
+    # à la place de (5, 8, 13, 17), la morille de montagne sortant à la fonte des neiges, sol encore
+    # froid. Critère d'adoption : écart apparié à « sans_episode » dont l'intervalle exclut 0, en
+    # France ET en montagne, sans baisse en plaine ; sinon le sol reste comme il est.
+    "sans_episode_sol_bas": {"episode": False, "sol": (3.0, 6.0, 13.0, 17.0)},
 }
 DIAGNOSTICS = ("pluie", "episode", "sol", "sol20", "gel")
 TRANCHES = {"plaine": (-1000, 600), "montagne": (600, 5000)}
@@ -71,14 +69,14 @@ def facteurs_jours(esp: E.Espece, serie: dict, altitude: float, ensoleillement: 
             continue
         f = M.facteurs_meteo(esp, p, t7, g, M.episode_pluie(esp.pluie_jours, k, pluie))
         sortie[jour] = {"saison": float(s), "pluie": float(f["pluie"]), "episode": float(f["episode"]),
-                        "sol": float(f["sol"]), "sol20": float(M.trapeze(t20, *esp.sol)),
+                        "sol": float(f["sol"]), "sol20": float(M.trapeze(t20, *esp.sol)), "t7": float(t7),
                         "jours_gel": int(g)}
     return sortie
 
 
 def note(f: dict, variante: dict) -> float:
     gel = variante.get("gel", MORILLE.gel) ** f["jours_gel"]
-    sol = f["sol20"] if variante.get("jours_sol", 7) == 20 else f["sol"]
+    sol = float(M.trapeze(f["t7"], *variante["sol"])) if "sol" in variante else f["sol"]
     episode = f["episode"] if variante.get("episode", True) else 1.0
     return f["saison"] * f["pluie"] * episode * sol * gel
 
@@ -140,6 +138,8 @@ def resume_meteo(p: pd.DataFrame, rng) -> dict:
         if nom not in ("calendrier", "actuel"):
             r["ic_ecart_actuel"] = ic(s - act)
             r["ic_ecart_actuel_mois"] = ic(m - p["mois:actuel"].to_numpy())
+        if nom == "sans_episode_sol_bas":
+            r["ic_ecart_sans_episode"] = ic(s - p["saison:sans_episode"].to_numpy())
         sortie["notes"][nom] = r
     # Le jour même des cas : combien de fois chaque facteur est-il bas (< 0,3) ?
     sortie["facteur_bas_le_jour_du_cas"] = {
