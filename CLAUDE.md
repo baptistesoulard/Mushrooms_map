@@ -13,7 +13,7 @@ bai et lactaire délicieux ajoutés le même jour (bois acides du bocage, pinèd
 chanterelle en tube, oronge et hygrophore de mars le 2026-11-01, avec deux espèces des champs
 (coulemelle, rosé des prés) calculées par département et par commune seulement ; sparassis crépu le
 2026-11-17 (au pied des pins ; photo le 2026-12-06 ; ni vérification ni climatologie tant que
-`champi.validation` et `champi.climatologie` n'ont pas tourné depuis le poste : la fiche montre
+le workflow « Validation » n'a pas tourné : la fiche montre
 « pas encore vérifiée »).
 
 ```
@@ -21,7 +21,8 @@ champi.france (habitat.yml, rarement) → release « habitat » (blocs PNG, éch
 champi.depot + champi.export_france (carte.yml, chaque nuit) → site/data/ + pages du matin
   → champi.zones (data/zones/, 250 m) → champi.chiffre (habitat/fin/, 50 m chiffré) → GitHub Pages (+ hébergeur à soi)
 site/modele.js : le navigateur calcule l'indice des blocs affichés (zones, ou cases déchiffrées par site/fin.js)
-champi.validation (à la main, France et trois régions) → data/validation.json (versionné) → copié par l'export
+champi.validation (à la main, France et trois régions ; workflow « Validation » lancé à la main, avec la climatologie)
+  → data/validation.json (versionné) → copié par l'export
 ```
 
 ## Règles
@@ -366,8 +367,11 @@ champi.validation (à la main, France et trois régions) → data/validation.jso
   `episode_<jmin>_<jmax>_<k>` de l'export, `modele.episode_pluie`) : des petites pluies qui
   s'additionnent ne déclenchent pas une pousse ; (4) zones et aperçu au 80e centile (plus haut).
   La validation publie `part_fond_pour_80` (part des forêts témoins retenues pour couvrir 80 % des
-  cas : plus bas = moins optimiste), affichée sur `validation.html`. Climatologie et validation à
-  refaire depuis le poste après ce changement.
+  cas : plus bas = moins optimiste), affichée sur `validation.html`.
+- **Validation dans GitHub Actions (2026-12-07)** : `validation.yml`, lancé à la main, fait la
+  validation puis la climatologie, commite `data/validation.json` et `data/climatologie.json` sur
+  main et relance la carte. Windows bloque désormais la DLL d'omfiles sur le poste, et le cloud de
+  Claude ne joint pas GBIF. Caches `cache/validation/` gardés par `actions/cache`.
 
 - **Couche « d » des blocs** (`sol.py`, ajoutée après coup par `sol.yml`, d'emblée par
   `france.construire_bloc`) : bits 0-6 = pH du sol × 10 (SoilGrids, copie versionnée

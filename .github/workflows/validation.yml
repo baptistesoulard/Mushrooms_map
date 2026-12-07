@@ -1,0 +1,63 @@
+# Validation et climatologie, lancées à la main (onglet Actions → « Validation » → Run workflow).
+# Elles tournaient sur le poste ; Windows y bloque maintenant la DLL d'omfiles, et le cloud de
+# Claude ne joint pas GBIF. Ici : observations GBIF, météo passée du dépôt AWS d'Open-Meteo,
+# habitat de la release « habitat ». Les caches (cache/validation/) sont gardés entre deux
+# lancements par actions/cache : la première fois ~1 h, ensuite bien moins.
+# Résultat : data/validation.json et data/climatologie.json commités sur main, puis la carte
+# quotidienne relancée pour que le site les montre.
+name: Validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: validation
+  cancel-in-progress: false
+
+jobs:
+  valider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest tests -q
+      - name: Habitat de la France
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download habitat -p habitat.tar -D "$RUNNER_TEMP"
+          mkdir -p site/habitat
+          tar -xf "$RUNNER_TEMP/habitat.tar" -C site/habitat
+      - name: Caches de la validation
+        uses: actions/cache@v4
+        with:
+          path: cache/validation
+          key: validation-${{ github.run_id }}
+          restore-keys: validation-
+      - name: Validation
+        run: python -m champi.validation
+      - name: Climatologie
+        run: python -m champi.climatologie
+      - name: Commiter les résultats sur main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/validation.json data/climatologie.json
+          if git diff --cached --quiet; then echo "Rien de changé"; exit 0; fi
+          git commit -m "Validation et climatologie refaites (workflow Validation)"
+          for i in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && break
+            sleep $((i * 10))
+          done
+          gh workflow run carte.yml --ref main
