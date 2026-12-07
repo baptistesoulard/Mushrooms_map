@@ -230,7 +230,7 @@ def faq(questions: list[tuple[str, str]]) -> dict:
 
 
 def tete(titre: str, description: str, racine: str, chemin: str, image: str | None = None,
-         plus: str = "", large: bool = False, ld: list[dict] | None = None) -> str:
+         plus: str = "", ld: list[dict] | None = None) -> str:
     """Le haut d'une page : `chemin` depuis la racine (adresse canonique), `image` de partage
     depuis la racine aussi, `plus` ajouté en fin d'en-tête, `ld` ses données structurées."""
     robots = "index, follow" if INDEXER else "noindex, nofollow"
@@ -256,7 +256,7 @@ def tete(titre: str, description: str, racine: str, chemin: str, image: str | No
 </head>
 <body>
 {barre(racine, chemin)}
-<div class="page{" large" if large else ""}">
+<div class="page">
 """
 
 

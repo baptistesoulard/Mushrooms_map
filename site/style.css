@@ -710,8 +710,12 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .carte-deps-cote .legende-semaine { margin: 4px 0 12px; }
 .credits { font-size: var(--t-xs); color: var(--texte-3); }
 .credits a { color: inherit; }
-.page { max-width: 1000px; margin: 0 auto; padding: 28px 24px 56px; font-size: 16px; }
-.page.large { max-width: 1180px; }
+/* Une seule largeur pour toutes les pages (2026-12-07) : le bandeau, le contenu et le pied ne
+   sautent plus d'une page à l'autre (1000 px sur les fiches, 1180 px sur les listes avant).
+   Le texte courant garde une ligne lisible (75 caractères au plus) ; encadrés et boutons non. */
+:root { --largeur-page: 1180px; }
+.page { max-width: var(--largeur-page); margin: 0 auto; padding: 28px 24px 56px; font-size: 16px; }
+.page p:not([class]), .page .chapeau, .page li { max-width: 75ch; }
 @media (max-width: 600px) { .page { padding: 20px 16px 48px; } }
 
 .page h1 { font-size: 1.75rem; margin-top: .4em; }
@@ -794,10 +798,10 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 @media (max-width: 600px) { .bandeau { padding: 18px 16px 60px; margin-left: -4px; margin-right: -4px; } }
 
 .pied-site {
-  margin-top: 48px; padding: 30px 16px 92px; border-top: 1px solid var(--trait);
+  margin-top: 48px; padding: 30px 24px 92px; border-top: 1px solid var(--trait);
   background: var(--sous-bois) center bottom / auto 74px repeat-x, var(--surface);
 }
-.pied-contenu { max-width: 1040px; margin: 0 auto; display: grid; gap: 10px 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
+.pied-contenu { max-width: calc(var(--largeur-page) - 48px); margin: 0 auto; display: grid; gap: 10px 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
 .pied-site .marque { display: inline-flex; align-items: center; gap: 10px; color: var(--texte); text-decoration: none; }
 .pied-site .marque-nom { font-size: 1.45rem; }
 .pied-devise { grid-column: 1; color: var(--texte-2); font-size: var(--t-m); max-width: 42ch; margin: 0; }

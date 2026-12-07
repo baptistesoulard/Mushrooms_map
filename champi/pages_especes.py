@@ -274,7 +274,7 @@ def page_index(especes: list[dict], nat: dict, jours: list[date], noms: dict, ge
     haut = tete("Les champignons de la carte : saisons, milieux, où les chercher",
                 f"{noms_especes(especes)[:1].upper()}{noms_especes(especes)[1:]} : leurs milieux, leur "
                 "saison mois par mois, leurs sosies, et où les conditions sont bonnes aujourd'hui en France.",
-                "../", f"{DOSSIER}/", image=image_partage("france", genere_le), large=True,
+                "../", f"{DOSSIER}/", image=image_partage("france", genere_le),
                 ld=[fil_ariane([("./", NOM), (f"{DOSSIER}/", "Les espèces")])])
     mois = jours[0].month
     ordre = ordre_saison(especes, nat)

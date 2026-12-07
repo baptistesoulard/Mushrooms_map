@@ -393,7 +393,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
     haut = tete("Champignons par département : la carte des conditions de la semaine",
                 "Les conditions de pousse des champignons dans chaque département de France "
                 "métropolitaine, espèce par espèce, pour aujourd'hui et les sept jours suivants.",
-                "../", f"{DOSSIER}/", image=image_partage("france", genere_le), large=True,
+                "../", f"{DOSSIER}/", image=image_partage("france", genere_le),
                 ld=[fil_ariane([("./", NOM), (f"{DOSSIER}/", "Départements")])])
     par_numero = sorted(departements, key=lambda d: cle_departement(d["code"]))
     nat = national(especes, departements, resumes, len(jours))

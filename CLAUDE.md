@@ -222,7 +222,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   d'altitude (le même nom pour les deux vidait la carte sur téléphone en mode sombre).
 - **Charte, jetons (2026-12-06)** : trois arrondis (`--rayon-s`, `--rayon`, `--rayon-l`) et cinq
   tailles de texte (`--t-xs` à `--t-l`, les titres à part) dans `style.css` ; pas de valeur en dur
-  hors de ces jetons. Contrastes AA : `--texte-3` à #6f6a5f ; texte foncé sur la classe 3. Verdicts
+  hors de ces jetons. Une seule largeur de page (`--largeur-page`, 1180 px, pied compris) depuis le
+  2026-12-07 : le bandeau ne saute plus d'une page à l'autre ; le texte courant reste à 75 caractères.
+  Contrastes AA : `--texte-3` à #6f6a5f ; texte foncé sur la classe 3. Verdicts
   sans couleur d'indice : hors saison presque blanc (#f3f1ec), défavorable gris (#dcd6cb), mêmes
   valeurs dans `partage.NIVEAUX_COULEURS` (test). Légende compacte sur la carte (`legende-carte`,
   ordinateur seulement). Mode sombre : le plan gris inversé, l'indice posé sans mode produit
