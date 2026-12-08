@@ -60,6 +60,9 @@ async function methode() {
       ["Altitude", `pleine jusqu'à ${fr.format(a1)} m, nulle au-dessus de ${fr.format(a2)} m (à ${fr.format(regles.communs.latitude_ref)}° N), ` +
         (e.plancher[1] > 0 ? `nulle sous ${fr.format(e.plancher[0])} m, pleine dès ${fr.format(e.plancher[1])} m (espèce de montagne)` : "pas de plancher")],
       ["Pluie", `cumul entre ${jmax} et ${jmin} jours avant : pleine pousse au-delà de ${fr.format(p1)} mm, rien sous ${fr.format(p0)} mm`],
+      ["Grosse pluie", e.episode === false
+        ? "non exigée : le sol du printemps sort de l'hiver déjà humide"
+        : `la plus forte pluie de ${regles.communs.episode[0]} jours de suite dans cette fenêtre : pleine pousse au-delà de ${fr.format(regles.communs.episode[2])} mm, rien sous ${fr.format(regles.communs.episode[1])} mm`],
       ["Sol", `moyenne des 7 jours précédents : optimum de ${fr.format(t1)} à ${fr.format(t2)} °C, rien sous ${fr.format(t0)} °C ni au-dessus de ${fr.format(t3)} °C`],
       ["Gel", `chaque jour de gel de la semaine multiplie l'indice par ${fr.format(e.gel)}`],
       ["En pratique", e.meteo_texte],

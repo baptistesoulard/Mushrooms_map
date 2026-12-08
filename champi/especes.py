@@ -518,6 +518,8 @@ REFERENCES = [
     "Boddy L. et al. (2014), Climate variation effects on fungal fruiting, Fungal Ecology 10.",
     "Phillips S. J. et al. (2009), Sample selection bias and presence-only distribution models, "
     "Ecological Applications 19(1) : fond « groupe cible » de la validation.",
+    "Mihail J. D. (2014), McIlvainea 23 (résumé : « Is It Time for Morels Yet? », NAMYCO) : la chaleur "
+    "du sol cumulée prédit le début de la fructification des morilles, la pluie n'y montre aucun lien net.",
     "Maclure M. (1991), The case-crossover design, American Journal of Epidemiology 133(2) : "
     "plan « cas-croisé » de la validation météo.",
     "Hopkins A. D. (1918), Periodical events and natural law as guides to agricultural research "
