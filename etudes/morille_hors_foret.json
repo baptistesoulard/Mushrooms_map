@@ -1,0 +1,317 @@
+{
+ "calcule_le": "2026-12-09",
+ "n_cas": 151,
+ "n_fond": 68550,
+ "journal": {
+  "blocs": 966,
+  "blocs_en_erreur": {
+   "corine": 0,
+   "eau": 0
+  },
+  "premieres_erreurs": {}
+ },
+ "indicateurs": {
+  "verger": {
+   "raison": "les vieux vergers et pommiers sont un milieu classique de la morille ; Corine 222 (vergers et petits fruits), part du voisinage",
+   "tous": {
+    "n": 151,
+    "n_fond": 68550,
+    "auc": 0.509,
+    "ic": [
+     0.499,
+     0.523
+    ],
+    "moyenne_cas": 0.0096,
+    "moyenne_fond": 0.0026
+   },
+   "hors_foret": {
+    "n": 36,
+    "n_fond": 17493,
+    "auc": 0.523,
+    "ic": [
+     0.495,
+     0.564
+    ],
+    "moyenne_cas": 0.0247,
+    "moyenne_fond": 0.0031
+   },
+   "annees_paires": {
+    "n": 77,
+    "n_fond": 34040,
+    "auc": 0.496,
+    "ic": [
+     0.496,
+     0.496
+    ],
+    "moyenne_cas": 0.0,
+    "moyenne_fond": 0.0028
+   },
+   "annees_impaires": {
+    "n": 74,
+    "n_fond": 34510,
+    "auc": 0.523,
+    "ic": [
+     0.503,
+     0.55
+    ],
+    "moyenne_cas": 0.0195,
+    "moyenne_fond": 0.0024
+   },
+   "adoptable": false
+  },
+  "coupe_friche": {
+   "raison": "elle suit les perturbations : coupes, jeunes plantations, friches ; Corine 324 (forêt et végétation arbustive en mutation), part du voisinage",
+   "tous": {
+    "n": 151,
+    "n_fond": 68550,
+    "auc": 0.493,
+    "ic": [
+     0.473,
+     0.517
+    ],
+    "moyenne_cas": 0.0316,
+    "moyenne_fond": 0.0276
+   },
+   "hors_foret": {
+    "n": 36,
+    "n_fond": 17493,
+    "auc": 0.504,
+    "ic": [
+     0.49,
+     0.532
+    ],
+    "moyenne_cas": 0.0093,
+    "moyenne_fond": 0.0053
+   },
+   "annees_paires": {
+    "n": 77,
+    "n_fond": 34040,
+    "auc": 0.509,
+    "ic": [
+     0.476,
+     0.544
+    ],
+    "moyenne_cas": 0.0491,
+    "moyenne_fond": 0.028
+   },
+   "annees_impaires": {
+    "n": 74,
+    "n_fond": 34510,
+    "auc": 0.477,
+    "ic": [
+     0.457,
+     0.503
+    ],
+    "moyenne_cas": 0.0135,
+    "moyenne_fond": 0.0274
+   },
+   "adoptable": false
+  },
+  "brulis": {
+   "raison": "les brûlis de l'année précédente en donnent beaucoup ; Corine 334 (zones incendiées), part du voisinage",
+   "tous": {
+    "n": 151,
+    "n_fond": 68550,
+    "auc": 0.5,
+    "ic": [
+     0.5,
+     0.5
+    ],
+    "moyenne_cas": 0.0,
+    "moyenne_fond": 0.0002
+   },
+   "hors_foret": {
+    "n": 36,
+    "n_fond": 17493,
+    "auc": 0.5,
+    "ic": [
+     0.5,
+     0.5
+    ],
+    "moyenne_cas": 0.0,
+    "moyenne_fond": 0.0
+   },
+   "annees_paires": {
+    "n": 77,
+    "n_fond": 34040,
+    "auc": 0.5,
+    "ic": [
+     0.5,
+     0.5
+    ],
+    "moyenne_cas": 0.0,
+    "moyenne_fond": 0.0002
+   },
+   "annees_impaires": {
+    "n": 74,
+    "n_fond": 34510,
+    "auc": 0.5,
+    "ic": [
+     0.5,
+     0.5
+    ],
+    "moyenne_cas": 0.0,
+    "moyenne_fond": 0.0001
+   },
+   "adoptable": false
+  },
+  "riviere": {
+   "raison": "frênaies et ripisylves des plaines alluviales ; cours d'eau de la BD TOPO à moins de 250 m (1 si oui)",
+   "tous": {
+    "n": 151,
+    "n_fond": 68550,
+    "auc": 0.488,
+    "ic": [
+     0.452,
+     0.525
+    ],
+    "moyenne_cas": 0.3576,
+    "moyenne_fond": 0.3815
+   },
+   "hors_foret": {
+    "n": 36,
+    "n_fond": 17493,
+    "auc": 0.51,
+    "ic": [
+     0.441,
+     0.594
+    ],
+    "moyenne_cas": 0.3333,
+    "moyenne_fond": 0.3127
+   },
+   "annees_paires": {
+    "n": 77,
+    "n_fond": 34040,
+    "auc": 0.483,
+    "ic": [
+     0.431,
+     0.535
+    ],
+    "moyenne_cas": 0.3506,
+    "moyenne_fond": 0.385
+   },
+   "annees_impaires": {
+    "n": 74,
+    "n_fond": 34510,
+    "auc": 0.493,
+    "ic": [
+     0.439,
+     0.554
+    ],
+    "moyenne_cas": 0.3649,
+    "moyenne_fond": 0.3781
+   },
+   "adoptable": false
+  },
+  "proche_riviere": {
+   "raison": "la même idée en continu : moins la distance au cours d'eau le plus proche (m)",
+   "tous": {
+    "n": 151,
+    "n_fond": 68550,
+    "auc": 0.475,
+    "ic": [
+     0.432,
+     0.521
+    ],
+    "moyenne_cas": -813.8439,
+    "moyenne_fond": -Infinity
+   },
+   "hors_foret": {
+    "n": 36,
+    "n_fond": 17493,
+    "auc": 0.45,
+    "ic": [
+     0.356,
+     0.548
+    ],
+    "moyenne_cas": -1129.1998,
+    "moyenne_fond": -Infinity
+   },
+   "annees_paires": {
+    "n": 77,
+    "n_fond": 34040,
+    "auc": 0.473,
+    "ic": [
+     0.407,
+     0.531
+    ],
+    "moyenne_cas": -889.14,
+    "moyenne_fond": -Infinity
+   },
+   "annees_impaires": {
+    "n": 74,
+    "n_fond": 34510,
+    "auc": 0.477,
+    "ic": [
+     0.412,
+     0.545
+    ],
+    "moyenne_cas": -735.4951,
+    "moyenne_fond": -Infinity
+   },
+   "adoptable": false
+  }
+ },
+ "classes_corine": {
+  "112": {
+   "cas": 0.179,
+   "fond": 0.108
+  },
+  "311": {
+   "cas": 0.079,
+   "fond": 0.189
+  },
+  "312": {
+   "cas": 0.119,
+   "fond": 0.114
+  },
+  "313": {
+   "cas": 0.086,
+   "fond": 0.073
+  },
+  "231": {
+   "cas": 0.066,
+   "fond": 0.083
+  },
+  "242": {
+   "cas": 0.053,
+   "fond": 0.09
+  },
+  "211": {
+   "cas": 0.066,
+   "fond": 0.059
+  },
+  "243": {
+   "cas": 0.066,
+   "fond": 0.039
+  },
+  "321": {
+   "cas": 0.06,
+   "fond": 0.037
+  },
+  "324": {
+   "cas": 0.046,
+   "fond": 0.027
+  },
+  "121": {
+   "cas": 0.033,
+   "fond": 0.025
+  },
+  "322": {
+   "cas": 0.026,
+   "fond": 0.022
+  },
+  "142": {
+   "cas": 0.02,
+   "fond": 0.02
+  },
+  "221": {
+   "cas": 0.02,
+   "fond": 0.009
+  },
+  "333": {
+   "cas": 0.007,
+   "fond": 0.017
+  }
+ }
+}
