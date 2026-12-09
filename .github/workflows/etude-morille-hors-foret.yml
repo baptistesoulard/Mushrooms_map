@@ -1,0 +1,55 @@
+# Étude de la morille hors forêt (champi/etude_morille_hors_foret.py) : indicateurs fixés d'avance
+# (Corine, cours d'eau de la BD TOPO), mesurés avec le plan de la validation de l'habitat. Tourne sur
+# la branche d'étude seulement, ne touche pas à main ; le résultat est dans le journal du job (étape
+# « Étude ») et commité sur la branche. À retirer avec l'étude.
+name: Étude morille hors forêt
+
+on:
+  push:
+    branches: [claude/project-thread-26ynm7]
+    paths: [champi/etude_morille_hors_foret.py, .github/workflows/etude-morille-hors-foret.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: etude-morille-hors-foret
+  cancel-in-progress: true
+
+jobs:
+  etudier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Habitat de la France
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download habitat -p habitat.tar -D "$RUNNER_TEMP"
+          mkdir -p site/habitat
+          tar -xf "$RUNNER_TEMP/habitat.tar" -C site/habitat
+      - name: Caches de la validation (lecture seule)
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/validation
+          key: validation-
+          restore-keys: validation-
+      - name: Étude
+        run: python -m champi.etude_morille_hors_foret
+      - name: Commiter le résultat sur la branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f etudes/morille_hors_foret.json
+          git commit -m "Étude de la morille hors forêt : résultats" || exit 0
+          for i in 1 2 3 4; do
+            git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break
+            sleep $((i * 10))
+          done
