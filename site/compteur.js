@@ -4,9 +4,15 @@
 // ligne (pas sur le poste), ni les robots du navigateur (webdriver), ni les aperçus préchargés.
 const COMPTEUR = "https://soulabat.goatcounter.com/count";
 const SITE = /(^|\.)champimeteo\.fr$/;
+// Opposition (2026-12-11) : un choix gardé dans le navigateur (bouton de a-propos.html), jamais envoyé.
+const REFUS = "champi-sans-compteur";
+
+function refuse() {
+  try { return localStorage.getItem(REFUS) === "1"; } catch { return false; }
+}
 
 function envoyer(params) {
-  if (!SITE.test(location.hostname) || navigator.webdriver) return;
+  if (!SITE.test(location.hostname) || navigator.webdriver || refuse()) return;
   const q = new URLSearchParams({ ...params, rnd: Math.random().toString(36).slice(2) });
   try { new Image().src = `${COMPTEUR}?${q}`; } catch { /* sans compteur, la page marche */ }
 }
