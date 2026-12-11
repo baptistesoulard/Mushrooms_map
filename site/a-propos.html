@@ -74,7 +74,10 @@
     <li>Le site ne dépose aucun cookie. Il compte ses visites avec GoatCounter
     (<code>soulabat.goatcounter.com</code>), sans cookie ni donnée personnelle : la page vue, le site
     d'où vous venez, la largeur de l'écran et, sur la carte, l'espèce choisie. GoatCounter ne garde ni
-    votre adresse IP ni rien qui vous identifie.</li>
+    votre adresse IP ni rien qui vous identifie. Vous pouvez vous opposer à ce comptage :
+    <button type="button" id="sans-compteur" aria-pressed="false">Ne plus me compter</button>
+    <span id="sans-compteur-etat" class="muet"></span> Ce choix est gardé dans votre
+    navigateur (<code>champi-sans-compteur</code>), jamais envoyé.</li>
     <li>Il garde dans votre navigateur, sans jamais les envoyer : la dernière espèce
     (<code>champi-espece</code>) et le dernier département (<code>champi-departement</code>)
     consultés, la présentation déjà vue (<code>champi-guide</code>) et le fond de carte choisi
@@ -93,6 +96,14 @@
     <li>« Y aller » ouvre Google Maps, Waze ou Plans avec les coordonnées du point, seulement
     quand vous touchez l'un de ces liens.</li>
   </ul>
+
+  <h2>Données personnelles</h2>
+  <p>Le site ne demande ni compte ni formulaire, et ne collecte aucune donnée personnelle : le
+  comptage ci-dessus est anonyme, et ni votre position ni le mot de passe de la carte fine ne
+  quittent votre appareil. L'éditeur du site, joignable à
+  <a href="mailto:contact@champimeteo.fr">contact@champimeteo.fr</a>, est responsable de ce comptage.
+  Vous pouvez y demander ce que le site détiendrait sur vous, ou son effacement ; en cas de
+  désaccord, vous pouvez saisir la <a href="https://www.cnil.fr/">CNIL</a>.</p>
 
   <h2>D'où vient le site</h2>
   <p>Champimétéo est conçu en Haute-Savoie. Il est né à l'automne 2026 pour dire où chercher dans
@@ -138,5 +149,23 @@
   }).catch(() => {});
 </script>
 <script type="module" src="compteur.js"></script>
+<script>
+(() => {
+  const b = document.getElementById("sans-compteur"), e = document.getElementById("sans-compteur-etat");
+  const K = "champi-sans-compteur";
+  const lire = () => { try { return localStorage.getItem(K) === "1"; } catch { return false; } };
+  const afficher = () => {
+    const off = lire();
+    b.textContent = off ? "Me compter de nouveau" : "Ne plus me compter";
+    b.setAttribute("aria-pressed", String(off));
+    e.textContent = off ? "Vous n'êtes plus compté." : "";
+  };
+  b.addEventListener("click", () => {
+    try { if (lire()) localStorage.removeItem(K); else localStorage.setItem(K, "1"); } catch {}
+    afficher();
+  });
+  afficher();
+})();
+</script>
 </body>
 </html>
