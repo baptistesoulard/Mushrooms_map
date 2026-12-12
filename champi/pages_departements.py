@@ -201,6 +201,21 @@ def section_forets(forets: list[dict], especes: list[dict], jours: list[date], l
     return lignes
 
 
+RAPPEL_SOSIES = ("Faites toujours contrôler votre récolte par un pharmacien ou une société mycologique avant de "
+                 "la cuisiner : la carte dit où chercher, jamais si une récolte se mange.")
+
+
+def sosies(especes: list[dict], resumes: dict) -> list[tuple[dict, str]]:
+    """Les sosies des espèces dont la page détaille la semaine (au moins un jour favorable), tels que
+    les disent leurs fiches (`especes.py` : `confusions`, `avertissement`)."""
+    sortie = []
+    for x in especes:
+        r = resumes.get(x["code"]) or []
+        if r and max(j["niveau"] for j in r) >= 2 and x.get("confusions"):
+            sortie.append((x, " ".join(t for t in (x["confusions"], x.get("avertissement")) if t)))
+    return sortie
+
+
 def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], genere_le: str,
               forets: list[dict] | None = None) -> list[tuple[str, str]]:
     """Les questions fréquentes du département, répondues avec les chiffres du jour, en texte brut :
@@ -251,6 +266,10 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
     else:
         reponse = "Toutes les espèces suivies sont hors saison cette semaine."
     sortie.append((f"Quels champignons chercher {lieu} cette semaine ?", reponse))
+
+    if (sx := sosies(especes, resumes)):
+        sortie.append((f"Quels sont les sosies toxiques des champignons à chercher {lieu} ?",
+                       " ".join(f"{_majuscule(article(x['de']))} : {t}" for x, t in sx) + " " + RAPPEL_SOSIES))
 
     sortie.append((f"A-t-on le droit de ramasser des champignons {lieu} ?",
                    "Les champignons appartiennent au propriétaire du terrain : en forêt publique, une cueillette "
@@ -357,6 +376,14 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
                         (absentes, "Pas de forêt ni de pré calculé ici")):
         if liste:
             lignes.append(f'  <p class="muet">{quoi} : {enumerer(liste)}.</p>')
+
+    # Les sosies des espèces détaillées plus haut, tirés de leurs fiches.
+    if (sx := sosies(especes, resumes)):
+        lignes += ["  <h2>Attention aux sosies</h2>",
+                   '  <p class="muet"><strong>Ces lignes aident à chercher, jamais à identifier.</strong> '
+                   f"{e(RAPPEL_SOSIES)}</p>"]
+        lignes += [f'  <p><strong><a href="{R}{chemin_espece(x["code"])}">{e(x["nom"])}</a>.</strong> {e(t)}</p>'
+                   for x, t in sx]
 
     # Le portrait du département (`terroirs.py`, dix départements), puis les forêts publiques, après
     # les champignons de la semaine (demandes du 2026-11-14).
