@@ -230,9 +230,10 @@ def faq(questions: list[tuple[str, str]]) -> dict:
 
 
 def tete(titre: str, description: str, racine: str, chemin: str, image: str | None = None,
-         plus: str = "", ld: list[dict] | None = None) -> str:
+         plus: str = "", ld: list[dict] | None = None, etroite: bool = False) -> str:
     """Le haut d'une page : `chemin` depuis la racine (adresse canonique), `image` de partage
-    depuis la racine aussi, `plus` ajouté en fin d'en-tête, `ld` ses données structurées."""
+    depuis la racine aussi, `plus` ajouté en fin d'en-tête, `ld` ses données structurées,
+    `etroite` pour une page de texte (bandeau, encadrés et texte sur la même colonne)."""
     robots = "index, follow" if INDEXER else "noindex, nofollow"
     canonique = f'\n<link rel="canonical" href="{ADRESSE}{chemin}">' if INDEXER else ""
     plus = (donnees_structurees(*ld) if ld else "") + plus
@@ -256,7 +257,7 @@ def tete(titre: str, description: str, racine: str, chemin: str, image: str | No
 </head>
 <body>
 {barre(racine, chemin)}
-<div class="page">
+<div class="page{" page-texte" if etroite else ""}">
 """
 
 

@@ -164,7 +164,7 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
                 f"{nom} : où {il} pousse, comment {'la' if il == 'elle' else 'le'} trouver, sa saison et sa météo, "
                 f"à quoi {il} ressemble et ses sosies"
                 + (", sa saveur et une recette." if p and p.recette else "."),
-                R, chemin_espece(code), image=image_partage("france", genere_le),
+                R, chemin_espece(code), image=image_partage("france", genere_le), etroite=True,
                 ld=[page_web(f"{nom} : où et quand le chercher en France", chemin_espece(code), genere_le),
                     fil_ariane([("./", NOM), (f"{DOSSIER}/", "Les espèces"), (chemin_espece(code), nom)])])
     carte = f"{R}carte/" if pre else f"{R}carte/?espece={code}"
