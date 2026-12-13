@@ -130,6 +130,34 @@ def phase(resumes_jour: list[dict]) -> str | None:
     return "Début de saison." if debut * 2 > len(freine) else "Fin de saison."
 
 
+# Les treize régions de la métropole, pour les liens de l'accueil : un département dont le code
+# manque ici (extrait fabriqué des tests, par exemple) tombe dans « Autres ».
+REGIONS = {
+    "Auvergne-Rhône-Alpes": "01 03 07 15 26 38 42 43 63 69 73 74",
+    "Bourgogne-Franche-Comté": "21 25 39 58 70 71 89 90",
+    "Bretagne": "22 29 35 56",
+    "Centre-Val de Loire": "18 28 36 37 41 45",
+    "Corse": "2A 2B",
+    "Grand Est": "08 10 51 52 54 55 57 67 68 88",
+    "Hauts-de-France": "02 59 60 62 80",
+    "Île-de-France": "75 77 78 91 92 93 94 95",
+    "Normandie": "14 27 50 61 76",
+    "Nouvelle-Aquitaine": "16 17 19 23 24 33 40 47 64 79 86 87",
+    "Occitanie": "09 11 12 30 31 32 34 46 48 65 66 81 82",
+    "Pays de la Loire": "44 49 53 72 85",
+    "Provence-Alpes-Côte d'Azur": "04 05 06 13 83 84",
+}
+REGION_DE = {c: r for r, codes in REGIONS.items() for c in codes.split()}
+
+
+def par_region(departements: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Les départements groupés par région (ordre alphabétique), chacun par numéro."""
+    groupes: dict[str, list[dict]] = {}
+    for d in sorted(departements, key=lambda d: cle_departement(d["code"])):
+        groupes.setdefault(REGION_DE.get(d["code"], "Autres"), []).append(d)
+    return sorted(groupes.items())
+
+
 def en_bref(especes: list[dict], nat: dict) -> str:
     """La réponse du jour en une phrase : les trois espèces aux bonnes conditions dans le plus de
     départements, sinon la mieux placée, sinon la saison."""
@@ -370,10 +398,10 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
     photos = photos or {}
     # Le titre répond à la recherche qu'on tape (« où trouver des champignons ») ; la carte, elle,
     # porte « carte des champignons » : chacune sa recherche, la marque à la fin.
-    titre = f"Où trouver des champignons cette semaine : la carte | {NOM}"
+    titre = f"Où trouver des champignons ? La carte du jour | {NOM}"
     haut = tete(titre,
-                "La carte des champignons en France, mise à jour chaque matin : où les conditions sont "
-                "bonnes aujourd'hui et pour 7 jours, forêt par forêt.",
+                "Où trouver des champignons en France ? La carte des forêts favorables, région par région, "
+                "mise à jour chaque matin : aujourd'hui et pour 7 jours.",
 
                 "", "", image=image_partage("france", genere_le), plus=APPLI + RENVOI,
                 ld=[site_web(), page_web(titre, "", genere_le)])
@@ -389,8 +417,9 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
               f'  <p class="sur-titre">Ce matin, {date_longue(jours[0])}</p>',
               "  <h1>Où trouver des champignons cette semaine</h1>",
 
-              '  <p class="chapeau">Les forêts de France case par case, et les prés commune par commune, selon '
-              "la pluie des dernières semaines et la météo des 7 prochains jours.</p>",
+              '  <p class="chapeau">Pour savoir où trouver des champignons, la carte montre les forêts de France '
+              "où les conditions sont réunies, région par région, selon la pluie des dernières semaines et "
+              "la météo des 7 prochains jours. Un indice, pas une promesse de récolte.</p>",
               f'  <p class="en-bref">{e(en_bref(especes, nat))}</p>',
               '  <p class="actions"><a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a>'
               '<a class="bouton" href="carte/?autour" data-une-lien>Autour de moi</a></p>',
@@ -480,12 +509,14 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
 
     # 6. Les départements (la liste, repliée : le choix du haut suffit le plus souvent), les questions.
     lignes += ['  <section class="bloc">',
-               "  <h2>Par département</h2>",
-               f'  <details class="detail"><summary>Les {len(departements)} départements</summary>',
-               '  <ul class="liste-departements">']
-    lignes += [f'    <li><a href="{chemin_departement(d["code"], d["nom"])}" data-departement="{d["code"]}">'
-               f'{d["code"]} {e(d["nom"])}</a></li>' for d in par_numero]
-    lignes += ["  </ul></details>",
+               "  <h2>Où trouver des champignons, région par région</h2>",
+               f'  <details class="detail" open><summary>Les {len(departements)} départements, par région</summary>']
+    for region, ds in par_region(departements):
+        lignes += [f"  <h3>{e(region)}</h3>", '  <ul class="liste-departements">']
+        lignes += [f'    <li><a href="{chemin_departement(d["code"], d["nom"])}" data-departement="{d["code"]}">'
+                   f'{d["code"]} {e(d["nom"])}</a></li>' for d in ds]
+        lignes.append("  </ul>")
+    lignes += ["  </details>",
                "  <h2>Questions fréquentes</h2>"]
     lignes += faq(especes)
     lignes += ["  </section>", "  </div>"]
