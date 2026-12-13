@@ -1,5 +1,6 @@
 """Le calendrier des champignons (champi/pages_mois.py) : une page par mois, tirée des saisons des
 règles (jamais une liste écrite à la main), et son sommaire."""
+import re
 from datetime import date, timedelta
 
 from champi import especes as E
@@ -27,7 +28,8 @@ def test_un_mois_suit_les_saisons_des_regles():
             assert (x in plein) == (classe == "plein") and (x in possible) == (classe == "possible"), (m, x["code"])
             lien = f'href="../../{pages.chemin_espece(x["code"])}"'
             assert (lien in page) == bool(classe), (m, x["code"])
-        assert f"<title>Quels champignons chercher en {E_MOIS[m - 1]} ? Le calendrier de la cueillette</title>" in page
+        assert f"<title>Quels champignons chercher en {E_MOIS[m - 1]} ? Le calendrier</title>" in page
+        assert len(re.search(r'<meta name="description" content="([^"]+)"', page).group(1)) <= 160
         assert "probabilit" not in page.lower() and "chance de trouver" not in page.lower()
 
 

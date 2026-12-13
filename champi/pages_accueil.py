@@ -21,7 +21,7 @@ from .pages import (JOURS_COURTS, NIVEAUX_COURTS, NOM, PARTAGER, article, calcul
                     de_mois,
                     date_courte, date_longue, departements_de, e, enumerer, habituel, icone, image_partage,
                     instant_paris,
-                    meilleur_niveau, national, noms_especes, ordre_saison, page_web, pct, pied, site_web, tete,
+                    meilleur_niveau, national, ordre_saison, page_web, pct, pied, site_web, tete,
                     fil_ariane, chemin_departement, chemin_espece, bandeau)
 from .partage import LARGEUR_UNE
 from .photos import charger as charger_photos
@@ -372,8 +372,8 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
     # porte « carte des champignons » : chacune sa recherche, la marque à la fin.
     titre = f"Où trouver des champignons cette semaine : la carte | {NOM}"
     haut = tete(titre,
-                f"La carte des champignons en France, mise à jour chaque matin : où les conditions sont "
-                f"bonnes ({noms_especes(especes)}), aujourd'hui et pour 7 jours, forêt par forêt.",
+                "La carte des champignons en France, mise à jour chaque matin : où les conditions sont "
+                "bonnes aujourd'hui et pour 7 jours, forêt par forêt.",
 
                 "", "", image=image_partage("france", genere_le), plus=APPLI + RENVOI,
                 ld=[site_web(), page_web(titre, "", genere_le)])
@@ -495,9 +495,9 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
 def page_en_ce_moment(departements: list[dict], especes: list[dict], nat: dict, phases: dict,
                       jours: list[date], genere_le: str) -> str:
     noms = {d["code"]: d["nom"] for d in departements}
-    haut = tete("Champignons en ce moment en France : les conditions de la semaine",
-                f"Où les conditions sont bonnes en ce moment, département par département, pour "
-                f"aujourd'hui et les sept jours suivants : {noms_especes(especes)}.", "", "en-ce-moment.html",
+    haut = tete("Champignons en ce moment en France : conditions de la semaine",
+                "Où les conditions sont bonnes en ce moment, département par département, pour "
+                "aujourd'hui et les sept jours suivants.", "", "en-ce-moment.html",
                 image=image_partage("france", genere_le),
                 ld=[page_web("Champignons en ce moment en France", "en-ce-moment.html", genere_le),
                     fil_ariane([("./", NOM), ("en-ce-moment.html", "En ce moment")])])

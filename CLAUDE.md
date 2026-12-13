@@ -119,8 +119,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   l'accueil, fil d'Ariane, `WebPage` daté, `FAQPage` des départements). Le plan du site date les
   pages du matin (`lastmod`) et liste les pages écrites à la main, jamais `404.html` (servie par
   GitHub Pages à toute adresse inconnue, `<base href="/">`, `noindex, follow`). Une page
-  département répond à la recherche qu'on tape : « Où trouver des champignons en Vendée (85) : la
-  semaine du 7 novembre » (préposition de chaque département : `pages.dans`), chiffres de tête,
+  département répond à la recherche qu'on tape : « Où trouver des champignons en Vendée (85) cette
+  semaine » (titre sans date depuis le 2026-12-13, le H1 le reprend ; la date est dans la page et le JSON-LD ;
+  titres de 60 caractères au plus, descriptions de 160 au plus, test ; préposition de chaque département : `pages.dans`), chiffres de tête,
   questions fréquentes répondues avec les chiffres du jour (le texte du JSON-LD est celui de la
   page, test), départements voisins (`carte_departements.voisins`, tirés des contours versionnés).
 - **Forêts publiques nommées (décision du 2026-11-07)** : la page d'un département nomme ses forêts

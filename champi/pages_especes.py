@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .pages import (MOIS_COURTS, NIVEAUX_COURTS, PARTAGER, calendrier_mois, credit_photo, date_courte,
                     departements_de, e, habituel, icone, image_partage, meilleur_niveau,
-                    mois_saison, national, noms_especes, ordre_saison, pct, pied, tete, NOM, fil_ariane, page_web,
+                    mois_saison, national, ordre_saison, pct, pied, tete, NOM, fil_ariane, page_web,
                     chemin_espece, chemin_mois, renvoi, bandeau)
 from .photos import charger as charger_photos
 from .portraits import PORTRAITS, SAVEURS
@@ -160,9 +160,9 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
     p0, p1 = x["pluie_mm"]
     t0, t1, t2, t3 = x["sol"]
     a1, a2 = x["altitude"]
-    haut = tete(f"{nom} ({x['latin']}) : où et quand le chercher en France",
-                f"{nom} : où {il} pousse, des astuces pour {'la' if il == 'elle' else 'le'} trouver, la saison "
-                f"et la météo qui lui conviennent, à quoi {il} ressemble et ses sosies"
+    haut = tete(f"{nom} : où et quand le chercher en France",
+                f"{nom} : où {il} pousse, comment {'la' if il == 'elle' else 'le'} trouver, sa saison et sa météo, "
+                f"à quoi {il} ressemble et ses sosies"
                 + (", sa saveur et une recette." if p and p.recette else "."),
                 R, chemin_espece(code), image=image_partage("france", genere_le),
                 ld=[page_web(f"{nom} : où et quand le chercher en France", chemin_espece(code), genere_le),
@@ -272,8 +272,8 @@ def page_index(especes: list[dict], nat: dict, jours: list[date], noms: dict, ge
     foret = [x for x in especes if x.get("milieu", "foret") == "foret"]
     pres = [x for x in especes if x.get("milieu") == "pre"]
     haut = tete("Les champignons de la carte : saisons, milieux, où les chercher",
-                f"{noms_especes(especes)[:1].upper()}{noms_especes(especes)[1:]} : leurs milieux, leur "
-                "saison mois par mois, leurs sosies, et où les conditions sont bonnes aujourd'hui en France.",
+                f"Les {len(especes)} champignons de la carte : leurs milieux, leur saison mois par mois, "
+                "leurs sosies, et où les conditions sont bonnes aujourd'hui en France.",
                 "../", f"{DOSSIER}/", image=image_partage("france", genere_le),
                 ld=[fil_ariane([("./", NOM), (f"{DOSSIER}/", "Les espèces")])])
     mois = jours[0].month

@@ -61,14 +61,14 @@ def page_mois(m: int, especes: list[dict], jours: list[date], genere_le: str, ph
     nom, chemin = MOIS[m - 1], chemin_mois(m)
     plein, possible = especes_du_mois(especes, m)
     avant, apres = (m - 2) % 12 + 1, m % 12 + 1
-    titre = f"Quels champignons chercher en {nom} ? Le calendrier de la cueillette"
+    titre = f"Quels champignons chercher en {nom} ? Le calendrier"
     if plein or possible:
-        noms = enumerer([x["nom"].lower() for x in (plein + possible)[:4]])
-        description = (f"Les champignons à chercher en {nom} en France ({noms}…) : où ils poussent, des astuces "
-                       "pour les trouver, leur saveur et la carte des conditions du jour.")
+        noms = enumerer([x["nom"].lower() for x in (plein + possible)[:3]])
+        description = (f"Champignons à chercher en {nom} ({noms}…) : où ils poussent, "
+                       "comment les trouver, et la carte du jour.")
     else:
-        description = (f"En {nom}, la saison des champignons de la carte est finie en France : ce qui revient "
-                       f"en {MOIS[apres - 1]}, et la carte des conditions du jour.")
+        description = (f"En {nom}, la saison des champignons de la carte est finie : ce qui revient "
+                       f"en {MOIS[apres - 1]}, et la carte du jour.")
     haut = tete(titre, description, R, chemin, image=image_partage("france", genere_le),
                 ld=[page_web(titre, chemin, genere_le, description),
                     fil_ariane([("./", NOM), (f"{DOSSIER}/", "Calendrier"), (chemin, nom.capitalize())])])
@@ -139,7 +139,7 @@ def page_mois(m: int, especes: list[dict], jours: list[date], genere_le: str, ph
 
 def page_index(especes: list[dict], jours: list[date], genere_le: str) -> str:
     R = "../"
-    titre = "Le calendrier des champignons : quoi chercher mois par mois en France"
+    titre = "Le calendrier des champignons : quoi chercher mois par mois"
     description = ("Mois par mois, les champignons à chercher en France : ceux en pleine saison, ceux qui "
                    "commencent ou finissent, et la carte des conditions du jour.")
     haut = tete(titre, description, R, f"{DOSSIER}/", image=image_partage("france", genere_le),

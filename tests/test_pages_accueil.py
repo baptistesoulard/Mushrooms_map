@@ -177,7 +177,7 @@ def fiche(code):
 
 def test_fiches_especes():
     page = fiche("cepe")
-    assert "<title>Cèpe (Boletus edulis et cèpes proches) : où et quand le chercher en France</title>" in page
+    assert "<title>Cèpe : où et quand le chercher en France</title>" in page
     assert "Ces lignes aident à chercher, jamais à identifier." in page
     assert "pleine du 15 juillet au 20 octobre, possible du 1er juin au 30 novembre" in page
     assert "du 20e au 6e jour avant" in page and "pH de 4 à 6,5 au mieux" in page
