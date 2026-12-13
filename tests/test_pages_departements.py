@@ -7,7 +7,8 @@ from champi import pages_departements as P
 
 JOURS = [date(2026, 11, 1) + timedelta(days=k) for k in range(8)]
 ESPECES = [
-    {"code": "cepe", "nom": "Cèpe", "de": "du cèpe", "latin": "Boletus edulis"},
+    {"code": "cepe", "nom": "Cèpe", "de": "du cèpe", "latin": "Boletus edulis",
+     "confusions": "Bolet amer (Tylopilus felleus) : pores rosés."},
     {"code": "girolle", "nom": "Girolle", "de": "de la girolle", "latin": "Cantharellus cibarius"},
     {"code": "morille", "nom": "Morille", "de": "de la morille", "latin": "Morchella spp."},
 ]
@@ -79,7 +80,7 @@ def test_donnees_structurees_du_departement():
     visibles = [(html.unescape(q), html.unescape(rep))
                 for q, rep in re.findall(r"<h3>(.+?)</h3>\n  <p>(.+?)</p>", faq)]
     attendues = [(q["name"], q["acceptedAnswer"]["text"]) for q in types["FAQPage"]["mainEntity"]]
-    assert visibles == attendues and len(attendues) == 4
+    assert visibles == attendues and len(attendues) == 5
     assert attendues[0][0] == "Y a-t-il des champignons en ce moment dans les Landes ?"
     assert attendues[0][1].startswith("Aujourd'hui, bonnes conditions pour le cèpe.")
     assert "Pouzauges, Mauléon" in attendues[1][1] or "Pouzauges et Mauléon" in attendues[1][1]
@@ -169,3 +170,18 @@ def test_adresses_lisibles_et_renvois(tmp_path):
     assert '<meta http-equiv="refresh" content="0; url=vendee/">' in ancien
     assert f'<link rel="canonical" href="{pages.ADRESSE}departements/vendee/">' in ancien
     assert '<meta name="robots" content="noindex, follow">' in ancien
+
+
+def test_sosies_des_especes_detaillees():
+    """Les sosies viennent des fiches, pour les seules espèces détaillées, dans la page et la FAQ."""
+    r = resumes([4] * 8, [3] * 8, [0] * 8)
+    page = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
+    assert "<h2>Attention aux sosies</h2>" in page and "Bolet amer (Tylopilus felleus)" in page
+    assert "pharmacien ou une société mycologique" in page
+    q = dict(P.questions({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00"))
+    rep = q["Quels sont les sosies toxiques des champignons à chercher en Vendée ?"]
+    assert "Bolet amer" in rep and "pharmacien" in rep
+    # Aucune espèce détaillée : ni section ni question.
+    r = resumes([0] * 8, [1] * 8, [0] * 8)
+    page = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
+    assert "Attention aux sosies" not in page and "sosies toxiques" not in page

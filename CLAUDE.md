@@ -159,6 +159,10 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   Console dira lesquels ajouter). Forêts, espèces, où chercher, bon à savoir, à l'échelle des massifs et
   des grandes forêts publiques ; une ligne commune renvoie aux arrêtés et à la mairie, rien de
   réglementaire au cas par cas. Après les champignons de la semaine, avant les forêts publiques (test).
+- **Sosies sur les pages départements (2026-12-12)** : « Attention aux sosies » (après les champignons de
+  la semaine) et une question fréquente reprennent, pour les seules espèces détaillées de la page, les
+  `confusions` et l'`avertissement` de leurs fiches (`pages_departements.sosies`), avec le rappel de faire
+  contrôler la récolte par un pharmacien ou une société mycologique. Rien d'écrit deux fois.
 - **Textes courts (2026-11-08), sur tout le site** : une légende reste une légende (pastilles,
   `legende-semaine`), jamais une phrase ; une explication tient en une phrase ; le calcul s'explique
   une fois, sur `methode.html`, et les autres pages y renvoient (« Calculé le … », sans redire sur
