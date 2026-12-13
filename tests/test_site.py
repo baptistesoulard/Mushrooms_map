@@ -145,3 +145,22 @@ def test_saison_mois_par_mois():
     from champi.pages import mois_saison
     assert mois_saison(["06-01", "07-15", "10-20", "11-30"]) == \
         ["", "", "", "", "", "possible", "plein", "plein", "plein", "plein", "possible", ""]
+
+
+STATIQUES_LD = ["a-propos.html", "avant-de-partir.html", "methode.html", "validation.html", "carte/index.html"]
+
+
+@pytest.mark.parametrize("chemin", STATIQUES_LD)
+def test_pages_ecrites_a_la_main_ont_titre_court_et_donnees_structurees(chemin):
+    """Titre qui dit ce qu'est la page, description que Google affiche en entier, et le fil d'Ariane
+    et la WebPage en JSON-LD, comme les pages du matin (même adresse canonique, même titre)."""
+    import json
+    html = (SITE / chemin).read_text(encoding="utf-8")
+    titre = re.search(r"<title>([^<]+)</title>", html).group(1)
+    canonique = re.search(r'<link rel="canonical" href="([^"]+)"', html).group(1)
+    assert len(titre) <= 65 and len(re.search(r'<meta name="description" content="([^"]+)"', html).group(1)) <= 160
+    blocs = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+    assert len(blocs) == 1
+    graphe = {o["@type"]: o for o in json.loads(blocs[0])["@graph"]}
+    assert graphe["WebPage"]["url"] == canonique and graphe["WebPage"]["name"] == titre
+    assert graphe["BreadcrumbList"]["itemListElement"][-1]["item"] == canonique

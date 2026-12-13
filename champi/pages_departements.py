@@ -20,7 +20,7 @@ from .pages import (JOURS_COURTS, LEGENDE, NIVEAUX_COURTS, NOM, PARTAGER, articl
                     chemin_espece, cle_departement, renvoi, slug,
                     dans, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, surface_bonne, tete)
-from .redaction import MOIS, NBSP, NIVEAUX, altitude, nombre
+from .redaction import NBSP, NIVEAUX, altitude, nombre
 
 DOSSIER = "departements"                  # sous site/, à côté de la carte
 
@@ -290,17 +290,15 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     chemin = chemin_departement(code, nom)
     R = "../../"                                   # la page est dans departements/<nom>/
     carte = f"{R}carte/?departement={code}"
-    noms = ", ".join(x["nom"].lower() for x in especes[:4])
-    jour = f"{'1er' if jours[0].day == 1 else jours[0].day} {MOIS[jours[0].month - 1]}"
-    titre = f"Où trouver des champignons {lieu} ({code}) : la semaine du {jour}"
+    titre = f"Où trouver des champignons {lieu} ({code}) cette semaine"
     grandes = sorted(forets or [], key=lambda f: -f["ha"])
     if grandes:     # les plus grandes forêts publiques : ce que l'on tape (« forêt de Mervent champignons »)
         quoi = "les forêts " + enumerer([nom_court(f["nom"]) for f in grandes[:3]]) + ("…" if len(grandes) > 3 else "")
-        description = (f"Où chercher les champignons {lieu} cette semaine : {quoi} ({noms}…), jour par jour, "
-                       "d'après la pluie, la température du sol et la saison. Mis à jour chaque matin.")
+        description = (f"Où chercher les champignons {lieu} : {quoi}, jour par jour, d'après la pluie, "
+                       "le sol et la saison. Mis à jour chaque matin.")
     else:
-        description = (f"Où chercher les champignons {lieu} cette semaine ({noms}…) : jour par jour, les communes "
-                       "les mieux placées, d'après la pluie, la température du sol et la saison. Mis à jour chaque matin.")
+        description = (f"Où chercher les champignons {lieu} : jour par jour, les communes les mieux placées, "
+                       "d'après la pluie, le sol et la saison. Mis à jour chaque matin.")
     qr = questions(dep, especes, resumes, jours, genere_le, forets)
     web = page_web(titre, chemin, genere_le, description)
     if grandes:
@@ -417,7 +415,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                genere_le: str, contours: dict | None = None) -> str:
     """La carte des départements : l'espèce la mieux placée aujourd'hui d'abord (lisible sans
     JavaScript) ; avec, le choix de l'espèce et du jour repeint la carte et le classement."""
-    haut = tete("Champignons par département : la carte des conditions de la semaine",
+    haut = tete("Champignons par département : conditions de la semaine",
                 "Les conditions de pousse des champignons dans chaque département de France "
                 "métropolitaine, espèce par espèce, pour aujourd'hui et les sept jours suivants.",
                 "../", f"{DOSSIER}/", image=image_partage("france", genere_le),

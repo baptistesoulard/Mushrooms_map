@@ -47,8 +47,9 @@ def test_page_departement():
     r["cepe"][0]["communes"] = [{"nom": "Saint-<Mesmin>"}]
     page = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
     assert f'<meta name="robots" content="{"index, follow" if pages.INDEXER else "noindex, nofollow"}">' in page
-    assert "<title>Où trouver des champignons en Vendée (85) : la semaine du 1er novembre</title>" in page
+    assert "<title>Où trouver des champignons en Vendée (85) cette semaine</title>" in page
     assert "<h1>Où trouver des champignons en Vendée cette semaine</h1>" in page
+    assert len(re.search(r'<meta name="description" content="([^"]+)"', page).group(1)) <= 160   # ce que Google affiche
     assert '<header class="bandeau">' in page and '<p class="sur-titre">Département · 85</p>' in page
     assert '<p class="en-bref">Aujourd&#x27;hui, bonnes conditions pour le cèpe.</p>' in page
     assert '<footer class="pied-site">' in page                              # le pied commun
