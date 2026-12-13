@@ -166,11 +166,18 @@ async function demarrer() {
   const pal = couleurs(carte.classes.length);
 
   // Couleur de chaque code d'indice (0-255), calculée une fois : RVBA à plat.
+  // `classeMin` : la classe la plus basse qu'on garde (« Bon et plus » = 3) ; les autres restent
+  // sans couleur. Un affichage seulement, le calcul ne change pas ; non gardé d'une visite à l'autre.
   const TABLE = new Uint8ClampedArray(256 * 4);
-  for (let code = 0; code <= carte.echelle; code++) {
-    const k = classeDe(code / carte.echelle, carte.classes);
-    if (k > 0) TABLE.set([...pal.classes[k], OPACITE], code * 4);
-  }
+  let classeMin = 1;
+  const remplirTable = () => {
+    TABLE.fill(0);
+    for (let code = 0; code <= carte.echelle; code++) {
+      const k = classeDe(code / carte.echelle, carte.classes);
+      if (k >= classeMin) TABLE.set([...pal.classes[k], OPACITE], code * 4);
+    }
+  };
+  remplirTable();
 
   // --- Jour de référence et fraîcheur -------------------------------------------
   const aujourdhui = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -1267,6 +1274,22 @@ async function demarrer() {
     if (feuille.etroit()) feuille.poser("bas");
   }
 
+  // « Afficher » : masque les classes basses (mots de la carte, jamais un pourcentage).
+  const choixClasse = $("classe-min");
+  if (choixClasse) {
+    for (let k = 1; k < carte.classes.length; k++) {
+      choixClasse.append(el("option", { value: String(k) },
+        k === 1 ? "Toutes les classes" : k === carte.classes.length - 1 ? `${carte.classes[k].nom} seulement` : `${carte.classes[k].nom} et plus`));
+    }
+    choixClasse.addEventListener("change", () => {
+      classeMin = Number(choixClasse.value);
+      remplirTable();
+      calqueApercu.redraw();
+      calqueDetail.redraw();
+      legende();
+    });
+  }
+
   function legende() {
     const z = $("legende");
     const compacte = $("legende-carte");
@@ -1283,7 +1306,7 @@ async function demarrer() {
         `(« favorable » dès ${Math.round(carte.niveaux.bon * 100)} % de sa forêt à l'indice bon ou mieux). Zoomez pour l'indice, forêt par forêt.`));
       return;
     }
-    for (let k = carte.classes.length - 1; k >= 1; k--) {
+    for (let k = carte.classes.length - 1; k >= classeMin; k--) {
       const c = pal.classes[k];
       const bas = carte.classes[k - 1].seuil;
       z.append(el("div", {}, el("span", { class: "pastille", style: `background:rgb(${c.join(",")})` }),
