@@ -184,10 +184,10 @@ def test_fiches_especes():
     # Où les conditions sont bonnes : la carte le montre, la fiche n'énumère plus les départements.
     assert 'href="../../carte/?espece=cepe"' in page and "departements/vendee/" not in page
     assert "Bonnes conditions" not in page and "Calculé le" not in page
-    assert "<h2>Où il pousse</h2>" in page and "<h2>Astuces pour le trouver</h2>" in page
+    assert '<h2 id="ou">Où il pousse</h2>' in page and '<h2 id="astuces">Astuces pour le trouver</h2>' in page
     page = fiche("trompette")
     assert "Roche favorable : calcaire" in page and "Forêts favorables : hêtre." in page
-    assert "<h2>Astuces pour la trouver</h2>" in page
+    assert '<h2 id="astuces">Astuces pour la trouver</h2>' in page
 
 
 def test_saveur_et_recette_apres_l_avertissement():

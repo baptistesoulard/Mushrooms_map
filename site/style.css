@@ -618,6 +618,24 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .recette { font-size: var(--t-m); }
 .page .recette li { max-width: none; }
 .recette h3 { margin-top: 0; }
+/* Fiche espèce sur ordinateur : le texte à 75 caractères à gauche, boutons et sommaire à droite,
+   la recette sur deux colonnes ; sur téléphone, une colonne, boutons d'abord, sans sommaire. */
+.fiche-corps { display: block; }
+.fiche-cote .sommaire { display: none; }
+.fiche-cote .actions { margin-top: 0; }
+@media (min-width: 960px) {
+  .fiche-corps { display: grid; grid-template-columns: minmax(0, 75ch) minmax(260px, 340px); gap: 0 56px; align-items: start; }
+  .fiche-texte { grid-column: 1; grid-row: 1; }
+  .fiche-cote { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--hauteur-barre) + 16px); margin-top: 18px; }
+  .fiche-cote .actions { flex-direction: column; align-items: stretch; margin-bottom: 18px; }
+  .fiche-cote .actions .bouton { text-align: center; }
+  .fiche-cote .sommaire { display: block; border-left: 2px solid var(--trait); padding-left: 14px; }
+  .fiche-cote .sommaire ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  .fiche-cote .sommaire li { margin: 0; }
+  .fiche-cote .sommaire a { display: block; padding: 4px 0; color: var(--texte-2); text-decoration: none; font-size: var(--t-m); }
+  .fiche-cote .sommaire a:hover { color: var(--accent); }
+  .recette-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 0 28px; }
+}
 .recette h4 { margin: 12px 0 4px; font-size: var(--t-m); }
 /* Toutes les espèces : l'espèce du moment, puis une fiche par espèce. */
 .vedette {
@@ -719,10 +737,6 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .page { max-width: var(--largeur-page); margin: 0 auto; padding: 28px 24px 56px; font-size: 16px; }
 .page p:not([class]), .page .chapeau, .page li { max-width: 75ch; }
 @media (max-width: 600px) { .page { padding: 20px 16px 48px; } }
-/* Pages de texte (fiches des espèces, pages écrites à la main : 2026-12-13) : tout tient dans la
-   colonne du texte (75 caractères), bandeau, boutons, encadrés et recette compris. */
-.page.page-texte { max-width: calc(75ch + 48px); }
-@media (max-width: 600px) { .page.page-texte { max-width: none; } }
 
 .page h1 { font-size: 1.75rem; margin-top: .4em; }
 .page h2 { font-size: 1.3rem; margin-top: 1.6em; }
