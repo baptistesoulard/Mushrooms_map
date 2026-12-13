@@ -410,7 +410,16 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
             etat = f"{NIVEAUX_COURTS[n]} pour {article(y['de'])}" if n >= 2 else "rien de favorable aujourd'hui"
             lignes.append(f'    <li><a href="../{slug(d["nom"])}/">{e(d["nom"])} ({d["code"]})</a> : {e(etat)}</li>')
         lignes.append("  </ul>")
+    lignes.append(f'  <p class="muet sources">{sources(R, bool(grandes))}</p>')
     return haut + "\n".join(lignes) + "\n" + pied(R)
+
+
+def sources(R: str, avec_forets: bool) -> str:
+    """Une phrase de sources en bas de page (HTML) : d'où viennent les données, avec renvoi vers les
+    licences (`a-propos.html`) et le calcul (`methode.html`), qui l'expliquent une fois."""
+    foret = ", forêts publiques d'après l'ONF" if avec_forets else ""
+    return (f"Sources : BD Forêt (IGN), lithologie (BRGM), météo Open-Meteo{foret}. "
+            f'<a href="{R}a-propos.html">Licences</a> · <a href="{R}methode.html">Méthode</a>.')
 
 
 def page_index(departements: list[dict], especes: list[dict], resumes: dict, jours: list[date],

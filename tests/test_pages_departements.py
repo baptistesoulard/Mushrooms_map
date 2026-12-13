@@ -54,6 +54,10 @@ def test_page_departement():
     assert '<footer class="pied-site">' in page                              # le pied commun
     assert "Calculé le dimanche 1er novembre 2026 à 6 h 20" in page          # heure de Paris, heure d'hiver
     assert len(re.findall(r'<a class="niveau n\w"', page)) == 3 * 8
+    # Les sources, une phrase en bas, renvoyant aux licences et à la méthode ; l'ONF seulement avec des forêts nommées.
+    assert '<p class="muet sources">Sources : BD Forêt (IGN), lithologie (BRGM), météo Open-Meteo. ' in page
+    assert 'href="../../a-propos.html">Licences</a>' in page and 'href="../../methode.html">Méthode</a>' in page
+    assert "ONF" not in re.search(r'<p class="muet sources">.*?</p>', page).group(0)
     assert 'href="../../carte/?departement=85&amp;espece=cepe&amp;jour=2026-11-03"' in page   # sous /carte/
     assert "Saint-&lt;Mesmin&gt;" in page and "<Mesmin>" not in page        # échappé
     # Un bloc pour l'espèce favorable ; les autres en une phrase (le tableau les montre toutes).
