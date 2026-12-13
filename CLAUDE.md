@@ -123,7 +123,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   semaine » (titre sans date depuis le 2026-12-13, le H1 le reprend ; la date est dans la page et le JSON-LD ;
   titres de 60 caractères au plus, descriptions de 160 au plus, test ; préposition de chaque département : `pages.dans`), chiffres de tête,
   questions fréquentes répondues avec les chiffres du jour (le texte du JSON-LD est celui de la
-  page, test), départements voisins (`carte_departements.voisins`, tirés des contours versionnés).
+  page, test), départements voisins (`carte_departements.voisins`, tirés des contours versionnés) et une
+  phrase de sources en bas (`pages_departements.sources` : IGN, BRGM, Open-Meteo, ONF avec des forêts nommées ;
+  renvoi aux licences et à la méthode, 2026-12-13).
 - **Forêts publiques nommées (décision du 2026-11-07)** : la page d'un département nomme ses forêts
   publiques d'au moins 100 ha (`forets.py` → `data/forets_publiques.json.gz`, versionné, refait par
   `python -m champi.forets` : BD TOPO `foret_publique`, d'après l'ONF, contours simplifiés à 100 m),
