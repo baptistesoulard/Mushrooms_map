@@ -119,6 +119,25 @@ def test_accueil():
     assert re.findall(r'data-departement="(\w+)"', corps) == ["01", "2A", "85"]   # par numéro
 
 
+def test_accueil_vise_ou_trouver_des_champignons():
+    """Titre, description, introduction et liens par région portent la requête ; longueurs sous les limites."""
+    r = resumes({"85": {"cepe": [4] * 8}})
+    nat = pages.national(ESPECES, DEPS, r, 8)
+    page = A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE)
+    titre = re.search(r"<title>(.*?)</title>", page).group(1)
+    desc = re.search(r'<meta name="description" content="(.*?)"', page).group(1)
+    assert "Où trouver des champignons" in titre and len(titre) <= 60
+    assert "Où trouver des champignons" in desc and len(desc) <= 155
+    assert 'class="chapeau">Pour savoir où trouver des champignons' in page
+    assert "<h3>Pays de la Loire</h3>" in page and "pas une promesse de récolte" in page
+
+
+def test_regions_couvrent_les_96_departements():
+    codes = [c for cs in A.REGIONS.values() for c in cs.split()]
+    attendus = [f"{i:02d}" for i in range(1, 96) if i != 20] + ["2A", "2B"]
+    assert sorted(codes) == sorted(attendus)
+
+
 def test_carte_de_la_une():
     """La une propose les espèces aux bonnes conditions (au moins par endroits), la mieux placée
     d'abord et montrée sans JavaScript, puis « Toutes » ; les contours mènent à la carte de
