@@ -123,12 +123,13 @@ def en_cuisine(x: dict, p, R: str) -> list[str]:
     lignes += ['  <section class="recette">',
                f"  <h3>{e(r.titre)}</h3>",
                f'  <p class="muet">Pour {e(r.pour)} · végétarienne</p>',
+               '  <div class="recette-cols"><div>',
                "  <h4>Ingrédients</h4>",
                "  <ul>"] + [f"    <li>{e(i)}</li>" for i in r.ingredients] + [
-               "  </ul>",
+               "  </ul></div><div>",
                "  <h4>Préparation</h4>",
                "  <ol>"] + [f"    <li>{e(t)}</li>" for t in r.etapes] + [
-               "  </ol>",
+               "  </ol></div></div>",
                "  </section>"]
     return lignes
 
@@ -182,8 +183,17 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
     # pas de carte fine : la semaine en France d'abord.
     semaine = f'<a class="bouton{" principal" if pre else ""}" href="{R}en-ce-moment.html#{code}">La semaine en France</a>'
     voir = "" if pre else f'<a class="bouton principal" href="{carte}">Voir la carte {e(x["de"])}</a>'
-    lignes += [f'  <p class="actions">{voir}{semaine}{PARTAGER}</p>',
-               f"  <h2>Où {il} pousse</h2>"]
+    sommaire = [("ou", f"Où {il} pousse")] + ([("astuces", "Astuces")] if p and p.astuces else []) + [
+        ("quand", "Quand"), ("ressemblance", f"À quoi {il} ressemble"), ("verification", "Ce que la carte en sait")] + (
+        [("cuisine", "En cuisine")] if p else [])
+    # Sur ordinateur : le texte (75 caractères) à gauche, à droite les boutons et le sommaire qui
+    # suivent la lecture ; sur téléphone, les boutons d'abord, sans sommaire (style.css, .fiche-corps).
+    lignes += ['  <div class="fiche-corps">', '  <aside class="fiche-cote">',
+               f'  <p class="actions">{voir}{semaine}{PARTAGER}</p>',
+               '  <nav class="sommaire" aria-label="Sur cette page"><p class="sur-titre">Sur cette page</p><ul>']
+    lignes += [f'    <li><a href="#{i}">{e(t)}</a></li>' for i, t in sommaire]
+    lignes += ["  </ul></nav>", "  </aside>", '  <div class="fiche-texte">',
+               f'  <h2 id="ou">Où {il} pousse</h2>']
     if p:
         lignes.append(f"  <p>{e(p.ou_pousse)}</p>")
     lignes.append("  <ul>")
@@ -214,10 +224,10 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
     if x.get("repere"):
         lignes.append(f"  <p><strong>Repère de terrain.</strong> {e(x['repere'])}</p>")
     if p and p.astuces:
-        lignes += [f"  <h2>Astuces pour {'la' if il == 'elle' else 'le'} trouver</h2>", '  <ul class="astuces">']
+        lignes += [f'  <h2 id="astuces">Astuces pour {"la" if il == "elle" else "le"} trouver</h2>', '  <ul class="astuces">']
         lignes += [f"    <li>{e(t)}</li>" for t in p.astuces]
         lignes.append("  </ul>")
-    lignes += ["  <h2>Quand</h2>",
+    lignes += ['  <h2 id="quand">Quand</h2>',
                f"  <p>{e(x['meteo_texte'])}</p>",
                "  <ul>",
                f"    <li>Saison : pleine du {date_courte(s1)} au {date_courte(s2)}, possible du {date_courte(s0)} "
@@ -228,19 +238,20 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
                f"précédents ; rien sous {fr(t0)}{NBSP}°C ni au-dessus de {fr(t3)}{NBSP}°C.</li>",
                f"    <li>Gel : chaque jour de gel de la semaine multiplie l'indice par {fr(x['gel'])}.</li>",
                "  </ul>",
-               "  <h2>À quoi " + il + " ressemble</h2>",
+               '  <h2 id="ressemblance">À quoi ' + il + " ressemble</h2>",
                '  <p class="muet"><strong>Ces lignes aident à chercher, jamais à identifier.</strong></p>',
                f"  <p>{e(x['description'])}</p>"]
     if x.get("confusions"):
         lignes.append(f"  <p><strong>Sosies.</strong> {e(x['confusions'])}</p>")
     if x.get("avertissement"):
         lignes.append(f"  <p><strong>{e(x['avertissement'])}</strong></p>")
-    lignes += ["  <h2>Ce que la carte en sait</h2>"] + ce_que_la_carte_en_sait(x, validation)
+    lignes += ['  <h2 id="verification">Ce que la carte en sait</h2>'] + ce_que_la_carte_en_sait(x, validation)
     lignes += [f'  <p class="muet">Limite : {e(lim)}</p>' for lim in x.get("limites") or []]
     lignes.append(f'  <p><a href="{R}validation.html">Le détail de la vérification</a> · '
                   f'<a href="{R}methode.html">Toutes les règles du calcul</a></p>')
     if p:
         lignes += en_cuisine(x, p, R)
+    lignes += ["  </div>", "  </div>"]
     return haut + "\n".join(lignes) + "\n" + pied(R)
 
 

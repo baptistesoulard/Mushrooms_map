@@ -615,7 +615,27 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .avant-cuisine ul { margin: 6px 0 8px; padding-left: 20px; }
 .recette { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--trait); border-radius: var(--rayon);
   background: var(--surface); }
+.recette { font-size: var(--t-m); }
+.page .recette li { max-width: none; }
 .recette h3 { margin-top: 0; }
+/* Fiche espèce sur ordinateur : le texte à 75 caractères à gauche, boutons et sommaire à droite,
+   la recette sur deux colonnes ; sur téléphone, une colonne, boutons d'abord, sans sommaire. */
+.fiche-corps { display: block; }
+.fiche-cote .sommaire { display: none; }
+.fiche-cote .actions { margin-top: 0; }
+@media (min-width: 960px) {
+  .fiche-corps { display: grid; grid-template-columns: minmax(0, 75ch) minmax(260px, 340px); gap: 0 56px; align-items: start; }
+  .fiche-texte { grid-column: 1; grid-row: 1; }
+  .fiche-cote { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--hauteur-barre) + 16px); margin-top: 18px; }
+  .fiche-cote .actions { flex-direction: column; align-items: stretch; margin-bottom: 18px; }
+  .fiche-cote .actions .bouton { text-align: center; }
+  .fiche-cote .sommaire { display: block; border-left: 2px solid var(--trait); padding-left: 14px; }
+  .fiche-cote .sommaire ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  .fiche-cote .sommaire li { margin: 0; }
+  .fiche-cote .sommaire a { display: block; padding: 4px 0; color: var(--texte-2); text-decoration: none; font-size: var(--t-m); }
+  .fiche-cote .sommaire a:hover { color: var(--accent); }
+  .recette-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 0 28px; }
+}
 .recette h4 { margin: 12px 0 4px; font-size: var(--t-m); }
 /* Toutes les espèces : l'espèce du moment, puis une fiche par espèce. */
 .vedette {
