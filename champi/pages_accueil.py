@@ -394,8 +394,6 @@ def une_carte(especes: list[dict], nat: dict, departements: list[dict], genere_l
 def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phases: dict, jours: list[date],
                  validation: dict | None, genere_le: str, photos: dict | None = None,
                  contours: dict | None = None) -> str:
-    noms = {d["code"]: d["nom"] for d in departements}
-    photos = photos or {}
     # Le titre répond à la recherche qu'on tape (« où trouver des champignons ») ; la carte, elle,
     # porte « carte des champignons » : chacune sa recherche, la marque à la fin.
     titre = f"Où trouver des champignons ? La carte du jour | {NOM}"
@@ -405,121 +403,61 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
 
                 "", "", image=image_partage("france", genere_le), plus=APPLI + RENVOI,
                 ld=[site_web(), page_web(titre, "", genere_le)])
-    par_numero = sorted(departements, key=lambda d: cle_departement(d["code"]))
-    choix = "".join(f'<option value="{d["code"]}" data-page="{chemin_departement(d["code"], d["nom"])}">'
-                    f'{d["code"]} – {e(d["nom"])}</option>' for d in par_numero)
-
-    # 1. La réponse du jour, la carte de France, et les trois chemins : la carte, autour de soi,
-    #    son département (un choix, sous la carte ; sans JavaScript, la liste des départements).
+    # Un accueil court (2026-12-19) : le pourquoi en une phrase, la carte, un seul bouton ; puis trois
+    # lignes de méthode, des portes vers les pages dédiées, et les départements (liste repliée, liens
+    # gardés pour le référencement). Semaine, espèces en saison, fiabilité et questions : « en ce moment »,
+    # les fiches, la méthode, la validation.
     lignes = ['  <div class="accueil">',
               '  <section class="une">',
               '  <div class="une-texte">',
-              f'  <p class="sur-titre">Ce matin, {date_longue(jours[0])}</p>',
-              "  <h1>Où trouver des champignons cette semaine</h1>",
-
-              '  <p class="chapeau">Pour savoir où trouver des champignons, la carte montre les forêts de France '
-              "où les conditions sont réunies, région par région, selon la pluie des dernières semaines et "
-              "la météo des 7 prochains jours. Un indice, pas une promesse de récolte.</p>",
+              f'  <p class="sur-titre">Où trouver des champignons · {date_longue(jours[0])}</p>',
+              "  <h1>Savoir ce matin où ça pousse, près de chez vous</h1>",
+              '  <p class="chapeau">La carte des forêts de France où les conditions sont réunies pour '
+              "trouver des champignons, aujourd'hui et pour 7 jours. Un indice, pas une promesse de "
+              "récolte.</p>",
               f'  <p class="en-bref">{e(en_bref(especes, nat))}</p>',
-              '  <p class="actions"><a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a>'
-              '<a class="bouton" href="carte/?autour" data-une-lien>Autour de moi</a></p>',
+              '  <p class="actions"><a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a></p>',
+              f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
               "  </div>"]
     lignes += une_carte(especes, nat, departements, genere_le, contours)
-    # Le choix du département après la carte : sur téléphone, la carte paraît dès l'ouverture
-    # (2026-12-07) ; sur ordinateur, il reste dans la colonne du texte (style.css).
-    lignes += ['  <form class="aller-departement" action="departements/" data-aller-departement>',
-               '  <label for="aller-departement">Un département</label>',
-               f'  <select id="aller-departement" name="d"><option value="">Choisir…</option>{choix}</select>',
-               '  <button type="submit" class="bouton">Voir</button>',
-               "  </form>"]
     lignes.append("  </section>")
 
-    # 2. Les espèces en saison, illustrées : leur état aujourd'hui, ce que la semaine change.
-    en_saison = [x for x in ordre_saison(especes, nat) if meilleur_niveau(nat[x["code"]][0]) not in (0, None)]
-    hors = [article(x["de"]) for x in especes if x not in en_saison]
-    lignes += ['  <section class="bloc">',
-               "  <h2>En saison cette semaine</h2>",
-               f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
-               '  <ul class="saison-cartes">']
-    for x in en_saison:
-        j0 = nat[x["code"]][0]
-        n = meilleur_niveau(j0)
-        etiquette = ("défavorable partout" if n == 1 else f"{NIVEAUX_COURTS[n]} dans {departements_de(len(j0[n]))}")
-        t = etat_espece(nat[x["code"]], jours, noms)
-        photo = (f'<img src="img/especes/{x["code"]}.jpg" alt="" width="480" height="360" loading="lazy">'
-                 if x["code"] in photos else icone("", x["code"], 96))
-        tags = [f'<span class="badge n{n}">{e(etiquette)}</span>']
-        if x.get("milieu") == "pre":
-            tags.append('<span class="badge">des prés</span>')
-        if phases.get(x["code"]):
-            tags.append(f'<span class="badge">{e(phases[x["code"]].rstrip("."))}</span>')
-        h = habituel(x)
-        lignes.append(f'    <li><a class="saison-photo" href="{chemin_espece(x["code"])}" tabindex="-1">{photo}</a>'
-                      f'<div><h3><a href="{chemin_espece(x["code"])}">{e(x["nom"])}</a></h3>'
-                      f'<p class="badges">{"".join(tags)}</p>'
-                      f'<p class="etat">{t[:1].upper()}{t[1:]}.</p>'
-                      + (f'<p class="habituel">{e(h)}.</p>' if h else "") + "</div></li>")
-    lignes.append("  </ul>")
-    if hors:
-        lignes.append(f'  <p class="muet">Hors saison partout : {e(enumerer(hors))}.</p>')
-    lignes += [f'  <p class="actions"><a class="bouton" href="{chemin_mois(jours[0].month)}">Les champignons '
-               f'{e(de_mois(jours[0].month))}</a><a class="bouton" href="especes/">Toutes les espèces</a>'
-               f"{PARTAGER}</p>",
-               "  </section>"]
-
-    # 3. La semaine en France, d'un coup d'œil.
-    lignes += ['  <section class="bloc">',
-               "  <h2>La semaine en France</h2>"]
-    lignes += tableau_national(especes, nat, jours) + [NOTE_SEMAINE]
-    lignes += ['  <p><a href="en-ce-moment.html">Les départements, espèce par espèce</a></p>',
-               "  </section>"]
-
-    # 4. Comment ça marche, et ce qu'on peut y faire.
+    # Comment ça marche : trois mots.
     lignes += ['  <section class="bloc">',
                "  <h2>Comment ça marche</h2>",
                '  <ol class="etapes-cartes">',
                f"    <li>{trait('foret')}<strong>La forêt</strong> Les arbres, le sol, l'altitude et "
-               "l'exposition, case par case.</li>",
-               f"    <li>{trait('meteo')}<strong>La météo</strong> La pluie des dernières semaines, la "
-               "température du sol, le gel, et 7 jours de prévisions.</li>",
-               f"    <li>{trait('saison')}<strong>La saison</strong> La période de chaque espèce, plus tôt au "
-               "sud au printemps.</li>",
+               "l'exposition.</li>",
+               f"    <li>{trait('meteo')}<strong>La météo</strong> La pluie des dernières semaines, le sol, "
+               "le gel, et 7 jours de prévisions.</li>",
+               f"    <li>{trait('saison')}<strong>La saison</strong> La période de chaque espèce.</li>",
                "  </ol>",
-               "  <p>L'indice multiplie les trois : un seul facteur contraire l'éteint. Il dit où les "
-               'conditions sont réunies, pas ce que vous trouverez. <a href="methode.html">La méthode</a>.</p>',
-               '  <p>Né en Haute-Savoie à l\'automne 2026, au pied des pessières du Chablais et des Aravis, '
-               '<a href="departements/haute-savoie/">pour savoir où chercher là-bas</a>, puis étendu à toute la '
-               "France.</p>",
-               "  <h2>Ce que vous pouvez faire</h2>",
-               '  <ul class="fonctions">']
-    lignes += [f"    <li>{trait(i)}<strong>{e(t)}</strong> {e(d)}</li>" for i, t, d in FONCTIONS]
-    lignes += ["  </ul>",
-               '  <p><a class="bouton principal" href="carte/">Ouvrir la carte</a></p>',
+               '  <p>Un seul facteur contraire éteint l\'indice. <a href="methode.html">La méthode</a> et '
+               '<a href="validation.html">ce que vaut la carte</a>.</p>',
                "  </section>"]
 
-    # 5. Ce que vaut la carte : la phrase ; le tableau sur demande.
-    preuves = preuve(especes, validation)
-    lignes += ['  <section class="bloc">', "  <h2>Ce que vaut la carte</h2>", preuves[0]]
-    if len(preuves) > 1:
-        lignes += ['  <details class="detail"><summary>Le détail, espèce par espèce</summary>'] + preuves[1:] + \
-                  ["  </details>"]
-    lignes += ["  <p>Ce qu'elle ne voit pas : chaque arbre, l'humus, les coupes récentes. Et elle ne dit "
-               "jamais ce qui se mange.</p>",
-               "  </section>"]
-
-    # 6. Les départements (la liste, repliée : le choix du haut suffit le plus souvent), les questions.
+    # Les pages dédiées.
+    mois = de_mois(jours[0].month)
     lignes += ['  <section class="bloc">',
-               "  <h2>Où trouver des champignons, région par région</h2>",
-               f'  <details class="detail" open><summary>Les {len(departements)} départements, par région</summary>']
+               "  <h2>Aller plus loin</h2>",
+               '  <ul class="portes">',
+               '    <li><a href="en-ce-moment.html"><strong>En ce moment</strong> La semaine en France, '
+               "espèce par espèce.</a></li>",
+               f'    <li><a href="{chemin_mois(jours[0].month)}"><strong>Les champignons {e(mois)}</strong> '
+               "Ce qui pousse ce mois-ci.</a></li>",
+               '    <li><a href="especes/"><strong>Les espèces</strong> Une fiche par champignon : '
+               "où, quand, avec quels sosies.</a></li>",
+               '    <li><a href="departements/"><strong>Les départements</strong> '
+               "Où chercher près de chez vous.</a></li>",
+               "  </ul>",
+               f'  <details class="detail"><summary>Les {len(departements)} départements, par région</summary>']
     for region, ds in par_region(departements):
         lignes += [f"  <h3>{e(region)}</h3>", '  <ul class="liste-departements">']
         lignes += [f'    <li><a href="{chemin_departement(d["code"], d["nom"])}" data-departement="{d["code"]}">'
                    f'{d["code"]} {e(d["nom"])}</a></li>' for d in ds]
         lignes.append("  </ul>")
     lignes += ["  </details>",
-               "  <h2>Questions fréquentes</h2>"]
-    lignes += faq(especes)
-    lignes += ["  </section>", "  </div>"]
+               "  </section>", "  </div>"]
     return haut + "\n".join(lignes) + "\n" + pied("")
 
 
@@ -553,6 +491,7 @@ def page_en_ce_moment(departements: list[dict], especes: list[dict], nat: dict, 
         lignes.append("  <p class=\"muet\">Hors saison partout : "
                       + enumerer([f'<a id="{x["code"]}" href="{chemin_espece(x["code"])}">{e(article(x["de"]))}</a>'
                                   for x in hors]) + ".</p>")
+    lignes += ["  <h2>Questions fréquentes</h2>"] + faq(especes)
     return haut + "\n".join(lignes) + "\n" + pied("")
 
 
@@ -581,6 +520,9 @@ def carte_moment(x: dict, niv: list[dict], jours: list[date], noms: dict, phase_
     lignes = [f'  <section class="carte-espece fiche-moment" id="{x["code"]}">',
               f'  <h3><a href="{chemin_espece(x["code"])}">{icone("", x["code"], 32)}{e(x["nom"])}</a></h3>',
               f'  <p class="badges">{"".join(tags)}</p>']
+    h = habituel(x)
+    if h:
+        lignes.append(f'  <p class="habituel">{e(h)}.</p>')
     if codes:
         lignes.append(f"  <p>{'Surtout' if len(codes) > VISIBLES else 'Dans'} "
                       f"{enumerer([_lien_dep(c, noms, '') for c in codes[:VISIBLES]])}.</p>")

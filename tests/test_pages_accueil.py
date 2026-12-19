@@ -111,7 +111,7 @@ def test_accueil():
     nat = pages.national(ESPECES, DEPS, r, 8)
     page = A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE)
     assert f'<meta name="robots" content="{ROBOTS}">' in page
-    assert "<h1>Où trouver des champignons cette semaine</h1>" in page
+    assert "<h1>Savoir ce matin où ça pousse, près de chez vous</h1>" in page
     tete, corps = page.split("</head>")
     assert "l.replace(\"carte/\" + l.search + l.hash)" in tete           # anciens liens : vers la carte
     assert '<link rel="manifest" href="manifest.webmanifest">' in tete
@@ -128,8 +128,8 @@ def test_accueil_vise_ou_trouver_des_champignons():
     desc = re.search(r'<meta name="description" content="(.*?)"', page).group(1)
     assert "Où trouver des champignons" in titre and len(titre) <= 60
     assert "Où trouver des champignons" in desc and len(desc) <= 155
-    assert 'class="chapeau">Pour savoir où trouver des champignons' in page
-    assert "<h3>Pays de la Loire</h3>" in page and "pas une promesse de récolte" in page
+    assert "Où trouver des champignons · " in page and "pas une promesse de récolte" in page
+    assert "<h3>Pays de la Loire</h3>" in page
 
 
 def test_regions_couvrent_les_96_departements():
@@ -256,7 +256,7 @@ def test_recettes_vegetariennes():
 
 
 def test_ce_qui_est_habituel_a_cote_du_verdict():
-    """« Météo favorable 7 années sur 10 à cette date » sur la vignette et l'accueil ; rien pour une
+    """« Météo favorable 7 années sur 10 à cette date » sur la vignette et « en ce moment » ; rien pour une
     espèce hors saison, ni sans mesure."""
     r = resumes({"85": {"cepe": [4] * 8, "pied_de_mouton": [4] * 8}})
     nat = pages.national(ESPECES, DEPS, r, 8)
@@ -266,8 +266,8 @@ def test_ce_qui_est_habituel_a_cote_du_verdict():
     assert '<span class="habituel">Météo favorable 7 années sur 10 à cette date</span>' in index
     assert '<span class="habituel">Météo favorable 1 année sur 10 à cette date</span>' in index
     assert "rarement favorable" not in index                    # la morille, hors saison : rien
-    accueil = A.page_accueil(DEPS, especes, nat, {}, JOURS, None, GENERE_LE)
-    assert '<p class="habituel">Météo favorable 7 années sur 10 à cette date.</p>' in accueil
+    moment = A.page_en_ce_moment(DEPS, especes, nat, {}, JOURS, GENERE_LE)
+    assert "7 années sur 10" in moment
     cepe = next(x for x in especes if x["code"] == "cepe")
     page = pages_especes.page_espece(cepe, LEGENDES, JOURS, None, GENERE_LE)
     assert "Météo favorable" not in page                       # la fiche renvoie à la carte (2026-11-08)
