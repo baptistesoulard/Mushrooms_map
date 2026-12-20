@@ -50,6 +50,12 @@ def test_frise():
         L.FRISE = True
 
 
+def test_dessins_en_png():
+    from champi.config import SITE
+    for x in (SITE / "img" / "especes").glob("*.svg"):
+        assert x.with_name(x.stem + "-dessin.png").exists(), x.name     # refaire si un dessin change
+
+
 def test_couleurs_du_site():
     from champi import partage
     assert L.COULEURS == partage.NIVEAUX_COULEURS
@@ -66,20 +72,23 @@ def test_barometre():
 
 
 def test_mise_en_page():
-    """L'espèce de la semaine (photo créditée, astuce, sosies) et le baromètre, si on le donne."""
-    photos = {"cepe": {"auteur": "A. Auteur", "licence": "CC BY 4.0", "lien_licence": "https://l.invalid",
-                       "source": "https://s.invalid"}}
-    c = L.composer(("74",), "", CARTE, RESUMES, tous=RESUMES, photos=photos)
-    assert "L’espèce de la semaine" in c["html"] and "A. Auteur" in c["html"]
-    assert "Attention aux sosies" in c["html"] and "Bolet amer" in c["texte"]
+    """Le sosie sous chaque espèce (une fois par lettre), l'astuce de la semaine, les dessins (sans
+    crédit à afficher), et le baromètre si on le donne."""
+    c = L.composer(("74", "85"), "", CARTE, {**RESUMES, "85": RESUMES["74"]}, tous=RESUMES)
+    assert c["html"].count("Sosie :") == 1 and "Bolet amer" in c["texte"]
+    assert "L’astuce de la semaine" in c["html"] and "img/especes/cepe-dessin.png" in c["html"]
+    assert ".jpg" not in c["html"] and "Photo" not in c["html"]
     assert "La France ce week-end" in c["html"] and "1 dép." in c["html"]
-    assert "La France ce week-end" not in L.composer(("74",), "", CARTE, RESUMES, photos={})["html"]
+    assert "La France ce week-end" not in L.composer(("74",), "", CARTE, RESUMES)["html"]
     assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
 
 
-def test_jamais_une_amanite_a_la_une():
-    assert L.espece_de_la_semaine([({}, [("oronge", [4, 4]), ("cepe", [3, 3])])]) == "cepe"
-    assert L.espece_de_la_semaine([({}, [("oronge", [4, 4])])]) == ""
+def test_astuce_qui_tourne():
+    from datetime import date
+    vues = {L.astuce_de_la_semaine(["cepe", "girolle"], date.fromordinal(date(2026, 9, 5).toordinal() + 7 * k))
+            for k in range(10)}
+    assert len(vues) >= 8                                         # dix jeudis, presque jamais la même
+    assert L.astuce_de_la_semaine(["oronge"], date(2026, 10, 3)) is None
 
 
 def test_exemple_quand_rien_ne_pousse():
@@ -88,3 +97,10 @@ def test_exemple_quand_rien_ne_pousse():
     c = L.exemple(("85",), CARTE, vide)
     assert c["sujet"].startswith("[Essai, verdicts inventés]") and "Vendée" in c["texte"]
     assert "verdicts de cet e-mail sont inventés" in c["html"]
+
+
+def test_week_end_qui_se_suit():
+    """Une carte qui commence un dimanche : ce dimanche n'est pas le samedi d'après."""
+    jours = [f"2026-12-{j}" for j in range(20, 28)]            # dimanche 20 → dimanche 27
+    assert L.jours_du_week_end(jours) == [6, 7]
+    assert L.jours_du_week_end(jours[:7]) == [6]
