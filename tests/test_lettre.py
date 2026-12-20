@@ -66,20 +66,24 @@ def test_barometre():
 
 
 def test_mise_en_page():
-    """L'espèce de la semaine (photo créditée, astuce, sosies) et le baromètre, si on le donne."""
+    """Le sosie sous chaque espèce (une fois par lettre), l'astuce de la semaine, les crédits des photos,
+    et le baromètre si on le donne."""
     photos = {"cepe": {"auteur": "A. Auteur", "licence": "CC BY 4.0", "lien_licence": "https://l.invalid",
                        "source": "https://s.invalid"}}
-    c = L.composer(("74",), "", CARTE, RESUMES, tous=RESUMES, photos=photos)
-    assert "L’espèce de la semaine" in c["html"] and "A. Auteur" in c["html"]
-    assert "Attention aux sosies" in c["html"] and "Bolet amer" in c["texte"]
+    c = L.composer(("74", "85"), "", CARTE, {**RESUMES, "85": RESUMES["74"]}, tous=RESUMES, photos=photos)
+    assert c["html"].count("Sosie :") == 1 and "Bolet amer" in c["texte"]
+    assert "L’astuce de la semaine" in c["html"] and "A. Auteur" in c["html"]
     assert "La France ce week-end" in c["html"] and "1 dép." in c["html"]
     assert "La France ce week-end" not in L.composer(("74",), "", CARTE, RESUMES, photos={})["html"]
     assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
 
 
-def test_jamais_une_amanite_a_la_une():
-    assert L.espece_de_la_semaine([({}, [("oronge", [4, 4]), ("cepe", [3, 3])])]) == "cepe"
-    assert L.espece_de_la_semaine([({}, [("oronge", [4, 4])])]) == ""
+def test_astuce_qui_tourne():
+    from datetime import date
+    vues = {L.astuce_de_la_semaine(["cepe", "girolle"], date.fromordinal(date(2026, 9, 5).toordinal() + 7 * k))
+            for k in range(10)}
+    assert len(vues) >= 8                                         # dix jeudis, presque jamais la même
+    assert L.astuce_de_la_semaine(["oronge"], date(2026, 10, 3)) is None
 
 
 def test_exemple_quand_rien_ne_pousse():
