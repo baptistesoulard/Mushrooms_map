@@ -50,6 +50,12 @@ def test_frise():
         L.FRISE = True
 
 
+def test_dessins_en_png():
+    from champi.config import SITE
+    for x in (SITE / "img" / "especes").glob("*.svg"):
+        assert x.with_name(x.stem + "-dessin.png").exists(), x.name     # refaire si un dessin change
+
+
 def test_couleurs_du_site():
     from champi import partage
     assert L.COULEURS == partage.NIVEAUX_COULEURS
@@ -66,15 +72,14 @@ def test_barometre():
 
 
 def test_mise_en_page():
-    """Le sosie sous chaque espèce (une fois par lettre), l'astuce de la semaine, les crédits des photos,
-    et le baromètre si on le donne."""
-    photos = {"cepe": {"auteur": "A. Auteur", "licence": "CC BY 4.0", "lien_licence": "https://l.invalid",
-                       "source": "https://s.invalid"}}
-    c = L.composer(("74", "85"), "", CARTE, {**RESUMES, "85": RESUMES["74"]}, tous=RESUMES, photos=photos)
+    """Le sosie sous chaque espèce (une fois par lettre), l'astuce de la semaine, les dessins (sans
+    crédit à afficher), et le baromètre si on le donne."""
+    c = L.composer(("74", "85"), "", CARTE, {**RESUMES, "85": RESUMES["74"]}, tous=RESUMES)
     assert c["html"].count("Sosie :") == 1 and "Bolet amer" in c["texte"]
-    assert "L’astuce de la semaine" in c["html"] and "A. Auteur" in c["html"]
+    assert "L’astuce de la semaine" in c["html"] and "img/especes/cepe-dessin.png" in c["html"]
+    assert ".jpg" not in c["html"] and "Photo" not in c["html"]
     assert "La France ce week-end" in c["html"] and "1 dép." in c["html"]
-    assert "La France ce week-end" not in L.composer(("74",), "", CARTE, RESUMES, photos={})["html"]
+    assert "La France ce week-end" not in L.composer(("74",), "", CARTE, RESUMES)["html"]
     assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
 
 
