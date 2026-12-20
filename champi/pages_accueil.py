@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .carte_departements import cadre_une, charger as charger_contours
 from .config import PAS_FIN
-from .pages import (JOURS_COURTS, NIVEAUX_COURTS, NOM, PARTAGER, article, calcule_pour, chemin_mois, cle_departement,
+from .pages import (JOURS_COURTS, NIVEAUX_COURTS, classe_jour, NOM, PARTAGER, article, calcule_pour, chemin_mois, cle_departement,
                     de_mois,
                     date_courte, date_longue, departements_de, e, enumerer, habituel, icone, image_partage,
                     instant_paris,
@@ -195,8 +195,7 @@ def ce_matin(especes: list[dict], nat: dict, phases: dict, jours: list[date], no
 def tableau_national(especes: list[dict], nat: dict, jours: list[date], racine: str = "") -> list[str]:
     """La semaine en France : par espèce et par jour, le nombre de départements aux bonnes
     conditions, au moins par endroits ; la couleur est celle du meilleur d'entre eux."""
-    actuel = ' class="actuel"'
-    colonnes = "".join(f'<th scope="col"{actuel if k == 0 else ""}>{JOURS_COURTS[d.weekday()]}<br>{d.day}</th>'
+    colonnes = "".join(f'<th scope="col"{classe_jour(d, k)}>{JOURS_COURTS[d.weekday()]}<br>{d.day}</th>'
                        for k, d in enumerate(jours))
     corps = []
     for x in especes:

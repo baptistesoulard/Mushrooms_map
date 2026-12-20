@@ -1152,7 +1152,8 @@ async function demarrer() {
   function semaine() {
     const tete = el("tr", {}, el("th", {}, ""), ...carte.jours.map((j, k) => {
       const d = new Date(`${j.date}T12:00:00`);
-      return el("th", { scope: "col", title: j.libelle, class: k === etat.jour ? "actuel" : "" },
+      const classes = [k === etat.jour ? "actuel" : "", [0, 6].includes(d.getDay()) ? "we" : ""].filter(Boolean);
+      return el("th", { scope: "col", title: j.libelle, class: classes.join(" ") },
         d.toLocaleDateString("fr-FR", { weekday: "short" }), el("br"), String(d.getDate()));
     }));
     const lignes = carte.especes.map((e) => el("tr", {}, el("th", desPres(e.code)
@@ -1176,6 +1177,32 @@ async function demarrer() {
         { titre: `Champignons en ${d.nom} : les conditions de la semaine`, url: new URL(page, document.baseURI).href },
         ev.currentTarget) }, "Partager"),
     ] : []));
+    sortie(d);
+  }
+
+  // « Vous êtes allé aux champignons ? » (audit du 2026-12-20) : un clic anonyme par département et
+  // par visite de la carte, l'événement sortie-<panier|bredouille>-<département> ; rien de gardé.
+  const sorties = new Set();
+  function sortie(d) {
+    const bloc = $("sortie");
+    if (!d) { bloc.hidden = true; return; }
+    bloc.hidden = false;
+    if (sorties.has(d.code)) {
+      bloc.replaceChildren(el("p", { class: "muet" }, "Merci, c'est noté."));
+      return;
+    }
+    const repondre = (r) => () => {
+      evenement(`sortie-${r}-${d.code}`);
+      sorties.add(d.code);
+      bloc.replaceChildren(el("p", { class: "muet" },
+        r === "panier" ? "Merci ! Faites contrôler la récolte avant de la cuisiner." : "Merci, c'est noté."));
+    };
+    bloc.replaceChildren(
+      el("p", {}, el("strong", {}, `Vous êtes allé aux champignons en ${d.nom} cette semaine ?`)),
+      el("p", { class: "actions" },
+        el("button", { type: "button", class: "bouton", onclick: repondre("panier") }, "Panier"),
+        el("button", { type: "button", class: "bouton", onclick: repondre("bredouille") }, "Bredouille")),
+      el("p", { class: "muet" }, "Un clic anonyme, compté sans rien d'autre : il dit si la carte aide."));
   }
 
   function classement() {

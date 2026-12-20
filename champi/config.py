@@ -32,6 +32,11 @@ USER_AGENT = "Mushrooms_map/0.1 (+https://github.com/baptistesoulard/Mushrooms_m
 # pour tout le workflow (CHAMPI_ADRESSE).
 ADRESSE = (os.environ.get("CHAMPI_ADRESSE") or "https://champimeteo.fr/").rstrip("/") + "/"
 
+# La lettre de la pousse (audit du 2026-12-20) : l'adresse où poste le formulaire d'inscription, celle
+# du service d'envoi, qui garde les inscrits, confirme l'adresse et désinscrit. Vide (variable du dépôt
+# LETTRE_FORMULAIRE non renseignée) : aucun formulaire n'est écrit.
+LETTRE = os.environ.get("CHAMPI_LETTRE", "").strip()
+
 # Carte fine (cases de 50 m) chiffrée, `chiffre.py` et `site/fin.js` : sel et coût de PBKDF2-SHA256.
 # Les changer change la clé : chacun redonne le mot de passe.
 FINE_SEL = "champimeteo/carte-fine/1"

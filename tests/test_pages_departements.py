@@ -190,3 +190,65 @@ def test_sosies_des_especes_detaillees():
     r = resumes([0] * 8, [1] * 8, [0] * 8)
     page = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
     assert "Attention aux sosies" not in page and "sosies toxiques" not in page
+
+
+def test_week_end_marque():
+    """Le samedi et le dimanche, jours de sortie, sont marqués dans la semaine (audit du 2026-12-20)."""
+    r = resumes([4] * 8, [1] * 8, [0] * 8)
+    page = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
+    # Le 1er novembre 2026 est un dimanche : aujourd'hui et week-end ; puis samedi 7 et dimanche 8.
+    assert '<th scope="col" class="actuel we">dim.<br>1</th>' in page
+    assert '<th scope="col" class="we">sam.<br>7</th>' in page and '<th scope="col">lun.<br>2</th>' in page
+
+
+def test_prochaines_saisons():
+    """Hors saison, la page dit quand revient chaque espèce, d'après la règle des saisons à la
+    latitude du département ; une espèce de montagne trop haute pour ses forêts n'est pas promise."""
+    decembre = [date(2026, 12, 20) + timedelta(days=k) for k in range(8)]
+    especes = ESPECES + [{"code": "hygrophore_mars", "nom": "Hygrophore de mars", "de": "de l'hygrophore de mars",
+                          "latin": "Hygrophorus marzuolus"}]
+    r = resumes([0] * 8, [0] * 8, [0] * 8)
+    r["hygrophore_mars"] = [dict(jour(0), tranches=[{"de": 0, "a": 200}]) for _ in range(8)]
+    dep = {"code": "85", "nom": "Vendée", "centre": [46.6, -1.3]}
+    prochaines = P.prochaines_saisons(dep, especes, r, decembre)
+    assert [x["code"] for x, _ in prochaines] == ["morille", "girolle", "cepe"]
+    assert all(d > decembre[0] for _, d in prochaines)
+    assert P.phrase_prochaines(prochaines).startswith("Prochaine pleine saison ici : la morille ")
+    page = P.page_departement(dep, especes, r, decembre, "2026-12-20T05:20+00:00")
+    assert "Prochaine pleine saison ici : la morille" in re.search(r'<header class="bandeau">.*?</header>', page, re.S).group(0)
+    assert 'href="../../carte/?departement=85&amp;espece=morille">La saison typique de la morille sur la carte</a>' in page
+    # En saison, la phrase descend en bas de page, avec les espèces hors saison.
+    page = P.page_departement(dep, ESPECES, resumes([4] * 8, [1] * 8, [0] * 8), JOURS, "2026-11-01T05:20+00:00")
+    assert '<p class="muet">Prochaine pleine saison ici : la morille ' in page
+
+
+def test_bloc_sortie():
+    """« Vous êtes allé aux champignons ? » : caché sans JavaScript, le département en attribut."""
+    page = P.page_departement({"code": "2A", "nom": "Corse-du-Sud"}, ESPECES, resumes([4] * 8, [1] * 8, [0] * 8),
+                              JOURS, "2026-11-01T05:20+00:00")
+    assert '<div class="sortie" data-sortie="2A" hidden>' in page
+    assert 'data-reponse="panier"' in page and 'data-reponse="bredouille"' in page
+
+
+def test_formulaire_lettre(monkeypatch):
+    """La lettre de la pousse : aucun formulaire sans service d'envoi ; avec, un formulaire qui poste
+    l'e-mail et le département au service, sans script tiers."""
+    from champi import config
+    r = resumes([0] * 8, [0] * 8, [0] * 8)
+    dep = {"code": "85", "nom": "Vendée", "centre": [46.6, -1.3]}
+    monkeypatch.setattr(config, "LETTRE", "")
+    assert "<form" not in P.page_departement(dep, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
+    monkeypatch.setattr(config, "LETTRE", "https://exemple.sibforms.com/serve/ABC")
+    page = P.page_departement(dep, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
+    assert '<form class="lettre" method="post" action="https://exemple.sibforms.com/serve/ABC">' in page
+    assert "<h2>Prévenez-moi quand ça repousse en Vendée</h2>" in page
+    assert '<input type="email" name="EMAIL" required' in page
+    assert '<input type="hidden" name="DEPARTEMENT" value="85">' in page
+    en_saison = P.page_departement(dep, ESPECES, resumes([4] * 8, [1] * 8, [0] * 8), JOURS, "2026-11-01T05:20+00:00")
+    assert "<h2>Le week-end en Vendée, chaque jeudi</h2>" in en_saison
+    # Ailleurs (fiches), une liste des départements, par numéro.
+    f = "\n".join(pages.formulaire_lettre("T", "P", departements=[{"code": "85", "nom": "Vendée"},
+                                                                    {"code": "2A", "nom": "Corse-du-Sud"}],
+                                          espece="cepe"))
+    assert f.index('value="2A"') < f.index('value="85"')
+    assert '<input type="hidden" name="ESPECE" value="cepe">' in f

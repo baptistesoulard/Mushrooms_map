@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .climatologie import en_mots
+from . import config
 from .config import ADRESSE
 from .icones import svg_marque
 from .depot import decalage_paris
@@ -79,6 +80,19 @@ def enumerer(mots: list[str]) -> str:
 
 def date_longue(d: date) -> str:
     return f"{JOURS[d.weekday()]} {'1er' if d.day == 1 else d.day} {MOIS[d.month - 1]}"
+
+
+def classe_jour(d: date, k: int) -> str:
+    """L'attribut de classe d'une colonne de la semaine : « actuel » pour aujourd'hui (k = 0), « we »
+    pour le samedi et le dimanche, les jours où sortent la plupart des cueilleurs (audit du 2026-12-20)."""
+    classes = (["actuel"] if k == 0 else []) + (["we"] if d.weekday() >= 5 else [])
+    return f' class="{" ".join(classes)}"' if classes else ""
+
+
+def vers_date(d: date) -> str:
+    """« début avril », « mi-juillet », « fin août » : une date de saison dite sans fausse précision."""
+    quand = "début " if d.day <= 10 else "mi-" if d.day <= 20 else "fin "
+    return f"{quand}{MOIS[d.month - 1]}"
 
 
 def date_courte(mmjj: str) -> str:
@@ -372,6 +386,41 @@ def pied_site(racine: str) -> str:
   </div>
 </footer>
 {FIN_PIED}"""
+
+
+def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
+                      departements: list[dict] | None = None, espece: str | None = None) -> list[str]:
+    """L'inscription à la lettre de la pousse (audit du 2026-12-20) : une adresse e-mail et un
+    département (caché sur la page d'un département, une liste ailleurs), l'espèce attendue s'il y en
+    a une. Le formulaire poste au service d'envoi (`config.LETTRE`), qui confirme l'adresse par
+    e-mail : aucun script tiers, rien de gardé ici. Sans service configuré, rien n'est écrit.
+    Les noms des champs suivent les formulaires de Brevo (EMAIL, attributs en capitales, piège
+    à robots `email_address_check`)."""
+    if not config.LETTRE:
+        return []
+    lignes = [f'  <form class="lettre" method="post" action="{e(config.LETTRE)}">',
+              f"  <h2>{e(titre)}</h2>", f"  <p>{e(phrase)}</p>",
+              '  <div class="lettre-champs">',
+              '  <label>Votre e-mail <input type="email" name="EMAIL" required autocomplete="email" '
+              'inputmode="email"></label>']
+    if departement:
+        lignes.append(f'  <input type="hidden" name="DEPARTEMENT" value="{e(departement)}">')
+    elif departements:
+        options = "".join(f'<option value="{e(d["code"])}">{e(d["code"])} – {e(d["nom"])}</option>'
+                          for d in sorted(departements, key=lambda d: cle_departement(d["code"])))
+        lignes.append('  <label>Votre département <select name="DEPARTEMENT" required data-lettre-departement>'
+                      f'<option value="">Choisir…</option>{options}</select></label>')
+    if espece:
+        lignes.append(f'  <input type="hidden" name="ESPECE" value="{e(espece)}">')
+    lignes += ['  <input type="text" name="email_address_check" value="" tabindex="-1" autocomplete="off" '
+               'class="piege" aria-hidden="true">',
+               '  <input type="hidden" name="locale" value="fr">',
+               '  <button type="submit" class="bouton principal">M\'inscrire</button>',
+               "  </div>",
+               '  <p class="muet">Gratuit, un e-mail par mois au plus hors saison. Une adresse confirmée par '
+               "e-mail, qui ne sert qu'à ça ; désinscription en un clic.</p>",
+               "  </form>"]
+    return lignes
 
 
 def pied(racine: str) -> str:

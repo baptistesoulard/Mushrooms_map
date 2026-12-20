@@ -1,7 +1,7 @@
 // Pages Méthode et Face aux observations : tableaux construits depuis les JSON publiés,
 // pour qu'un seuil changé dans champi/especes.py ne laisse jamais une page en retard.
 // Chargé aussi par les pages générées chaque matin (champi/pages.py), qui se lisent sans lui.
-import "./compteur.js";
+import { evenement } from "./compteur.js";
 import { partager } from "./partage.js";
 
 const fr = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -305,12 +305,58 @@ function perime(p) {
     + "encore eu lieu, et « aujourd'hui » y désigne ce jour-là."));
 }
 
+// « Vous êtes allé aux champignons ? » (audit du 2026-12-20) : un clic anonyme, un événement du
+// compteur (sortie-panier-85, sortie-bredouille-85), rien de gardé. Caché sans JavaScript.
+function sortie(bloc) {
+  const dep = bloc.dataset.sortie;
+  bloc.hidden = false;
+  for (const b of bloc.querySelectorAll("[data-reponse]")) {
+    b.addEventListener("click", () => {
+      evenement(`sortie-${b.dataset.reponse}-${dep}`);
+      bloc.replaceChildren(el("p", { class: "muet" },
+        b.dataset.reponse === "panier" ? "Merci ! Faites contrôler la récolte avant de la cuisiner." : "Merci, c'est noté."));
+    }, { once: true });
+  }
+}
+
+// La lettre de la pousse (audit du 2026-12-20) : le formulaire poste au service d'envoi (Brevo) ; ici,
+// sans quitter la page, puis « vérifiez vos e-mails ». Sans réponse lisible, l'envoi classique prend le
+// relais (la page du service). Le département de la carte d'abord, s'il est gardé.
+function lettre(f) {
+  const choix = f.querySelector("[data-lettre-departement]");
+  if (choix) {
+    try {
+      const c = localStorage.getItem("champi-departement");
+      if (c && [...choix.options].some((o) => o.value === c)) choix.value = c;
+    } catch { /* rien de gardé */ }
+  }
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const bouton = f.querySelector('button[type="submit"]');
+    bouton.disabled = true;
+    try {
+      const r = await fetch(f.action, { method: "POST", body: new FormData(f), headers: { Accept: "application/json" } });
+      const j = await r.json();
+      if (!r.ok || j.success === false) throw new Error("refus");
+      evenement("lettre-inscription");
+      f.replaceChildren(el("h2", {}, "Plus qu'une étape"),
+        el("p", {}, "Un e-mail de confirmation vient de partir : cliquez sur son lien pour recevoir la lettre."),
+        el("p", { class: "muet" }, "Rien reçu ? Regardez dans les indésirables."));
+    } catch {
+      bouton.disabled = false;
+      HTMLFormElement.prototype.submit.call(f);
+    }
+  });
+}
+
 const datee = document.querySelector("[data-premier-jour]");
 if (datee) perime(datee);
 if (document.getElementById("aller-departement")) monDepartement(document.getElementById("aller-departement"));
 for (const b of document.querySelectorAll("[data-filtres]")) filtres(b);
 for (const c of document.querySelectorAll("[data-carte-deps]")) carteDepartements(c);
 for (const g of document.querySelectorAll("[data-une-especes]")) uneCarte(g);
+for (const b of document.querySelectorAll("[data-sortie]")) sortie(b);
+for (const f of document.querySelectorAll("form.lettre")) lettre(f);
 for (const f of document.querySelectorAll("[data-aller-departement]")) allerDepartement(f);
 // Le bouton Partager des pages générées : caché tant que ce script n'a pas tourné.
 for (const b of document.querySelectorAll("[data-partager]")) {
