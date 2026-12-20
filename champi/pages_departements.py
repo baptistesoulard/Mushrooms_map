@@ -366,7 +366,7 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
         typique = f"{carte}&amp;espece={prochaines[0][0]['code']}"
         a_venir = [f'  <p>{e(phrase_prochaines(prochaines))} <a href="{typique}">La saison typique {e(prochaines[0][0]["de"])} sur la carte</a>.</p>']
     lignes = bandeau(
-        f"Département · {code}", f"Où trouver des champignons {e(lieu)} cette semaine",
+        f"La champimétéo du jour · département {code}", f"Où trouver des champignons {e(lieu)} cette semaine",
         [f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
          f'  <p class="en-bref">{e(phrases[0])}</p>']
         # Les espèces hors saison : en bas de page, avec celles qui n'ont aucun jour favorable.

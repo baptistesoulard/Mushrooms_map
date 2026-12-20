@@ -128,7 +128,7 @@ def test_accueil_vise_ou_trouver_des_champignons():
     desc = re.search(r'<meta name="description" content="(.*?)"', page).group(1)
     assert "Où trouver des champignons" in titre and len(titre) <= 60
     assert "Où trouver des champignons" in desc and len(desc) <= 155
-    assert "Où trouver des champignons · " in page and "pas une promesse de récolte" in page
+    assert "La champimétéo du jour · " in page and "où trouver des champignons</p>" in page and "pas une promesse de récolte" in page
     assert "<h3>Pays de la Loire</h3>" in page
 
 

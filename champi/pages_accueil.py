@@ -409,7 +409,7 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
     lignes = ['  <div class="accueil">',
               '  <section class="une">',
               '  <div class="une-texte">',
-              f'  <p class="sur-titre">Où trouver des champignons · {date_longue(jours[0])}</p>',
+              f'  <p class="sur-titre">La champimétéo du jour · {date_longue(jours[0])} · où trouver des champignons</p>',
               "  <h1>Savoir ce matin où ça pousse, près de chez vous</h1>",
               '  <p class="chapeau">La carte des forêts de France où les conditions sont réunies pour '
               "trouver des champignons, aujourd'hui et pour 7 jours. Un indice, pas une promesse de "
@@ -476,7 +476,7 @@ def page_en_ce_moment(departements: list[dict], especes: list[dict], nat: dict, 
                 image=image_partage("france", genere_le),
                 ld=[page_web("Champignons en ce moment en France", "en-ce-moment.html", genere_le),
                     fil_ariane([("./", NOM), ("en-ce-moment.html", "En ce moment")])])
-    lignes = bandeau("En ce moment", "Les champignons en ce moment", [
+    lignes = bandeau("En ce moment", "La champimétéo de la semaine", [
         f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
         f'  <p class="en-bref">{e(en_bref(especes, nat))}</p>',
         f'  <p class="actions"><a class="bouton principal" href="carte/">Voir la carte</a>{PARTAGER}</p>'])
