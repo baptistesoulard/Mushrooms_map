@@ -1026,3 +1026,5 @@ h1 a.titre:hover { color: var(--accent); }
 }
 .portes a strong { display: block; color: var(--accent); font-size: var(--t-l); margin-bottom: 2px; }
 .portes a:hover, .portes a:focus-visible { border-color: var(--accent); }
+
+.note-position { margin: 0 0 .5rem; font-size: var(--t-xs); color: var(--texte-2); }
