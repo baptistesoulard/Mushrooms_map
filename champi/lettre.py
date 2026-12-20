@@ -117,8 +117,8 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     pied = "Un indice calculé chaque nuit, pas une promesse de récolte. Le site dit où chercher, jamais si votre récolte se mange."
     h += [f'<p style="margin-top:1.5em;padding:.6em .8em;border-left:3px solid #2f5d3e">{e(avert)}</p>',
           f'<p style="color:#6f6a5f;font-size:13px">{e(pied)}<br>Vous recevez cet e-mail parce que vous vous êtes '
-          f'inscrit sur <a href="{e(adresse)}" style="color:#6f6a5f">champimeteo.fr</a>.']
-    t += [avert, "", pied]
+          f'inscrit sur <a href="{e(adresse)}" style="color:#6f6a5f">champimeteo.fr</a>. Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée.']
+    t += [avert, "", pied, "Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée."]
     if desinscription:
         h.append(f' <a href="{e(desinscription)}" style="color:#6f6a5f">Se désinscrire</a>.')
         t.append(f"Se désinscrire : {desinscription}")

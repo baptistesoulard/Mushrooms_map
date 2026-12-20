@@ -426,8 +426,9 @@ def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
                '  <input type="hidden" name="locale" value="fr">',
                '  <button type="submit" class="bouton principal">M\'inscrire</button>',
                "  </div>",
-               '  <p class="muet">Gratuit, un e-mail par mois au plus hors saison. Une adresse confirmée par '
-               "e-mail, qui ne sert qu'à ça ; désinscription en un clic.</p>",
+               '  <p class="muet">Gratuit, le jeudi, seulement quand ça pousse. Votre adresse ne sert qu\'à cette '
+               "lettre : jamais vendue ni prêtée, gardée par Brevo (société française, données dans l'Union "
+               'européenne) ; désinscription en un clic. <a href="/a-propos.html#lettre">Vos données</a></p>',
                "  </form>"]
     return lignes
 
