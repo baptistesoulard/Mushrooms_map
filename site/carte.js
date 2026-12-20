@@ -430,8 +430,12 @@ async function demarrer() {
   const depDemande = deps[demande.get("departement")]?.centre ? demande.get("departement") : null;
   const jourDemande = carte.jours.findIndex((j) => j.date === demande.get("jour"));
   const memoDep = lire(CLE_DEPARTEMENT);
+  // Sans lien ni choix gardé, aucun département n'est posé : la carte s'ouvre sur la France (le
+  // panneau garde la Haute-Savoie en coulisse) tant que la position ou l'utilisateur n'en choisit pas.
+  const depChoisi = depDemande ?? (deps[memoDep]?.centre ? memoDep : null);
+  let depPose = depChoisi !== null;
   const etat = {
-    departement: depDemande ?? (deps[memoDep]?.centre ? memoDep : "74"),
+    departement: depChoisi ?? "74",
     espece: [demande.get("espece"), lire(CLE_ESPECE)].find((c) => especes[c]) ?? carte.especes[0].code,
     jour: jourDemande >= 0 ? jourDemande : jourDepart,
     typique: null,      // la saison typique : le mois montré (1-12), ou null pour la météo du jour
@@ -475,7 +479,7 @@ async function demarrer() {
   const france = L.latLngBounds([ba.sud, ba.ouest], [ba.nord, ba.est]);
   const map = L.map("carte", { minZoom: 5, maxZoom: 18, maxBounds: france.pad(0.2), zoomSnap: 0.5 });
   const d0 = deps[etat.departement];
-  const vueInitiale = () => map.fitBounds(d0?.bornes ? [[d0.bornes[0], d0.bornes[1]], [d0.bornes[2], d0.bornes[3]]] : france);
+  const vueInitiale = () => map.fitBounds(depPose && d0?.bornes ? [[d0.bornes[0], d0.bornes[1]], [d0.bornes[2], d0.bornes[3]]] : france);
   vueInitiale();
   // Un conteneur encore sans taille (onglet en arrière-plan, mise en page tardive) : la vue
   // se recale dès qu'il en prend une.
@@ -720,14 +724,14 @@ async function demarrer() {
       traits.limitesFines = tracer(c.frontieres.flatMap(versAnneauxFins));
       majContours();
     }).catch((err) => console.error(err));
-    if (!fins || codeChoisiFin === etat.departement) return;
-    const code = etat.departement;
+    const code = depPose ? etat.departement : null;
+    if (!fins || codeChoisiFin === code) return;
     codeChoisiFin = code;
     montrer(traits.choisiFin, false);
     traits.choisiFin = null;
     if (!code) return;
     fetch(`data/contours_fins/${code}.json`).then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (!d || code !== etat.departement) return;
+      if (!d || code !== etat.departement || !depPose) return;
       traits.choisiFin = tracer(versAnneauxFins(d.trace));
       majContours();
     }).catch((err) => console.error(err));
@@ -738,7 +742,7 @@ async function demarrer() {
     if (voir !== map.hasLayer(calqueContours)) { if (voir) calqueContours.addTo(map); else map.removeLayer(calqueContours); }
     if (finsVoulus()) chargerFins();
     if (!voir) return;
-    const choisiFinPret = finsPrets && traits.choisiFin !== null && codeChoisiFin === etat.departement;
+    const choisiFinPret = finsPrets && traits.choisiFin !== null && depPose && codeChoisiFin === etat.departement;
     montrer(traits.limites, !finsPrets);
     montrer(traits.limitesFines, finsPrets);
     montrer(traits.choisi, !choisiFinPret);
@@ -758,7 +762,7 @@ async function demarrer() {
   function majDepartementChoisi() {
     if (!versAnneaux) return;
     montrer(traits.choisi, false);
-    const d = tracesDep[etat.departement];
+    const d = depPose ? tracesDep[etat.departement] : null;
     traits.choisi = d ? tracer(versAnneaux(d, true)) : null;
     majContours();
   }
@@ -860,6 +864,17 @@ async function demarrer() {
     return com && deps[com.dep]?.centre ? com.dep : null;
   }
 
+  // Une position plus floue que ça (Wi-Fi, adresse IP) ne désigne pas un département.
+  const PRECISION_MAX = 5000;   // m
+  const noteP = $("note-position");
+  function notePosition(precedent) {
+    noteP.hidden = precedent === null;
+    if (precedent === null) return;
+    noteP.replaceChildren(`D'après votre position : ${deps[etat.departement].nom}. `,
+      el("button", { type: "button", class: "lien", onclick: () => {
+        allerDepartement(precedent, true); } }, `Revenir à ${deps[precedent].nom}`));
+  }
+
   function vue(pos) {
     const ll = L.latLng(pos.coords.latitude, pos.coords.longitude);
     const premiere = !derniere;
@@ -870,11 +885,15 @@ async function demarrer() {
     L.circleMarker(ll, { radius: 7, interactive: false, color: "#fff", weight: 3, fillColor: "#1a73e8",
                          fillOpacity: 1 }).addTo(calquePosition);
     if (aCentrer) { aCentrer = false; map.setView(ll, Math.max(map.getZoom(), 14)); }
-    if (premiere) {
+    if (premiere && pos.coords.accuracy <= PRECISION_MAX) {
       departementEn(ll.lat, ll.lng).then((dep) => {
         // À l'ouverture, un département demandé par le lien ou choisi entre-temps l'emporte.
         if (depAuto && (depDemande || etat.departement !== depOuverture)) return;
-        if (dep && dep !== etat.departement) allerDepartement(dep, depAuto);
+        if (dep && (dep !== etat.departement || !depPose)) {
+          const avant = depPose ? etat.departement : null;
+          allerDepartement(dep, depAuto, !depAuto);
+          if (depAuto && avant) notePosition(avant);
+        }
       }).catch((err) => console.error(err));
     }
   }
@@ -1018,10 +1037,12 @@ async function demarrer() {
     s.value = etat.departement;
   }
 
-  async function allerDepartement(code, centrer) {
+  // `memoriser` : faux pour un département venu de la position, jamais choisi par l'utilisateur.
+  async function allerDepartement(code, centrer, memoriser = true) {
     etat.departement = code;
+    depPose = true;
     try { majDepartementChoisi(); } catch { /* contours pas encore installés : ils le tracent en arrivant */ }
-    ecrire(CLE_DEPARTEMENT, code);
+    if (memoriser) { ecrire(CLE_DEPARTEMENT, code); notePosition(null); }
     const d = deps[code];
     if (centrer && d.bornes) {
       map.fitBounds([[d.bornes[0], d.bornes[1]], [d.bornes[2], d.bornes[3]]]);
