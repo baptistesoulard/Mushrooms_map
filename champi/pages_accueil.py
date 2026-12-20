@@ -423,7 +423,7 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
 
     # La lettre de la pousse, sous la une : la porte la plus passante (2026-12-20). Rien sans service.
     lettre = formulaire_lettre("La lettre de la pousse",
-                               "Un e-mail quand ça pousse dans votre département, chaque jeudi pour le week-end.",
+                               "Un e-mail quand ça pousse dans vos départements, chaque jeudi pour le week-end.",
                                departements=departements)
     if lettre:
         lignes += ['  <section class="bloc">', *lettre, "  </section>"]

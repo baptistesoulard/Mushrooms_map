@@ -322,16 +322,51 @@ function sortie(bloc) {
 // La lettre de la pousse (audit du 2026-12-20) : le formulaire poste au service d'envoi (Brevo) ; ici,
 // sans quitter la page, puis « vérifiez vos e-mails ». Sans réponse lisible, l'envoi classique prend le
 // relais (la page du service). Le département de la carte d'abord, s'il est gardé.
+// Plusieurs départements : la liste ajoute (un département, ou toute une région), les choix s'affichent en
+// étiquettes qu'on retire, et le champ envoyé les joint par des virgules (« 22,29,35 »).
+const LETTRE_MAX = 15;
+function plusieursDepartements(f, choix) {
+  const noms = new Map([...choix.options].filter((o) => o.value && !o.value.includes(",")).map((o) => [o.value, o.textContent]));
+  const choisis = new Set();
+  const champ = el("input", { type: "hidden", name: "DEPARTEMENT" });
+  choix.removeAttribute("name");
+  choix.required = false;
+  const liste = el("ul", { class: "lettre-choisis", "aria-live": "polite" });
+  choix.closest("label").after(liste);
+  f.append(champ);
+  const dessiner = () => {
+    liste.replaceChildren(...[...choisis].map((c) => {
+      const retirer = el("button", { type: "button", "aria-label": `Retirer ${noms.get(c)}` }, "×");
+      retirer.addEventListener("click", () => { choisis.delete(c); dessiner(); });
+      return el("li", {}, noms.get(c), retirer);
+    }));
+    champ.value = [...choisis].join(",");
+    choix.options[0].textContent = choisis.size ? "Ajouter un département ou une région…" : "Choisir un département ou une région…";
+    choix.setCustomValidity("");
+  };
+  const ajouter = (valeur) => {
+    for (const c of valeur.split(",")) if (noms.has(c) && choisis.size < LETTRE_MAX) choisis.add(c);
+    dessiner();
+  };
+  choix.addEventListener("change", () => { ajouter(choix.value); choix.value = ""; });
+  try {
+    const c = localStorage.getItem("champi-departement");
+    if (c) ajouter(c);
+  } catch { /* rien de gardé */ }
+  return () => {
+    if (choisis.size) return true;
+    choix.setCustomValidity("Choisissez au moins un département.");
+    choix.reportValidity();
+    return false;
+  };
+}
+
 function lettre(f) {
   const choix = f.querySelector("[data-lettre-departement]");
-  if (choix) {
-    try {
-      const c = localStorage.getItem("champi-departement");
-      if (c && [...choix.options].some((o) => o.value === c)) choix.value = c;
-    } catch { /* rien de gardé */ }
-  }
+  const valide = choix ? plusieursDepartements(f, choix) : () => true;
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    if (!valide()) return;
     const bouton = f.querySelector('button[type="submit"]');
     bouton.disabled = true;
     try {

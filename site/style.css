@@ -777,6 +777,11 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .lettre-champs { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 8px 0; }
 .lettre-champs label { display: flex; flex-direction: column; gap: 3px; font-size: var(--t-s); color: var(--texte-2); flex: 1 1 220px; }
 .lettre-champs input[type="email"], .lettre-champs select { font: inherit; padding: 7px 9px; border: 1px solid var(--trait); border-radius: var(--rayon-s); background: var(--surface); color: var(--texte); }
+.lettre-choisis { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; flex-basis: 100%; order: 1; }
+.lettre-choisis:empty { display: none; }
+.lettre-choisis li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--accent); border-radius: var(--rayon-s); font-size: var(--t-s); }
+.lettre-choisis button { font: inherit; border: 0; background: none; color: var(--texte-2); cursor: pointer; padding: 0 6px; }
+.lettre-choisis button:hover { color: var(--texte); }
 .lettre .piege { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 /* « Vous êtes allé aux champignons ? » : deux boutons sous la semaine, un filet au-dessus. */
 .sortie { border-top: 1px solid var(--trait); margin-top: 18px; padding-top: 10px; }
