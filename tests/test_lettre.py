@@ -27,7 +27,7 @@ def test_choix_abonne():
 
 def test_composer():
     c = L.composer(("85", "74"), "", CARTE, RESUMES, "https://exemple.invalid/desinscription")
-    assert c["sujet"] == "Ce week-end : cèpe (Haute-Savoie)"
+    assert c["sujet"] == "Votre champimétéo du week-end : cèpe (Haute-Savoie)"
     assert "favorable samedi, par endroits dimanche" in c["texte"]
     assert "Vendée" not in c["texte"]                  # rien à annoncer là-bas : absente
     assert "https://exemple.invalid/desinscription" in c["html"]
@@ -38,3 +38,24 @@ def test_composer():
 def test_rien_a_annoncer():
     assert L.composer(("85",), "", CARTE, RESUMES) is None
     assert L.composer(("74",), "girolle", CARTE, RESUMES) is None   # seulement l'espèce choisie
+
+
+def test_frise():
+    c = L.composer(("74",), "", CARTE, RESUMES)
+    assert c["html"].count('title="favorable"') == 3 and "sam." in c["html"]   # jeudi → mercredi, 7 jours
+    L.FRISE = False
+    try:
+        assert 'title="favorable"' not in L.composer(("74",), "", CARTE, RESUMES)["html"]
+    finally:
+        L.FRISE = True
+
+
+def test_couleurs_du_site():
+    from champi import partage
+    assert L.COULEURS == partage.NIVEAUX_COULEURS
+
+
+def test_dates_week_end():
+    from datetime import date
+    assert L.dates_week_end(date(2026, 12, 26)) == "Samedi 26 et dimanche 27 décembre"
+    assert L.dates_week_end(date(2026, 10, 31)) == "Samedi 31 octobre et dimanche 1er novembre"

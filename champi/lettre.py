@@ -35,6 +35,12 @@ PAR_ENVOI = 1000              # destinataires par appel (limite de Brevo)
 NIVEAUX = ["hors saison", "défavorable", "possible", "par endroits", "favorable"]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 NOM = "Champimétéo"
+# La frise des 7 jours sous chaque département (2026-12-20) : False la retire de la lettre.
+FRISE = True
+JOURS_FRISE = 7
+# Couleurs des verdicts, celles des images de partage (`partage.NIVEAUX_COULEURS`, test).
+COULEURS = ["#f3f1ec", "#dcd6cb", "#f2a65a", "#d9662b", "#9c3510"]
+INITIALES = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 
 
 # --- Le contenu (testable sans réseau) ----------------------------------------------------------
@@ -71,6 +77,41 @@ def _verdicts(niveaux: list[int], noms_jours: list[str]) -> str:
     return ", ".join(f"{NIVEAUX[n]} {j}" for n, j in zip(niveaux, noms_jours))
 
 
+def frise(resume: dict, codes: list[str], especes: dict, jours: list[str]) -> str:
+    """La semaine en tableau (une ligne par espèce, une case colorée par jour, au verdict du
+    département) : des cellules de tableau, que toutes les messageries affichent, pas d'image."""
+    n = min(JOURS_FRISE, len(jours))
+    dates = [date.fromisoformat(j) for j in jours[:n]]
+    cel = "padding:0;width:34px;height:20px;border:2px solid #ffffff"
+    tete = "".join(f'<th style="font:{"bold " if d.weekday() >= 5 else ""}12px Arial,sans-serif;color:#1d2530;'
+                   f'padding:2px 0;text-align:center">{INITIALES[d.weekday()]}</th>' for d in dates)
+    lignes = []
+    for x in codes:
+        cases = "".join(
+            f'<td title="{NIVEAUX[v]}" style="{cel};background:{COULEURS[v]}"></td>'
+            for v in (int(resume[x][k].get("niveau", 0)) if k < len(resume[x]) else 0 for k in range(n)))
+        lignes.append(f'<tr><td style="font:13px Arial,sans-serif;padding:0 8px 0 0;white-space:nowrap">'
+                      f'{html.escape(especes.get(x, x))}</td>{cases}</tr>')
+    legende = " ".join(f'<span style="display:inline-block;width:10px;height:10px;background:{COULEURS[v]};'
+                       f'margin:0 3px 0 8px"></span>{NIVEAUX[v]}' for v in (2, 3, 4))
+    return ('<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:.4em 0">'
+            f'<tr><td></td>{tete}</tr>{"".join(lignes)}</table>'
+            f'<p style="font:11px Arial,sans-serif;color:#6f6a5f;margin:0 0 .4em">{legende}</p>')
+
+
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+        "novembre", "décembre"]
+
+
+def dates_week_end(samedi: date) -> str:
+    """« Samedi 17 et dimanche 18 octobre », « Samedi 31 octobre et dimanche 1er novembre »."""
+    dimanche = date.fromordinal(samedi.toordinal() + 1)
+    j = lambda d: "1er" if d.day == 1 else str(d.day)
+    if samedi.month == dimanche.month:
+        return f"Samedi {j(samedi)} et dimanche {j(dimanche)} {MOIS[samedi.month - 1]}"
+    return f"Samedi {j(samedi)} {MOIS[samedi.month - 1]} et dimanche {j(dimanche)} {MOIS[dimanche.month - 1]}"
+
+
 def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str, dict],
              desinscription: str = "", adresse: str = ADRESSE) -> dict | None:
     """L'e-mail d'un groupe d'abonnés (sujet, HTML, texte), ou None si rien n'est à annoncer."""
@@ -91,14 +132,14 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     vues = list(dict.fromkeys(especes.get(x, x) for _, lignes in blocs for x, _ in lignes))
     premieres = ", ".join(v.lower() for v in vues[:3]) + (" et d'autres" if len(vues) > 3 else "")
     lieu = blocs[0][0]["nom"] if len(blocs) == 1 else f"{len(blocs)} de vos départements"
-    sujet = f"Ce week-end : {premieres} ({lieu})"
+    sujet = f"Votre champimétéo du week-end : {premieres} ({lieu})"
     date_samedi = date.fromisoformat(carte["jours"][rangs[0]]["date"])
 
     e = html.escape
     h = ['<div style="font-family:Georgia,serif;max-width:600px;margin:auto;color:#1d2530;line-height:1.5">',
          f'<p style="color:#2f5d3e;font-variant:small-caps;letter-spacing:.05em;margin:0">{NOM} · la lettre de la pousse</p>',
-         f'<h1 style="font-weight:500;margin:.2em 0 .6em">Le week-end du {date_samedi.day} '
-         f'{["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"][date_samedi.month - 1]}</h1>']
+         '<h1 style="font-weight:500;margin:.2em 0 .1em">Votre champimétéo du week-end</h1>',
+         f'<p style="margin:0 0 .8em;color:#6f6a5f">{e(dates_week_end(date_samedi))}</p>']
     t = [f"{NOM} · la lettre de la pousse", sujet, ""]
     for d, lignes in blocs:
         page = adresse + d.get("page", "")
@@ -110,7 +151,10 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
             v = _verdicts(niveaux, noms_jours)
             h.append(f"<li><strong>{e(especes.get(x, x))}</strong> : {e(v)}</li>")
             t.append(f"- {especes.get(x, x)} : {v}")
-        h.append(f'</ul><p style="margin:.3em 0"><a href="{e(carte_url)}" style="color:#2f5d3e">Voir la carte</a></p>')
+        h.append("</ul>")
+        if FRISE:
+            h.append(frise(resumes[d["code"]], [x for x, _ in lignes], especes, [j["date"] for j in carte["jours"]]))
+        h.append(f'<p style="margin:.3em 0"><a href="{e(carte_url)}" style="color:#2f5d3e">Voir la carte</a></p>')
         t += [f"Voir la carte : {carte_url}", ""]
     avert = ("Ne consommez jamais un champignon sans identification certaine : faites contrôler votre "
              "récolte par un pharmacien ou une société mycologique.")
