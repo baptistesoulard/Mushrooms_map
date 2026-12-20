@@ -49,8 +49,11 @@ INITIALES = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 
 def jours_du_week_end(jours: list[str]) -> list[int]:
     """Les rangs du samedi et du dimanche qui viennent dans les jours de la carte (dates ISO)."""
-    rangs = [k for k, j in enumerate(jours) if date.fromisoformat(j).weekday() >= 5]
-    return rangs[:2]
+    jours_ = [date.fromisoformat(j) for j in jours]
+    for k, d in enumerate(jours_):          # le premier samedi et son dimanche, s'il est dans la carte
+        if d.weekday() == 5:
+            return [k, k + 1] if k + 1 < len(jours_) else [k]
+    return [0] if jours_ and jours_[0].weekday() == 6 else []
 
 
 def choix_abonne(attributs: dict) -> tuple[tuple[str, ...], str]:
@@ -286,7 +289,7 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
                      f'<span style="font:bold 12px {TEXTE};letter-spacing:.08em;text-transform:uppercase;color:{VERT}">Où chercher · {e(especes.get(x0, x0))}</span><br>'
                      + "<br>".join(conseils) + "</td></tr></table>")
             t += [f"Où chercher : {altitude} " + (f"Communes les mieux placées : {', '.join(communes)}." if communes else "")]
-        h.append(_bouton(carte_url, f"Voir {d['nom']} sur la carte") + "</td></tr>")
+        h.append(_bouton(carte_url, "Ouvrir la carte du département") + "</td></tr>")
         t += [f"La carte : {carte_url}", ""]
 
     # L'espèce de la semaine : photo, astuce, sosies.

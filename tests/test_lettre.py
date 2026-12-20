@@ -88,3 +88,10 @@ def test_exemple_quand_rien_ne_pousse():
     c = L.exemple(("85",), CARTE, vide)
     assert c["sujet"].startswith("[Essai, verdicts inventés]") and "Vendée" in c["texte"]
     assert "verdicts de cet e-mail sont inventés" in c["html"]
+
+
+def test_week_end_qui_se_suit():
+    """Une carte qui commence un dimanche : ce dimanche n'est pas le samedi d'après."""
+    jours = [f"2026-12-{j}" for j in range(20, 28)]            # dimanche 20 → dimanche 27
+    assert L.jours_du_week_end(jours) == [6, 7]
+    assert L.jours_du_week_end(jours[:7]) == [6]
