@@ -21,6 +21,11 @@ on:
     workflows: ["Habitat de la France", "pH du sol dans l'habitat"]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      lettre_essai:
+        description: "Lettre de la pousse : un essai, à l'adresse du compte Brevo seulement"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -115,6 +120,41 @@ jobs:
     steps:
       - id: deploiement
         uses: actions/deploy-pages@v4
+
+  # La lettre de la pousse (champi/lettre.py) : le jeudi de la carte, une fois la carte publiée, un e-mail
+  # aux abonnés de la liste Brevo dont un département a une espèce « par endroits » ou mieux ce week-end.
+  # Une fois par semaine (cache « lettre-<semaine> ») ; rien sans le secret BREVO_CLE ni la variable
+  # LETTRE_LISTE. Lancé à la main avec « lettre_essai » : un essai à l'adresse du compte Brevo, quel que
+  # soit le jour. Le journal ne montre aucune adresse (dépôt public).
+  lettre:
+    needs: publier
+    runs-on: ubuntu-latest
+    env:
+      BREVO_CLE: ${{ secrets.BREVO_CLE }}
+      LETTRE_LISTE: ${{ vars.LETTRE_LISTE }}
+      LETTRE_DESINSCRIPTION: ${{ vars.LETTRE_DESINSCRIPTION }}
+      LETTRE_EXPEDITEUR: ${{ vars.LETTRE_EXPEDITEUR }}
+      LETTRE_ESSAI: ${{ inputs.lettre_essai && 'oui' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: quand
+        run: python3 -m champi.lettre quand
+      - id: deja
+        if: steps.quand.outputs.a_faire == 'oui' && steps.quand.outputs.essai != 'oui'
+        uses: actions/cache/restore@v4
+        with:
+          path: .lettre
+          key: lettre-${{ steps.quand.outputs.semaine }}
+      - id: envoi
+        if: steps.quand.outputs.a_faire == 'oui' && steps.deja.outputs.cache-hit != 'true'
+        run: |
+          python3 -m champi.lettre envoyer
+          mkdir -p .lettre && date -u > .lettre/envoyee
+      - if: steps.envoi.outcome == 'success' && steps.quand.outputs.essai != 'oui'
+        uses: actions/cache/save@v4
+        with:
+          path: .lettre
+          key: lettre-${{ steps.quand.outputs.semaine }}
 
   # Chez un hébergeur à soi (France, SSH) : rsync n'envoie que ce qui a changé. L'habitat garde la
   # date de son archive et part une fois ; --delay-updates met tout en place à la fin, personne ne
