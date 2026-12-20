@@ -1,16 +1,24 @@
 :root {
   color-scheme: light;
-  --fond: #fbfaf7;
-  --surface: #ffffff;
-  --surface-2: #f3f1ec;
-  --trait: #e2ded5;
-  --texte: #1d1b17;
-  --texte-2: #57534a;
-  --texte-3: #6f6a5f;   /* 5,2 sur --fond, 4,8 sur --surface-2 (AA) ; #7a756a avant le 2026-12-06 */
+  /* Charte « papier et sapin » (2026-12-20, choisie sur maquettes entre le carnet de terrain et
+     l'affiche) : un papier verdi, une encre bleu-noir, des aplats vert sapin pour la barre, le
+     bandeau et le pied. Les couleurs de l'indice ne changent pas. */
+  --fond: #eceee2;
+  --surface: #f5f6ee;
+  --surface-2: #e2e6d4;
+  --trait: #c8ccb8;
+  --texte: #1d2530;
+  --texte-2: #4b5361;
+  --texte-3: #5c6472;   /* AA sur --fond et sur --surface-2 */
+  /* Les aplats : barre, bandeau d'en-tête, pied. Crème et vert pâle dessus. */
+  --bande: #2f5d3e;
+  --bande-texte: #f5f6ee;
+  --bande-texte-2: #d3e2cd;
+  --bande-trait: rgb(245 246 238 / .42);
   /* Accent vert sapin depuis le 2026-12-06 (brun #9c3510 avant, la couleur de la classe 4) :
      l'interface ne se confond plus avec l'indice. 7,3 sur --fond, blanc dessus 7,6. */
   --accent: #2f5d3e;
-  --accent-doux: #e8f0e9;
+  --accent-doux: #dde8d6;
   --alerte-fond: #fff4e0;
   --alerte-trait: #e9b44c;
   /* Indice : une seule teinte, du clair au foncé (lumière OKLab 0,90 → 0,33 ; entre voisines,
@@ -26,9 +34,9 @@
   --exploration: #6a3d9a;
   --barre: #d9662b;
   /* Trois arrondis et cinq tailles de texte (2026-12-06 ; dix arrondis et une trentaine de tailles avant). */
-  --rayon-s: 6px;    /* petits éléments : tuiles, statuts, code */
-  --rayon: 10px;     /* commandes : boutons, champs, encadrés */
-  --rayon-l: 16px;   /* cartes, bandeaux, boîtes de dialogue */
+  --rayon-s: 2px;    /* petits éléments : tuiles, statuts, code */
+  --rayon: 3px;      /* commandes : boutons, champs, encadrés */
+  --rayon-l: 3px;    /* cartes, boîtes de dialogue */
   --t-xs: .78rem;    /* légendes, crédits, pastilles */
   --t-s: .86rem;     /* texte du panneau, notes */
   --t-m: .92rem;     /* commandes, liens de la barre */
@@ -36,51 +44,56 @@
   /* Les titres : une garalde des systèmes (Palatino sur Windows, Iowan sur Apple, Noto Serif sur
      Android), sans police téléchargée. */
   --police-titre: "Iowan Old Style", "Palatino Linotype", Palatino, "URW Palladio L", P052, "Book Antiqua", Georgia, serif;
-  --marque-chapeau: #f3dcbc; /* le cèpe du logo, en réserve dans la goutte */
-  --marque-pied: #fbf3e6;
-  --sous-bois: url("img/sous-bois.svg");   /* le décor des bandeaux et du pied (champi/icones.py) */
-  --police: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --marque-chapeau: var(--bande); /* le cèpe du logo, en réserve dans la goutte : sur les aplats, goutte crème et cèpe vert */
+  --marque-pied: var(--bande);
+    --police: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --fond: #171614;
-    --surface: #201f1c;
-    --surface-2: #2a2925;
-    --trait: #3a3833;
-    --texte: #f4f2ec;
-    --texte-2: #c9c5ba;
-    --texte-3: #9d988c;
+    --fond: #141a17;
+    --surface: #1c2420;
+    --surface-2: #26312b;
+    --trait: #3a463f;
+    --texte: #eef1e8;
+    --texte-2: #c3cbbf;
+    --texte-3: #9aa59a;
     --accent: #8fca9e;
-    --accent-doux: #1e2b22;
+    --accent-doux: #1f2e24;
+    --bande: #1f3a2a;
+    --bande-texte: #eef1e8;
+    --bande-texte-2: #c3d6bd;
+    --bande-trait: rgb(238 241 232 / .35);
     --alerte-fond: #33291a;
     --alerte-trait: #9a7429;
     --barre: #f2a65a;
     --pastille-trait: rgba(255, 255, 255, .35);   /* « excellent », presque noir, reste lisible */
-    --marque-chapeau: var(--surface);
-    --marque-pied: var(--surface);
-    --sous-bois: url("img/sous-bois-sombre.svg");
+    --marque-chapeau: var(--bande);
+    --marque-pied: var(--bande);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --fond: #171614;
-  --surface: #201f1c;
-  --surface-2: #2a2925;
-  --trait: #3a3833;
-  --texte: #f4f2ec;
-  --texte-2: #c9c5ba;
-  --texte-3: #9d988c;
-  --accent: #8fca9e;
-  --accent-doux: #1e2b22;
+  --fond: #141a17;
+    --surface: #1c2420;
+    --surface-2: #26312b;
+    --trait: #3a463f;
+    --texte: #eef1e8;
+    --texte-2: #c3cbbf;
+    --texte-3: #9aa59a;
+    --accent: #8fca9e;
+    --accent-doux: #1f2e24;
+    --bande: #1f3a2a;
+    --bande-texte: #eef1e8;
+    --bande-texte-2: #c3d6bd;
+    --bande-trait: rgb(238 241 232 / .35);
   --alerte-fond: #33291a;
   --alerte-trait: #9a7429;
   --barre: #f2a65a;
   --pastille-trait: rgba(255, 255, 255, .35);
-  --marque-chapeau: var(--surface);
-  --marque-pied: var(--surface);
-  --sous-bois: url("img/sous-bois-sombre.svg");
+  --marque-chapeau: var(--bande);
+  --marque-pied: var(--bande);
 }
 
 * { box-sizing: border-box; }
@@ -91,10 +104,11 @@ body {
   font-family: var(--police);
   font-size: 15px;
   line-height: 1.5;
+  overflow-x: clip;   /* les aplats pleine largeur (barre, bandeau, pied) ne font pas défiler de côté */
 }
 a { color: var(--accent); }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 .4em; }
-h1, h2 { font-family: var(--police-titre); letter-spacing: .005em; }
+h1, h2 { font-family: var(--police-titre); font-weight: 500; letter-spacing: -.005em; }
 h1 { font-size: 1.35rem; }
 h2 { font-size: var(--t-l); }
 h3 { font-size: var(--t-m); }
@@ -106,32 +120,34 @@ p { margin: 0 0 .7em; }
 .barre {
   position: sticky; top: 0; z-index: 1100; height: var(--hauteur-barre);
   display: flex; align-items: center; gap: 18px; padding: 0 16px;
-  background: var(--surface); border-bottom: 1px solid var(--trait);
+  background: var(--bande); color: var(--bande-texte); border-bottom: 1px solid var(--bande-trait);
 }
 .barre .marque {
-  display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--texte);
+  display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--bande-texte);
   text-decoration: none; white-space: nowrap;
 }
 /* Le logo (champi/icones.py) : une goutte à l'accent du thème, un cèpe en réserve dedans. */
 .marque-logo { flex: none; }
-.marque-goutte { fill: var(--accent); }
+.marque-goutte { fill: var(--bande-texte); }
 .marque-chapeau { fill: var(--marque-chapeau); }
 .marque-pied { fill: var(--marque-pied); }
 .marque-nom { font-family: var(--police-titre); font-size: 1.2rem; letter-spacing: .01em; }
-.marque-nom span { color: var(--accent); }
+.marque-nom span { color: var(--bande-texte-2); font-style: italic; font-weight: 400; }
 .barre-liens { display: flex; gap: 2px; margin-left: auto; overflow-x: auto; }
 .barre-liens a, .barre-menu nav a {
   padding: 6px 10px; border-radius: var(--rayon); color: var(--texte-2); text-decoration: none; font-size: var(--t-m);
   white-space: nowrap;
 }
-.barre-liens a:hover, .barre-menu nav a:hover { background: var(--surface-2); color: var(--texte); }
-.barre-liens a[aria-current="page"], .barre-menu nav a[aria-current="page"] {
-  color: var(--accent); font-weight: 600; background: var(--accent-doux);
-}
+/* Sur la barre verte : petites capitales de la garalde, souligné pour la page courante. */
+.barre-liens a { color: var(--bande-texte-2); font-family: var(--police-titre); font-variant: small-caps; letter-spacing: .07em; font-size: 1rem; }
+.barre-liens a:hover { background: rgb(255 255 255 / .12); color: var(--bande-texte); }
+.barre-menu nav a:hover { background: var(--surface-2); color: var(--texte); }
+.barre-liens a[aria-current="page"] { color: var(--bande-texte); box-shadow: inset 0 -2px 0 var(--bande-texte); border-radius: 0; }
+.barre-menu nav a[aria-current="page"] { color: var(--accent); font-weight: 600; background: var(--accent-doux); }
 .barre-menu { display: none; margin-left: auto; position: relative; }
 .barre-menu summary {
-  list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--trait); border-radius: var(--rayon);
-  font-weight: 600; font-size: var(--t-m);
+  list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--bande-trait); border-radius: var(--rayon);
+  font-family: var(--police-titre); font-variant: small-caps; letter-spacing: .07em; font-size: 1rem; color: var(--bande-texte);
 }
 .barre-menu summary::-webkit-details-marker { display: none; }
 .barre-menu summary::before { content: "☰ "; }
@@ -651,7 +667,7 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .vedette-texte h2 { margin: 0; font-size: 1.5rem; }
 .vedette-texte h2 .latin { font-size: .62em; font-weight: 400; font-style: italic; color: var(--texte-3); }
 @media (max-width: 640px) { .vedette .vedette-photo img { flex: none; min-height: 0; aspect-ratio: 4 / 3; } }
-.sur-titre { font-size: var(--t-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin: 0; }
+.sur-titre { font-family: var(--police-titre); font-variant: small-caps; font-size: 1rem; letter-spacing: .1em; color: var(--accent); font-weight: 600; margin: 0; }
 @media (max-width: 640px) { .vedette { grid-template-columns: 1fr; } }
 .fiches-especes { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .fiches-especes li { margin: 0; }
@@ -672,7 +688,7 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .fiches-especes .mois span { width: auto; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px !important; }
 .badge {
-  font-size: var(--t-xs); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-2);
+  font-size: var(--t-xs); font-weight: 600; padding: 2px 8px; border-radius: var(--rayon-s); background: var(--surface-2);
   color: var(--texte-2);
 }
 .badge.n2 { background: var(--classe-1); color: #3a2a10; }
@@ -701,7 +717,7 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 /* Les filtres des espèces, et les choix de la carte des départements : des pastilles. */
 .filtres, .jours-dep { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
 .filtres button, .jours-dep button {
-  padding: 6px 12px; border: 1px solid var(--trait); border-radius: 999px; background: var(--surface);
+  padding: 6px 12px; border: 1px solid var(--trait); border-radius: var(--rayon-s); background: var(--surface);
   color: var(--texte); font: inherit; font-size: var(--t-s); cursor: pointer;
 }
 .filtres button[aria-pressed="true"], .jours-dep button[aria-pressed="true"] {
@@ -710,7 +726,7 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .especes-dep { display: flex; flex-wrap: wrap; gap: 6px; }
 .especes-dep button {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; border: 1px solid var(--trait);
-  border-radius: 999px; background: var(--surface); color: var(--texte); font: inherit; font-size: var(--t-s); cursor: pointer;
+  border-radius: var(--rayon-s); background: var(--surface); color: var(--texte); font: inherit; font-size: var(--t-s); cursor: pointer;
 }
 .especes-dep button.hors { opacity: .55; }
 .especes-dep button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-doux); font-weight: 600; opacity: 1; }
@@ -800,63 +816,69 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 }
 :root[data-theme="dark"] a.bouton.principal, :root[data-theme="dark"] button.bouton.principal { color: #1d1b17; }
 
-/* La direction artistique, sur toutes les pages : un fond chaud et le sous-bois dessiné
-   (img/sous-bois[-sombre].svg, champi/icones.py) sous la une de l'accueil, sous le bandeau
-   d'en-tête des autres pages (pages.bandeau) et au pied de chaque page (pages.pied_site). */
-.une, .bandeau {
-  position: relative; border-radius: var(--rayon-l); border: 1px solid var(--trait);
-  background: var(--sous-bois) center bottom / auto 74px repeat-x,
-              linear-gradient(165deg, var(--surface) 50%, var(--accent-doux));
+/* La direction artistique, sur toutes les pages (charte « papier et sapin », 2026-12-20) : un
+   aplat vert sapin pleine largeur sous la barre (la une de l'accueil, le bandeau d'en-tête des
+   autres pages, pages.bandeau) et au pied de chaque page (pages.pied_site) ; le reste sur papier,
+   filets d'encre. Le texte reste dans la colonne de la page ; l'aplat s'étend derrière. */
+.une, .bandeau { position: relative; isolation: isolate; color: var(--bande-texte); }
+.une::before, .bandeau::before {
+  content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; margin-left: -50vw;
+  background: var(--bande);
 }
-.bandeau { margin: 6px 0 22px; padding: 22px 26px 66px; background-size: auto 56px, auto; }
-.bandeau .fil { margin-bottom: 8px; }
-.bandeau h1, .page .bandeau h1 { font-size: clamp(1.65rem, 3.2vw, 2.25rem); line-height: 1.12; margin: 4px 0 10px; }
-.bandeau h1 .latin { font-size: .62em; font-weight: 400; color: var(--texte-3); font-style: italic; }
+.une a:not(.bouton), .bandeau a:not(.bouton) { color: var(--bande-texte); }
+.une .muet, .bandeau .muet, .bandeau .latin, .bandeau h1 .latin, .une .chapeau, .bandeau .chapeau { color: var(--bande-texte-2); }
+.une .sur-titre, .bandeau .sur-titre { color: var(--bande-texte-2); border-top: 1px solid var(--bande-trait); padding-top: 8px; display: inline-block; }
+.une a.bouton.principal, .bandeau a.bouton.principal, .une button.bouton.principal, .bandeau button.bouton.principal {
+  background: var(--bande-texte); border-color: var(--bande-texte); color: var(--bande);
+}
+.une a.bouton:not(.principal), .bandeau a.bouton:not(.principal), .bandeau button.bouton:not(.principal) {
+  background: transparent; border-color: var(--bande-trait); color: var(--bande-texte);
+}
+.bandeau { margin: -28px 0 30px; padding: 30px 0 34px; }   /* l'aplat touche la barre : on annule le haut de .page */
+.bandeau .fil { margin-bottom: 8px; color: var(--bande-texte-2); }
+.bandeau h1, .page .bandeau h1 { font-size: clamp(2rem, 4.4vw, 3rem); line-height: 1.06; letter-spacing: -.02em; margin: 6px 0 12px; }
+.bandeau h1 .latin { font-size: .5em; font-weight: 400; font-style: italic; }
 .bandeau > p:last-child { margin-bottom: 0; }
 .bandeau .actions { margin-bottom: 0; }
 .bandeau .tete-espece { margin-bottom: 0; }
-@media (max-width: 600px) { .bandeau { padding: 18px 16px 60px; margin-left: -4px; margin-right: -4px; } }
+@media (max-width: 600px) { .bandeau { margin-top: -20px; padding: 22px 0 26px; } }
 
 .pied-site {
-  margin-top: 48px; padding: 30px 24px 92px; border-top: 1px solid var(--trait);
-  background: var(--sous-bois) center bottom / auto 74px repeat-x, var(--surface);
+  margin-top: 56px; padding: 32px 24px 40px; background: var(--bande); color: var(--bande-texte);
 }
 .pied-contenu { max-width: calc(var(--largeur-page) - 48px); margin: 0 auto; display: grid; gap: 10px 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
-.pied-site .marque { display: inline-flex; align-items: center; gap: 10px; color: var(--texte); text-decoration: none; }
+.pied-site .marque { display: inline-flex; align-items: center; gap: 10px; color: var(--bande-texte); text-decoration: none; }
 .pied-site .marque-nom { font-size: 1.45rem; }
-.pied-devise { grid-column: 1; color: var(--texte-2); font-size: var(--t-m); max-width: 42ch; margin: 0; }
-.pied-cafe { grid-column: 1; margin: 0; font-size: var(--t-m); color: var(--texte-2); }
-.pied-origine { grid-column: 1; margin: 0; font-size: var(--t-m); color: var(--texte-2); max-width: 42ch; }
+.pied-devise { grid-column: 1; color: var(--bande-texte-2); font-size: var(--t-m); max-width: 42ch; margin: 0; }
+.pied-cafe { grid-column: 1; margin: 0; font-size: var(--t-m); color: var(--bande-texte-2); }
+.pied-origine { grid-column: 1; margin: 0; font-size: var(--t-m); color: var(--bande-texte-2); max-width: 42ch; }
 .pied-origine a { color: inherit; }
-.pied-cafe a { color: var(--accent); font-weight: 600; }
+.pied-cafe a { color: var(--bande-texte); font-weight: 600; }
 .pied-plan { grid-column: 2;
  grid-row: 1 / span 4; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px 18px; font-size: var(--t-m); }
-.pied-plan a { color: var(--texte-2); text-decoration: none; padding: 2px 0; }
-.pied-plan a:hover { color: var(--accent); text-decoration: underline; }
+.pied-plan a { color: var(--bande-texte-2); text-decoration: none; padding: 2px 0; }
+.pied-plan a:hover { color: var(--bande-texte); text-decoration: underline; }
 @media (max-width: 700px) {
   .pied-contenu { grid-template-columns: 1fr; }
   .pied-devise, .pied-plan { grid-column: 1; grid-row: auto; }
 }
 
-/* Les titres de section : un trait à l'accent, comme une marque de rubrique. */
-.page > h2, .page > section > h2, .bloc > h2 { display: flex; align-items: center; gap: 10px; }
-.page > h2::before, .page > section > h2::before, .bloc > h2::before {
-  content: ""; flex: none; width: 18px; height: 3px; border-radius: 2px; background: var(--accent);
-}
+/* Les titres de section : un double filet d'encre au-dessus, comme une planche de guide. */
+.page > h2, .page > section > h2, .bloc > h2 { padding-top: 10px; border-top: 3px double var(--texte); }
 
 /* Accueil : la une (la réponse du jour et la carte de France), puis des blocs. */
 .une {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 20px 32px; align-items: center;
-  margin: 4px 0 8px; padding: 30px 28px 78px;
+  margin: -28px 0 76px; padding: 34px 0 30px;
 }
-.une h1 { font-size: clamp(1.9rem, 3.8vw, 2.7rem); margin: 4px 0 12px; line-height: 1.1; }
+.une h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); margin: 8px 0 14px; line-height: 1.04; letter-spacing: -.02em; }
 .une .chapeau { margin-bottom: 12px; }
 .en-bref {
-  font-size: var(--t-l); font-weight: 600; color: var(--texte); background: var(--accent-doux);
-  border-left: 4px solid var(--accent); border-radius: 0 var(--rayon) var(--rayon) 0; padding: 10px 14px;
+  font-family: var(--police-titre); font-style: italic; font-size: 1.25rem; line-height: 1.3; color: var(--bande-texte);
+  border-top: 1px solid var(--bande-trait); border-bottom: 1px solid var(--bande-trait); padding: 10px 0;
 }
 .aller-departement { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-.aller-departement label { font-size: var(--t-m); color: var(--texte-2); }
+.aller-departement label { font-size: var(--t-m); color: var(--bande-texte-2); }
 .aller-departement select {
   font: inherit; padding: 7px 8px; border: 1px solid var(--trait); border-radius: var(--rayon);
   background: var(--surface); color: var(--texte); max-width: 100%;
@@ -865,7 +887,12 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
    les deux rangs. Téléphone (une colonne) : texte, carte, puis le choix, dans l'ordre de la page. */
 .une-texte { grid-column: 1; grid-row: 1; align-self: end; }
 .une > .aller-departement { grid-column: 1; grid-row: 2; align-self: start; margin-top: 0; }
-.une-carte { margin: 0; grid-column: 2; grid-row: 1 / span 2; }
+/* La carte, posée comme une figure encadrée, déborde sous l'aplat. */
+.une-carte {
+  margin: 0 0 -60px; grid-column: 2; grid-row: 1 / span 2; position: relative; padding: 10px; background: var(--surface);
+  color: var(--texte); border: 1px solid var(--texte); outline: 1px solid var(--texte); outline-offset: 3px;
+}
+.une-carte a:not(.bouton) { color: var(--accent); }
 .une-especes { margin-bottom: 10px; }
 .une-especes[hidden] { display: none; }
 .une-especes button { font-size: var(--t-s); padding: 3px 11px 3px 4px; }
@@ -873,7 +900,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 /* L'image est peinte sur le cadre des contours (partage.carte_cadre) : le dessin s'y pose exactement.
    Elle garde son fond clair en mode sombre, comme les images de partage. */
 .une-carte-cadre {
-  position: relative; border-radius: var(--rayon-l); border: 1px solid var(--trait); overflow: hidden; background: #fbfaf7;
+  position: relative; border-radius: 0; border: 0; overflow: hidden; background: #eceee2;
 }
 .une-carte-cadre img { display: block; width: 100%; height: auto; }
 /* Les contours : un trait sombre bordé de clair, lisible sur le brun le plus foncé comme sur le pâle. */
@@ -892,9 +919,9 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .une-legende { margin: 8px 0 0; font-size: var(--t-xs); }
 .une-carte figcaption { font-size: var(--t-xs); color: var(--texte-3); margin-top: 4px; }
 @media (max-width: 760px) {
-  .une { grid-template-columns: 1fr; padding: 22px 18px 70px; }
+  .une { grid-template-columns: 1fr; padding: 22px 0 24px; margin: -20px 0 56px; }
   .une-texte, .une > .aller-departement, .une-carte { grid-column: 1; grid-row: auto; }
-  .une-carte { max-width: 420px; }
+  .une-carte { max-width: 420px; margin-bottom: -44px; }
 }
 .bloc { margin-top: 40px; }
 .bloc > h2:first-child { margin-top: 0; }
@@ -918,10 +945,10 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .fiches-especes .habituel { font-size: var(--t-xs); line-height: 1.3; }
 .etapes-cartes { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .etapes-cartes li, .fonctions li {
-  margin: 0; padding: 14px 16px; border: 1px solid var(--trait); border-radius: var(--rayon-l); background: var(--surface);
+  margin: 0; padding: 0 0 0 16px; border: 0; border-left: 1px solid var(--texte); border-radius: 0; background: none;
   color: var(--texte-2); font-size: var(--t-m);
 }
-.etapes-cartes strong, .fonctions strong { display: block; color: var(--texte); margin: 6px 0 2px; font-size: 1rem; }
+.etapes-cartes strong, .fonctions strong { display: block; color: var(--texte); margin: 6px 0 2px; font-family: var(--police-titre); font-variant: small-caps; letter-spacing: .06em; font-size: 1.1rem; font-weight: 600; }
 .trait { display: block; color: var(--accent); }
 details.detail { margin: 10px 0; }
 details.detail summary { cursor: pointer; font-weight: 600; color: var(--accent); }

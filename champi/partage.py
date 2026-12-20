@@ -30,7 +30,7 @@ VIGNETTE = (560, 560)                        # la carte seule, sans cadre de con
 LARGEUR_UNE = 560                            # la carte de l'accueil, sur le cadre des contours
 NETTETE_UNE = 2                              # ses images, à deux pixels par pixel affiché (écrans denses)
 # Les couleurs du site (style.css) : la classe 0 de l'indice n'en a pas (transparente sur la carte).
-FOND, TRAIT, TEXTE, TEXTE_2, TEXTE_3 = "#fbfaf7", "#e2ded5", "#1d1b17", "#57534a", "#6f6a5f"
+FOND, TRAIT, TEXTE, TEXTE_2, TEXTE_3 = "#eceee2", "#c8ccb8", "#1d2530", "#4b5361", "#5c6472"
 CLASSES = ["#f9d7a6", "#f2a65a", "#d9662b", "#9c3510", "#5e1b13"]   # --classe-1 à --classe-5
 # Les verdicts (0 hors saison à 4 favorable), comme `.carte-deps path.n0` à `.n4` dans style.css.
 NIVEAUX_COULEURS = ["#f3f1ec", "#dcd6cb", CLASSES[1], CLASSES[2], CLASSES[3]]
