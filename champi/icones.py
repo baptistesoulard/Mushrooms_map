@@ -23,6 +23,8 @@ PIED = "M27.2 42.4C24 46.2 22.6 51.6 25.4 55.4C27.4 58.1 36.6 58.1 38.6 55.4C41.
 ACCENT = "#2f5d3e"         # --accent du thème clair (vert sapin) : la goutte
 CHAPEAU_C = "#f3dcbc"
 PIED_C = "#fbf3e6"
+BANDE = "#2f5d3e"           # --bande et --bande-texte : l'aplat vert et son texte (logo de la lettre)
+BANDE_TEXTE = "#f5f6ee"
 FOND = "#fbfaf7"           # --fond du thème clair, fond des icônes
 
 
@@ -122,6 +124,24 @@ def dessiner(taille: int, part: float = .8, arrondi: float = .0):
     return im.resize((taille, taille), Image.LANCZOS)
 
 
+def marque_lettre(taille: int = 136):
+    """Le logo de l'aplat (goutte crème, cèpe en réserve vert sapin) sur le vert : l'en-tête de la
+    lettre de la pousse, en PNG (les messageries n'affichent pas le SVG)."""
+    from PIL import Image, ImageDraw
+    ss = 4
+    n = taille * ss
+    im = Image.new("RGB", (n, n), BANDE)
+    d = ImageDraw.Draw(im)
+    echelle = n / 64
+
+    def p(chemin):
+        return [(x * echelle, y * echelle) for x, y in points(chemin)]
+
+    for chemin, couleur in ((GOUTTE, BANDE_TEXTE), (CHAPEAU, BANDE), (PIED, BANDE)):
+        d.polygon(p(chemin), fill=couleur)
+    return im.resize((taille, taille), Image.LANCZOS)
+
+
 def ecrire() -> list[str]:
     """`favicon.svg`, `favicon.ico`, les icônes de l'appli et le sous-bois, dans site/."""
     (SITE / "favicon.svg").write_text(svg_marque(page=False), encoding="utf-8")
@@ -133,6 +153,8 @@ def ecrire() -> list[str]:
                               ("icone-masquable-512.png", 512, .6)):
         dessiner(taille, part).convert("RGB").save(SITE / nom, optimize=True)
         ecrits.append(nom)
+    marque_lettre().save(SITE / "img" / "marque-lettre.png", optimize=True)
+    ecrits.append("img/marque-lettre.png")
     ico = dessiner(256, .86, arrondi=.18)
     ico.save(SITE / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
     ecrits.append("favicon.ico")

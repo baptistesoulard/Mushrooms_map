@@ -123,6 +123,9 @@ def dates_week_end(samedi: date) -> str:
 # images (logo, photos, carte de France) sont sur le site ; sans elles, tout se lit encore.
 VERT = "#2f5d3e"
 VERT_CLAIR = "#8fca9e"
+BANDE_TEXTE = "#f5f6ee"     # les jetons de l'aplat (style.css : --bande-texte, --bande-texte-2, --bande-trait)
+BANDE_TEXTE_2 = "#d3e2cd"
+BANDE_TRAIT = "#a9b9a9"     # le filet clair sur le vert, sans transparence (messageries)
 PAPIER = "#eceee2"
 ENCRE = "#1d2530"
 GRIS = "#6f6a5f"
@@ -220,7 +223,7 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     date_samedi = date.fromisoformat(carte["jours"][rangs[0]]["date"])
     meilleur = max(max(n) for _, lignes in blocs for _, n in lignes)
     d0, l0 = blocs[0]
-    accroche = ("Ça pousse !" if meilleur >= 4 else "Ça frémit par endroits")
+    accroche = ("Ça pousse !" if meilleur >= 4 else "Ça frémit par endroits.")
     chapeau = (f"{d0['nom']} : {especes.get(l0[0][0], l0[0][0]).lower()} {_verdicts(l0[0][1], noms_jours)}"
                + (f", et {len(blocs) - 1} autre{'s' if len(blocs) > 2 else ''} de vos départements à surveiller."
                   if len(blocs) > 1 else "."))
@@ -236,18 +239,24 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
          f'<div style="display:none;max-height:0;overflow:hidden;opacity:0">{e(chapeau)}&#8199;&#847;' + "&#8199;&#847;" * 40 + '</div>',
          f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{PAPIER}"><tr><td align="center" style="padding:16px 8px">',
          f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #d6d8cb">',
-         # L'aplat vert : la marque, la date, le grand titre, l'accroche.
-         f'<tr><td style="background:{VERT};padding:18px 24px 22px">'
-         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-         f'<td style="vertical-align:middle"><a href="{e(adresse)}" style="text-decoration:none">'
-         f'<img src="{e(adresse)}icone-192.png" width="30" height="30" alt="" style="vertical-align:middle;border:0;border-radius:6px">'
-         f'<span style="font:bold 18px {TITRE};color:#ffffff;vertical-align:middle;padding-left:8px">Champi<span style="color:{VERT_CLAIR}">météo</span></span></a></td>'
-         f'<td align="right" style="font:11px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{VERT_CLAIR};vertical-align:middle">La lettre de la pousse</td>'
-         f'</tr></table>'
-         f'<p style="margin:22px 0 4px;font:12px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{VERT_CLAIR}">{e(dates_week_end(date_samedi))}</p>'
-         f'<h1 style="margin:0;font:500 32px/1.15 {TITRE};color:#ffffff">Votre champimétéo du week-end</h1>'
-         f'<p style="margin:14px 0 0;font:bold 22px/1.2 {TITRE};color:{COULEURS[2]}">{e(accroche)}</p>'
-         f'<p style="margin:4px 0 0;font:16px/1.4 {TEXTE};color:#ffffff">{e(chapeau)}</p>'
+         # L'aplat vert, comme l'en-tête du site (`pages.barre`, `pages.bandeau`) : la marque, un filet, le
+         # sur-titre en petites capitales, le grand titre, le chapeau, la phrase du jour en italique, le bouton.
+         f'<tr><td style="background:{VERT};padding:16px 24px 28px">'
+         f'<a href="{e(adresse)}" style="text-decoration:none;color:{BANDE_TEXTE}">'
+         f'<img src="{e(adresse)}img/marque-lettre.png" width="34" height="34" alt="" style="vertical-align:middle;border:0">'
+         f'<span style="font:500 25px {TITRE};color:{BANDE_TEXTE};vertical-align:middle;padding-left:10px;letter-spacing:.01em">'
+         f'Champi<i style="font-weight:400;color:{BANDE_TEXTE_2}">météo</i></span></a>'
+         f'<div style="border-top:1px solid {BANDE_TRAIT};margin:14px 0 22px;font-size:0;line-height:0">&nbsp;</div>'
+         f'<p style="display:inline-block;margin:0;padding-top:8px;border-top:1px solid {BANDE_TRAIT};font:600 15px/1.5 {TITRE};'
+         f'font-variant:small-caps;letter-spacing:.1em;color:{BANDE_TEXTE_2}">La lettre de la pousse · {e(dates_week_end(date_samedi).lower())}</p>'
+         f'<h1 style="margin:8px 0 12px;font:500 36px/1.06 {TITRE};letter-spacing:-.02em;color:{BANDE_TEXTE}">Votre champimétéo du week-end</h1>'
+         f'<p style="margin:0 0 16px;font:17px/1.5 {TEXTE};color:{BANDE_TEXTE_2}">Ce qui pousse ce week-end dans vos départements, '
+         f'espèce par espèce. Un indice, pas une promesse de récolte.</p>'
+         f'<p style="margin:0;padding:14px 0;border-top:1px solid {BANDE_TRAIT};border-bottom:1px solid {BANDE_TRAIT};'
+         f'font:italic 21px/1.35 {TITRE};color:{BANDE_TEXTE}">{e(accroche)} {e(chapeau)}</p>'
+         f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 0"><tr>'
+         f'<td style="background:{BANDE_TEXTE};border-radius:12px"><a href="{e(adresse)}carte/" style="display:inline-block;'
+         f'padding:12px 22px;font:600 17px {TEXTE};color:{VERT};text-decoration:none">Voir la carte</a></td></tr></table>'
          f'</td></tr>']
     t = [f"{NOM} · la lettre de la pousse", "", "Votre champimétéo du week-end", dates_week_end(date_samedi),
          "", f"{accroche} {chapeau}", ""]
