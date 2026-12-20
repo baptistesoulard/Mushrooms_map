@@ -59,3 +59,24 @@ def test_dates_week_end():
     from datetime import date
     assert L.dates_week_end(date(2026, 12, 26)) == "Samedi 26 et dimanche 27 décembre"
     assert L.dates_week_end(date(2026, 10, 31)) == "Samedi 31 octobre et dimanche 1er novembre"
+
+
+def test_barometre():
+    assert L.barometre(RESUMES, [2, 3]) == {"cepe": 1}          # girolle « possible » en Vendée : non
+
+
+def test_mise_en_page():
+    """L'espèce de la semaine (photo créditée, astuce, sosies) et le baromètre, si on le donne."""
+    photos = {"cepe": {"auteur": "A. Auteur", "licence": "CC BY 4.0", "lien_licence": "https://l.invalid",
+                       "source": "https://s.invalid"}}
+    c = L.composer(("74",), "", CARTE, RESUMES, tous=RESUMES, photos=photos)
+    assert "L’espèce de la semaine" in c["html"] and "A. Auteur" in c["html"]
+    assert "Attention aux sosies" in c["html"] and "Bolet amer" in c["texte"]
+    assert "La France ce week-end" in c["html"] and "1 dép." in c["html"]
+    assert "La France ce week-end" not in L.composer(("74",), "", CARTE, RESUMES, photos={})["html"]
+    assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
+
+
+def test_jamais_une_amanite_a_la_une():
+    assert L.espece_de_la_semaine([({}, [("oronge", [4, 4]), ("cepe", [3, 3])])]) == "cepe"
+    assert L.espece_de_la_semaine([({}, [("oronge", [4, 4])])]) == ""
