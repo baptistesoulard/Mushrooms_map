@@ -26,7 +26,9 @@ import time
 import urllib.request
 from datetime import date
 
-from .config import ADRESSE, USER_AGENT
+from . import especes as E
+from .config import ADRESSE, DATA, USER_AGENT
+from .portraits import PORTRAITS
 from .publication import jour_de_la_carte
 
 API = "https://api.brevo.com/v3/"
@@ -35,6 +37,12 @@ PAR_ENVOI = 1000              # destinataires par appel (limite de Brevo)
 NIVEAUX = ["hors saison", "défavorable", "possible", "par endroits", "favorable"]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 NOM = "Champimétéo"
+# La frise des 7 jours sous chaque département (2026-12-20) : False la retire de la lettre.
+FRISE = True
+JOURS_FRISE = 7
+# Couleurs des verdicts, celles des images de partage (`partage.NIVEAUX_COULEURS`, test).
+COULEURS = ["#f3f1ec", "#dcd6cb", "#f2a65a", "#d9662b", "#9c3510"]
+INITIALES = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 
 
 # --- Le contenu (testable sans réseau) ----------------------------------------------------------
@@ -71,15 +79,129 @@ def _verdicts(niveaux: list[int], noms_jours: list[str]) -> str:
     return ", ".join(f"{NIVEAUX[n]} {j}" for n, j in zip(niveaux, noms_jours))
 
 
+def frise(resume: dict, codes: list[str], especes: dict, jours: list[str]) -> str:
+    """La semaine en tableau (une ligne par espèce, une case colorée par jour, au verdict du
+    département) : des cellules de tableau, que toutes les messageries affichent, pas d'image."""
+    n = min(JOURS_FRISE, len(jours))
+    dates = [date.fromisoformat(j) for j in jours[:n]]
+    cel = "padding:0;width:34px;height:20px;border:2px solid #ffffff"
+    tete = "".join(f'<th style="font:{"bold " if d.weekday() >= 5 else ""}12px Arial,sans-serif;color:#1d2530;'
+                   f'padding:2px 0;text-align:center">{INITIALES[d.weekday()]}</th>' for d in dates)
+    lignes = []
+    for x in codes:
+        cases = "".join(
+            f'<td title="{NIVEAUX[v]}" style="{cel};background:{COULEURS[v]}"></td>'
+            for v in (int(resume[x][k].get("niveau", 0)) if k < len(resume[x]) else 0 for k in range(n)))
+        lignes.append(f'<tr><td style="font:13px Arial,sans-serif;padding:0 8px 0 0;white-space:nowrap">'
+                      f'{html.escape(especes.get(x, x))}</td>{cases}</tr>')
+    legende = " ".join(f'<span style="display:inline-block;width:10px;height:10px;background:{COULEURS[v]};'
+                       f'margin:0 3px 0 8px"></span>{NIVEAUX[v]}' for v in (2, 3, 4))
+    return ('<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:.4em 0">'
+            f'<tr><td></td>{tete}</tr>{"".join(lignes)}</table>'
+            f'<p style="font:11px Arial,sans-serif;color:#6f6a5f;margin:0 0 .4em">{legende}</p>')
+
+
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
+        "novembre", "décembre"]
+
+
+def dates_week_end(samedi: date) -> str:
+    """« Samedi 17 et dimanche 18 octobre », « Samedi 31 octobre et dimanche 1er novembre »."""
+    dimanche = date.fromordinal(samedi.toordinal() + 1)
+    j = lambda d: "1er" if d.day == 1 else str(d.day)
+    if samedi.month == dimanche.month:
+        return f"Samedi {j(samedi)} et dimanche {j(dimanche)} {MOIS[samedi.month - 1]}"
+    return f"Samedi {j(samedi)} {MOIS[samedi.month - 1]} et dimanche {j(dimanche)} {MOIS[dimanche.month - 1]}"
+
+
+# --- La mise en page (2026-12-20 : « un truc qui pète ») ---------------------------------------
+# Une lettre de messagerie, pas une page : des tableaux, des styles en ligne, 600 px au plus, des
+# blocs qui passent l'un sous l'autre sur téléphone (inline-block), aucune police ni script. Les
+# images (logo, photos, carte de France) sont sur le site ; sans elles, tout se lit encore.
+VERT = "#2f5d3e"
+VERT_CLAIR = "#8fca9e"
+PAPIER = "#eceee2"
+ENCRE = "#1d2530"
+GRIS = "#6f6a5f"
+TITRE = "Georgia,'Palatino Linotype',Palatino,serif"
+TEXTE = "Arial,Helvetica,sans-serif"
+# L'espèce de la semaine n'est jamais une amanite (pages_especes : on n'y pousse pas un débutant).
+JAMAIS_A_LA_UNE = {"oronge"}
+# Le baromètre national : les espèces à « par endroits » ou mieux dans au moins un département.
+BAROMETRE = True
+
+
+def _photos() -> dict:
+    try:
+        return json.loads((DATA / "photos.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _pastille(n: int, texte: str) -> str:
+    fond, encre = COULEURS[n], ("#ffffff" if n >= 3 else ENCRE)
+    return (f'<span style="display:inline-block;background:{fond};color:{encre};font:bold 12px {TEXTE};'
+            f'padding:3px 8px;border-radius:3px;white-space:nowrap">{html.escape(texte)}</span>')
+
+
+def _phrase(texte: str, n: int = 2) -> str:
+    """Les `n` premières phrases d'un texte des fiches."""
+    morceaux = [m for m in texte.replace(" : ", " : ").split(". ") if m]
+    court = ". ".join(morceaux[:n])
+    return court if court.endswith(".") else court + "."
+
+
+def barometre(resumes: dict[str, dict], rangs: list[int]) -> dict[str, int]:
+    """Par espèce, le nombre de départements « par endroits » ou mieux samedi ou dimanche."""
+    comptes: dict[str, int] = {}
+    for r in resumes.values():
+        for x, jours in r.items():
+            if any(k < len(jours) and int(jours[k].get("niveau", 0)) >= SEUIL for k in rangs):
+                comptes[x] = comptes.get(x, 0) + 1
+    return dict(sorted(comptes.items(), key=lambda t: (-t[1], t[0])))
+
+
+def espece_de_la_semaine(blocs: list) -> str:
+    """L'espèce la mieux placée de la lettre (le meilleur verdict, puis le plus de départements)."""
+    score: dict[str, tuple[int, int]] = {}
+    for _, lignes in blocs:
+        for x, niveaux in lignes:
+            m, n = score.get(x, (0, 0))
+            score[x] = (max(m, max(niveaux)), n + 1)
+    candidates = [x for x in score if x not in JAMAIS_A_LA_UNE]
+    return max(candidates, key=lambda x: (score[x], x == "cepe")) if candidates else ""
+
+
+def _ou_chercher(jours: list[dict], rang: int) -> tuple[str, list[str]]:
+    """L'altitude conseillée (phrase des résumés) et les trois communes les mieux placées ce jour-là."""
+    j = jours[rang] if rang < len(jours) else {}
+    altitude = next((p for p in j.get("phrases", []) if p.startswith("Surtout")), "")
+    communes = [c["nom"] for c in (j.get("communes") or [])[:3]]
+    return altitude, communes
+
+
+def _bouton(url: str, texte: str) -> str:
+    e = html.escape
+    return (f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:14px 0 4px"><tr>'
+            f'<td style="background:{VERT};border-radius:3px"><a href="{e(url)}" style="display:inline-block;'
+            f'padding:11px 20px;font:bold 15px {TEXTE};color:#ffffff;text-decoration:none">{e(texte)} →</a>'
+            f'</td></tr></table>')
+
+
 def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str, dict],
-             desinscription: str = "", adresse: str = ADRESSE) -> dict | None:
-    """L'e-mail d'un groupe d'abonnés (sujet, HTML, texte), ou None si rien n'est à annoncer."""
+             desinscription: str = "", adresse: str = ADRESSE, tous: dict[str, dict] | None = None,
+             photos: dict | None = None) -> dict | None:
+    """L'e-mail d'un groupe d'abonnés (sujet, HTML, texte), ou None si rien n'est à annoncer.
+    `tous` : les résumés de tous les départements, pour le baromètre national (absent : pas de
+    baromètre) ; `photos` : les crédits des photos des espèces (`data/photos.json`)."""
     rangs = jours_du_week_end([j["date"] for j in carte["jours"]])
     if not rangs:
         return None
     noms_jours = [JOURS[date.fromisoformat(carte["jours"][k]["date"]).weekday()] for k in rangs]
     especes = {x["code"]: x["nom"] for x in carte["especes"]}
     par_code = {d["code"]: d for d in carte["departements"]}
+    photos = _photos() if photos is None else photos
+    fiches = {x.code: x for x in E.ESPECES}
     blocs = []
     for c in deps:
         if c in par_code and c in resumes:
@@ -91,39 +213,152 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     vues = list(dict.fromkeys(especes.get(x, x) for _, lignes in blocs for x, _ in lignes))
     premieres = ", ".join(v.lower() for v in vues[:3]) + (" et d'autres" if len(vues) > 3 else "")
     lieu = blocs[0][0]["nom"] if len(blocs) == 1 else f"{len(blocs)} de vos départements"
-    sujet = f"Ce week-end : {premieres} ({lieu})"
+    sujet = f"Votre champimétéo du week-end : {premieres} ({lieu})"
     date_samedi = date.fromisoformat(carte["jours"][rangs[0]]["date"])
+    meilleur = max(max(n) for _, lignes in blocs for _, n in lignes)
+    d0, l0 = blocs[0]
+    accroche = ("Ça pousse !" if meilleur >= 4 else "Ça frémit par endroits")
+    chapeau = (f"{d0['nom']} : {especes.get(l0[0][0], l0[0][0]).lower()} {_verdicts(l0[0][1], noms_jours)}"
+               + (f", et {len(blocs) - 1} autre{'s' if len(blocs) > 2 else ''} de vos départements à surveiller."
+                  if len(blocs) > 1 else "."))
+    version = "".join(ch for ch in str(carte.get("genere_le", ""))[:16] if ch.isdigit())
 
     e = html.escape
-    h = ['<div style="font-family:Georgia,serif;max-width:600px;margin:auto;color:#1d2530;line-height:1.5">',
-         f'<p style="color:#2f5d3e;font-variant:small-caps;letter-spacing:.05em;margin:0">{NOM} · la lettre de la pousse</p>',
-         f'<h1 style="font-weight:500;margin:.2em 0 .6em">Le week-end du {date_samedi.day} '
-         f'{["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"][date_samedi.month - 1]}</h1>']
-    t = [f"{NOM} · la lettre de la pousse", sujet, ""]
+    h = ['<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
+         '<meta name="viewport" content="width=device-width,initial-scale=1">'
+         '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">'
+         f'<title>{e(sujet)}</title></head>'
+         f'<body style="margin:0;padding:0;background:{PAPIER}">',
+         # Le texte d'aperçu, sous l'objet dans la boîte de réception.
+         f'<div style="display:none;max-height:0;overflow:hidden;opacity:0">{e(chapeau)}&#8199;&#847;' + "&#8199;&#847;" * 40 + '</div>',
+         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{PAPIER}"><tr><td align="center" style="padding:16px 8px">',
+         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #d6d8cb">',
+         # L'aplat vert : la marque, la date, le grand titre, l'accroche.
+         f'<tr><td style="background:{VERT};padding:18px 24px 22px">'
+         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+         f'<td style="vertical-align:middle"><a href="{e(adresse)}" style="text-decoration:none">'
+         f'<img src="{e(adresse)}icone-192.png" width="30" height="30" alt="" style="vertical-align:middle;border:0;border-radius:6px">'
+         f'<span style="font:bold 18px {TITRE};color:#ffffff;vertical-align:middle;padding-left:8px">Champi<span style="color:{VERT_CLAIR}">météo</span></span></a></td>'
+         f'<td align="right" style="font:11px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{VERT_CLAIR};vertical-align:middle">La lettre de la pousse</td>'
+         f'</tr></table>'
+         f'<p style="margin:22px 0 4px;font:12px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{VERT_CLAIR}">{e(dates_week_end(date_samedi))}</p>'
+         f'<h1 style="margin:0;font:500 32px/1.15 {TITRE};color:#ffffff">Votre champimétéo du week-end</h1>'
+         f'<p style="margin:14px 0 0;font:bold 22px/1.2 {TITRE};color:{COULEURS[2]}">{e(accroche)}</p>'
+         f'<p style="margin:4px 0 0;font:16px/1.4 {TEXTE};color:#ffffff">{e(chapeau)}</p>'
+         f'</td></tr>']
+    t = [f"{NOM} · la lettre de la pousse", "", "Votre champimétéo du week-end", dates_week_end(date_samedi),
+         "", f"{accroche} {chapeau}", ""]
+
+    # Un bloc par département : les espèces en vignettes, la frise, où chercher, le bouton.
     for d, lignes in blocs:
         page = adresse + d.get("page", "")
         carte_url = f'{adresse}carte/?departement={d["code"]}'
-        h.append(f'<h2 style="font-weight:500;margin:1.2em 0 .3em"><a href="{e(page)}" style="color:#1d2530">'
-                 f'{e(d["nom"])} ({e(d["code"])})</a></h2><ul style="padding-left:1.2em;margin:.2em 0">')
-        t.append(f'{d["nom"]} ({d["code"]}) : {page}')
+        m = max(max(n) for _, n in lignes)
+        h.append(f'<tr><td style="padding:24px 24px 8px;border-bottom:1px solid #e3e5d8">'
+                 f'<p style="margin:0 0 2px;font:11px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{GRIS}">Votre département</p>'
+                 f'<h2 style="margin:0 0 12px;font:500 26px/1.2 {TITRE}"><a href="{e(page)}" style="color:{ENCRE};text-decoration:none">'
+                 f'{e(d["nom"])} <span style="color:{GRIS};font-size:18px">({e(d["code"])})</span></a> {_pastille(m, NIVEAUX[m])}</h2>')
+        t += [f"{d['nom'].upper()} ({d['code']})", page]
         for x, niveaux in lignes:
-            v = _verdicts(niveaux, noms_jours)
-            h.append(f"<li><strong>{e(especes.get(x, x))}</strong> : {e(v)}</li>")
-            t.append(f"- {especes.get(x, x)} : {v}")
-        h.append(f'</ul><p style="margin:.3em 0"><a href="{e(carte_url)}" style="color:#2f5d3e">Voir la carte</a></p>')
-        t += [f"Voir la carte : {carte_url}", ""]
+            nom = especes.get(x, x)
+            img = (f'<img src="{e(adresse)}img/especes/{e(x)}.jpg" width="56" height="56" alt="" '
+                   f'style="display:block;border:0;border-radius:50%;object-fit:cover">' if x in photos else "")
+            jours_txt = " ".join(_pastille(n, f"{j[:3]}. {NIVEAUX[n]}") for n, j in zip(niveaux, noms_jours))
+            h.append(f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px"><tr>'
+                     f'<td style="width:64px;vertical-align:middle">{img}</td>'
+                     f'<td style="vertical-align:middle"><a href="{e(adresse)}{e(_chemin_espece(x))}" style="font:bold 17px {TITRE};color:{ENCRE};text-decoration:none">{e(nom)}</a>'
+                     f'<br><span style="line-height:26px">{jours_txt}</span></td></tr></table>')
+            t.append(f"- {nom} : {_verdicts(niveaux, noms_jours)}")
+        if FRISE:
+            h.append(f'<p style="margin:14px 0 0;font:bold 12px {TEXTE};letter-spacing:.08em;text-transform:uppercase;color:{GRIS}">La semaine</p>')
+            h.append(frise(resumes[d["code"]], [x for x, _ in lignes], especes, [j["date"] for j in carte["jours"]]))
+        x0 = lignes[0][0]
+        rang = max(rangs, key=lambda k: int(resumes[d["code"]][x0][k].get("niveau", 0)) if k < len(resumes[d["code"]][x0]) else -1)
+        altitude, communes = _ou_chercher(resumes[d["code"]][x0], rang)
+        conseils = []
+        if altitude:
+            conseils.append(f"<strong>Altitude :</strong> {e(altitude[0].lower() + altitude[1:])}")
+        if communes:
+            conseils.append(f"<strong>Communes les mieux placées :</strong> {e(', '.join(communes))}")
+        if conseils:
+            h.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:12px 0 0"><tr>'
+                     f'<td style="background:#f3f5ea;border-left:3px solid {VERT};padding:10px 12px;font:14px/1.5 {TEXTE};color:{ENCRE}">'
+                     f'<span style="font:bold 12px {TEXTE};letter-spacing:.08em;text-transform:uppercase;color:{VERT}">Où chercher · {e(especes.get(x0, x0))}</span><br>'
+                     + "<br>".join(conseils) + "</td></tr></table>")
+            t += [f"Où chercher : {altitude} " + (f"Communes les mieux placées : {', '.join(communes)}." if communes else "")]
+        h.append(_bouton(carte_url, f"Voir {d['nom']} sur la carte") + "</td></tr>")
+        t += [f"La carte : {carte_url}", ""]
+
+    # L'espèce de la semaine : photo, astuce, sosies.
+    x = espece_de_la_semaine(blocs)
+    if x:
+        fiche, portrait, photo = fiches.get(x), PORTRAITS.get(x), photos.get(x)
+        nom = especes.get(x, x)
+        url_fiche = adresse + _chemin_espece(x)
+        astuce = portrait.astuces[0] if portrait and portrait.astuces else ""
+        sosies = _phrase(fiche.confusions) if fiche and fiche.confusions else ""
+        image = (f'<a href="{e(url_fiche)}"><img src="{e(adresse)}img/especes/{e(x)}.jpg" width="240" alt="{e(nom)}" '
+                 f'style="display:block;width:100%;max-width:240px;height:auto;border:0;border-radius:3px"></a>'
+                 f'<p style="margin:4px 0 0;font:10px {TEXTE};color:{GRIS}">Photo : {e(photo["auteur"])}, '
+                 f'<a href="{e(photo.get("lien_licence", photo["source"]))}" style="color:{GRIS}">{e(photo["licence"])}</a>, '
+                 f'<a href="{e(photo["source"])}" style="color:{GRIS}">Wikimedia Commons</a></p>' if photo else "")
+        h.append(f'<tr><td style="padding:24px 24px 20px;background:#f7f4ec">'
+                 f'<p style="margin:0 0 10px;font:11px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{GRIS}">L’espèce de la semaine</p>'
+                 f'<div style="display:inline-block;width:100%;max-width:240px;vertical-align:top;margin:0 20px 12px 0">{image}</div>'
+                 f'<div style="display:inline-block;width:100%;max-width:290px;vertical-align:top">'
+                 f'<h2 style="margin:0;font:500 28px/1.1 {TITRE};color:{ENCRE}">{e(nom)}</h2>'
+                 + (f'<p style="margin:2px 0 10px;font:italic 14px {TITRE};color:{GRIS}">{e(fiche.latin)}</p>' if fiche and getattr(fiche, "latin", "") else "")
+                 + (f'<p style="margin:0 0 10px;font:15px/1.5 {TEXTE};color:{ENCRE}"><strong>L’astuce :</strong> {e(astuce)}</p>' if astuce else "")
+                 + (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#fbeae5;border-left:3px solid #b3261e;'
+                    f'padding:10px 12px;font:14px/1.5 {TEXTE};color:{ENCRE}"><span style="font:bold 12px {TEXTE};letter-spacing:.08em;text-transform:uppercase;color:#b3261e">'
+                    f'⚠ Attention aux sosies</span><br>{e(sosies)}</td></tr></table>' if sosies else "")
+                 + f'<p style="margin:10px 0 0;font:bold 14px {TEXTE}"><a href="{e(url_fiche)}" style="color:{VERT}">Toute la fiche, avec ses sosies →</a></p>'
+                 f'</div></td></tr>')
+        t += ["L'ESPÈCE DE LA SEMAINE : " + nom.upper(), *( [f"L'astuce : {astuce}"] if astuce else []),
+              *([f"Attention aux sosies : {sosies}"] if sosies else []), url_fiche, ""]
+
+    # Le baromètre national : combien de départements, par espèce, et la carte de France du jour.
+    comptes = barometre(tous, rangs) if (BAROMETRE and tous) else {}
+    if comptes:
+        total = len(carte["departements"])
+        h.append(f'<tr><td style="padding:24px 24px 16px">'
+                 f'<p style="margin:0 0 2px;font:11px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{GRIS}">Le baromètre</p>'
+                 f'<h2 style="margin:0 0 12px;font:500 24px/1.2 {TITRE};color:{ENCRE}">La France ce week-end</h2>'
+                 f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">')
+        t.append("LE BAROMÈTRE : départements « par endroits » ou mieux ce week-end")
+        for code, n in list(comptes.items())[:6]:
+            pc = max(2, round(100 * n / total))
+            h.append(f'<tr><td style="font:14px {TEXTE};color:{ENCRE};padding:4px 10px 4px 0;white-space:nowrap;width:120px">{e(especes.get(code, code))}</td>'
+                     f'<td style="padding:4px 0;width:100%"><div style="background:#f0efe8;height:14px;width:100%">'
+                     f'<div style="background:{COULEURS[3]};height:14px;width:{pc}%;font-size:0;line-height:0">&nbsp;</div></div></td>'
+                     f'<td style="font:bold 14px {TEXTE};color:{ENCRE};padding:4px 0 4px 10px;white-space:nowrap;text-align:right">{n} dép.</td></tr>')
+            t.append(f"- {especes.get(code, code)} : {n} département{'s' if n > 1 else ''}")
+        h.append(f'</table><p style="margin:6px 0 14px;font:12px {TEXTE};color:{GRIS}">Départements où l’espèce est « par endroits » ou mieux samedi ou dimanche, sur {total}.</p>'
+                 f'<div style="text-align:center"><a href="{e(adresse)}carte/"><img src="{e(adresse)}data/partage/carte-france.png?v={version}" width="320" alt="La carte de France du jour" '
+                 f'style="display:inline-block;width:100%;max-width:320px;height:auto;border:1px solid #d6d8cb"></a>'
+                 f'<p style="margin:4px 0 0;font:12px {TEXTE};color:{GRIS}">La France aujourd’hui, toutes espèces : la meilleure de chaque forêt.</p></div>'
+                 f'</td></tr>')
+        t += [f"La carte : {adresse}carte/", ""]
+
     avert = ("Ne consommez jamais un champignon sans identification certaine : faites contrôler votre "
              "récolte par un pharmacien ou une société mycologique.")
     pied = "Un indice calculé chaque nuit, pas une promesse de récolte. Le site dit où chercher, jamais si votre récolte se mange."
-    h += [f'<p style="margin-top:1.5em;padding:.6em .8em;border-left:3px solid #2f5d3e">{e(avert)}</p>',
-          f'<p style="color:#6f6a5f;font-size:13px">{e(pied)}<br>Vous recevez cet e-mail parce que vous vous êtes '
-          f'inscrit sur <a href="{e(adresse)}" style="color:#6f6a5f">champimeteo.fr</a>.']
-    t += [avert, "", pied]
+    h.append(f'<tr><td style="padding:16px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+             f'<td style="border:2px solid {ENCRE};padding:10px 12px;font:bold 14px/1.5 {TEXTE};color:{ENCRE}">{e(avert)}</td></tr></table></td></tr>')
+    h.append(f'<tr><td style="background:{VERT};padding:18px 24px;font:12px/1.6 {TEXTE};color:#dfe9e1">'
+             f'{e(pied)}<br>Vous recevez cet e-mail parce que vous vous êtes inscrit sur '
+             f'<a href="{e(adresse)}" style="color:#ffffff">champimeteo.fr</a>. Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée.')
+    t += [avert, "", pied, "Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée."]
     if desinscription:
-        h.append(f' <a href="{e(desinscription)}" style="color:#6f6a5f">Se désinscrire</a>.')
+        h.append(f' <a href="{e(desinscription)}" style="color:#ffffff">Se désinscrire</a>.')
         t.append(f"Se désinscrire : {desinscription}")
-    h.append("</p></div>")
+    h.append("</td></tr></table></td></tr></table></body></html>")
     return {"sujet": sujet, "html": "".join(h), "texte": "\n".join(t)}
+
+
+def _chemin_espece(code: str) -> str:
+    """`especes/pied-de-mouton/` (comme `pages.chemin_espece`, sans importer les pages)."""
+    return f"especes/{code.replace('_', '-')}/"
 
 
 # --- Brevo et le site -----------------------------------------------------------------------------
@@ -209,14 +444,17 @@ def main(argv: list[str]) -> int:
             if choix[0]:
                 groupes.setdefault(choix, []).append(a["email"])
     resumes: dict[str, dict] = {}
-    for c in sorted({c for deps, _ in groupes for c in deps}):
+    voulus = {c for deps, _ in groupes for c in deps}
+    if BAROMETRE:                 # le baromètre national lit tous les départements
+        voulus |= {d["code"] for d in carte["departements"]}
+    for c in sorted(voulus):
         try:
             resumes[c] = lire_site(f"data/resumes/{c}.json")
         except Exception:
             print(f"Lettre : résumé du département {c} illisible, ignoré.")
     envoyes = 0
     for (deps, espece), destinataires in groupes.items():
-        courriel = composer(deps, espece, carte, resumes, desinscription)
+        courriel = composer(deps, espece, carte, resumes, desinscription, tous=resumes)
         if courriel is None and essai:
             courriel = {"sujet": "Essai : rien à annoncer ce week-end", "html": "<p>Aucun département choisi par "
                         "les abonnés n'a d'espèce « par endroits » ou mieux ce week-end : la lettre ne partirait "
