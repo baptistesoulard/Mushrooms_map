@@ -438,11 +438,11 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     if rien_aujourdhui:
         lignes += formulaire_lettre(f"Prévenez-moi quand ça repousse {lieu}",
                                     f"Un e-mail quand une espèce revient {lieu}, puis chaque jeudi en saison : "
-                                    "le week-end espèce par espèce et les forêts publiques les mieux placées.", code)
+                                    "le week-end espèce par espèce et les forêts publiques les mieux placées.", code, racine=R)
     else:
         lignes += formulaire_lettre(f"Le week-end {lieu}, chaque jeudi",
                                     "Un e-mail le jeudi en saison : le week-end espèce par espèce et les forêts "
-                                    "publiques les mieux placées.", code)
+                                    "publiques les mieux placées.", code, racine=R)
     lignes += bloc_sortie(code)
 
     # Les sosies des espèces détaillées plus haut, tirés de leurs fiches.
