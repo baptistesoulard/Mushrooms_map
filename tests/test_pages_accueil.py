@@ -379,4 +379,5 @@ def test_lettre_sur_accueil(monkeypatch):
     page = A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE)
     assert 'action="https://exemple.invalid/serve/x"' in page
     assert "data-lettre-departement" in page
+    assert '<optgroup label="' in page and "(85)</option>" in page
     assert page.index('class="lettre"') < page.index("Comment ça marche")

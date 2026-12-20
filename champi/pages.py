@@ -406,8 +406,14 @@ def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
     if departement:
         lignes.append(f'  <input type="hidden" name="DEPARTEMENT" value="{e(departement)}">')
     elif departements:
-        options = "".join(f'<option value="{e(d["code"])}">{e(d["code"])} – {e(d["nom"])}</option>'
-                          for d in sorted(departements, key=lambda d: cle_departement(d["code"])))
+        # Par région, puis par nom (« Vendée (85) ») : on retrouve le sien en tapant la première lettre.
+        from .pages_accueil import par_region
+        options = "".join(
+            f'<optgroup label="{e(region)}">'
+            + "".join(f'<option value="{e(d["code"])}">{e(d["nom"])} ({e(d["code"])})</option>'
+                      for d in sorted(ds, key=lambda d: slug(d["nom"])))
+            + "</optgroup>"
+            for region, ds in par_region(departements))
         lignes.append('  <label>Votre département <select name="DEPARTEMENT" required data-lettre-departement>'
                       f'<option value="">Choisir…</option>{options}</select></label>')
     if espece:
