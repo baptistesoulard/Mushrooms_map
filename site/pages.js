@@ -396,5 +396,5 @@ for (const f of document.querySelectorAll("[data-aller-departement]")) allerDepa
 // Le bouton Partager des pages générées : caché tant que ce script n'a pas tourné.
 for (const b of document.querySelectorAll("[data-partager]")) {
   b.hidden = false;
-  b.addEventListener("click", () => partager({ titre: document.title, url: location.href.split("#")[0] }, b));
+  b.addEventListener("click", () => partager({ titre: document.title, texte: "La champimétéo du jour : où chercher des champignons", url: location.href.split("#")[0] }, b));
 }

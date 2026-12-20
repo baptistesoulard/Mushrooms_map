@@ -1,10 +1,10 @@
 // Partager une page : la feuille de partage du téléphone (messageries, réseaux), sinon le lien
 // copié. L'aperçu qu'affichent les messageries vient de l'image de la page (og:image, écrite
 // chaque matin par champi/partage.py).
-export async function partager({ titre, url }, bouton) {
+export async function partager({ titre, texte, url }, bouton) {
   if (navigator.share) {
     try {
-      await navigator.share({ title: titre, url });
+      await navigator.share({ title: titre, text: texte, url });
       return;
     } catch (err) {
       if (err.name === "AbortError") return;       // feuille de partage refermée
