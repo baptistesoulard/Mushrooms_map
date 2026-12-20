@@ -31,6 +31,8 @@ permissions:
 # Vide : GitHub Pages. À renseigner (variable du dépôt) en même temps que DEPLOI_HOTE.
 env:
   CHAMPI_ADRESSE: ${{ vars.SITE_ADRESSE }}
+  # La lettre de la pousse : l'adresse du formulaire Brevo ; vide, aucun formulaire n'est écrit.
+  CHAMPI_LETTRE: ${{ vars.LETTRE_FORMULAIRE }}
 
 jobs:
   # Un départ programmé qui trouve la carte du jour en ligne s'arrête ici, en quelques secondes.

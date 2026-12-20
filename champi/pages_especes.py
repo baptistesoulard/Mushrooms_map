@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from .pages import (MOIS_COURTS, NIVEAUX_COURTS, PARTAGER, calendrier_mois, credit_photo, date_courte,
+from .pages import (MOIS_COURTS, article, formulaire_lettre, NIVEAUX_COURTS, PARTAGER, calendrier_mois, credit_photo, date_courte,
                     departements_de, e, habituel, icone, image_partage, meilleur_niveau,
                     mois_saison, national, ordre_saison, pct, pied, tete, NOM, fil_ariane, page_web,
                     chemin_espece, chemin_mois, renvoi, bandeau)
@@ -148,7 +148,7 @@ def figure_photo(x: dict, photo: dict | None, racine: str = "../", classe: str =
 
 
 def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | None, genere_le: str,
-                photo: dict | None = None) -> str:
+                photo: dict | None = None, departements: list[dict] | None = None) -> str:
     """`x` : règles de l'espèce (`especes.en_json`) ; `validation` : son bloc France. Son portrait
     (où, astuces, cuisine) vient de `portraits.PORTRAITS`."""
     code, nom = x["code"], x["nom"]
@@ -245,6 +245,14 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
         lignes.append(f"  <p><strong>Sosies.</strong> {e(x['confusions'])}</p>")
     if x.get("avertissement"):
         lignes.append(f"  <p><strong>{e(x['avertissement'])}</strong></p>")
+    # La lettre de la pousse (audit du 2026-12-20) : être prévenu quand l'espèce revient, ou pousse.
+    hors = mois_saison(x["saison"])[jours[0].month - 1] not in ("plein", "possible")
+    sujet = article(x["de"])
+    lignes += formulaire_lettre(
+        f"Prévenez-moi quand {sujet} revient" if hors else f"Prévenez-moi quand {il} pousse près de chez moi",
+        f"Un e-mail quand {sujet} {'revient' if hors else 'pousse'} dans votre département, puis chaque jeudi en "
+        "saison : le week-end espèce par espèce et les forêts publiques les mieux placées.",
+        departements=departements, espece=x["code"])
     lignes += ['  <h2 id="verification">Ce que la carte en sait</h2>'] + ce_que_la_carte_en_sait(x, validation)
     lignes += [f'  <p class="muet">Limite : {e(lim)}</p>' for lim in x.get("limites") or []]
     lignes.append(f'  <p><a href="{R}validation.html">Le détail de la vérification</a> · '
@@ -367,7 +375,7 @@ def ecrire(site: Path, departements: list[dict], regles: dict, legendes: dict, r
         chemin = chemin_espece(x["code"])
         (site / chemin).mkdir(parents=True, exist_ok=True)
         (site / chemin / "index.html").write_text(
-            page_espece(x, legendes, jours, par_espece.get(x["code"]), genere_le, photos.get(x["code"])),
+            page_espece(x, legendes, jours, par_espece.get(x["code"]), genere_le, photos.get(x["code"]), departements),
             encoding="utf-8")
         # L'ancienne adresse (avant le 2026-11-07) renvoie à la nouvelle.
         (dossier / f"{x['code']}.html").write_text(

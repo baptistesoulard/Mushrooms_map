@@ -769,6 +769,19 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .page .semaine thead th { text-align: center; font-weight: 400; }
 .page .semaine thead th.actuel { font-weight: 600; }
 .semaine a.niveau { text-decoration: none; text-align: center; line-height: 22px; }
+/* Le samedi et le dimanche, les jours de sortie : soulignés à l'accent (audit du 2026-12-20). */
+.semaine thead th.we, .page .semaine thead th.we { color: var(--texte); box-shadow: inset 0 -2px 0 var(--accent); }
+/* La lettre de la pousse : un encadré à filet, l'e-mail et le département sur une ligne si la place y est. */
+.lettre { border: 1px solid var(--trait); border-radius: var(--rayon-s); padding: 4px 16px 10px; margin: 22px 0; }
+.lettre h2 { margin-top: 12px; }
+.lettre-champs { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 8px 0; }
+.lettre-champs label { display: flex; flex-direction: column; gap: 3px; font-size: var(--t-s); color: var(--texte-2); flex: 1 1 220px; }
+.lettre-champs input[type="email"], .lettre-champs select { font: inherit; padding: 7px 9px; border: 1px solid var(--trait); border-radius: var(--rayon-s); background: var(--surface); color: var(--texte); }
+.lettre .piege { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+/* « Vous êtes allé aux champignons ? » : deux boutons sous la semaine, un filet au-dessus. */
+.sortie { border-top: 1px solid var(--trait); margin-top: 18px; padding-top: 10px; }
+.sortie p { margin: 0 0 6px; }
+.sortie .actions { margin: 6px 0; }
 .page .departements { list-style: none; padding: 0; }
 .page .departements li { margin: 0; }
 .page .departements a {

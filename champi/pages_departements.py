@@ -14,9 +14,11 @@ from pathlib import Path
 import json
 import re
 
+from . import especes as E
+from .modele import dates_saison, plancher_altitude
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
-from .pages import (JOURS_COURTS, LEGENDE, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
+from .pages import (JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
                     chemin_espece, cle_departement, renvoi, slug,
                     dans, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, surface_bonne, tete)
@@ -201,6 +203,57 @@ def section_forets(forets: list[dict], especes: list[dict], jours: list[date], l
     return lignes
 
 
+# --- Ce qui revient, quand rien ne pousse (audit du 2026-12-20) ---------------------------
+
+PROCHAINES_MAX = 3        # les espèces nommées dans « Prochaine pleine saison ici »
+
+
+def prochaines_saisons(dep: dict, especes: list[dict], resumes: dict, jours: list[date]) -> list[tuple[dict, date]]:
+    """Les espèces hors saison toute la semaine, avec le début de leur prochaine pleine saison à la
+    latitude du département (`modele.dates_saison`, la règle du calcul : rien d'écrit à la main), la
+    plus proche d'abord. Sans les espèces qui n'ont rien de calculé ici, ni celles de montagne dont
+    le plancher passe au-dessus des plus hautes forêts du département."""
+    if not jours or "centre" not in dep:
+        return []
+    lat, aujourdhui = dep["centre"][0], jours[0].toordinal()
+    sortie = []
+    for x in especes:
+        r = resumes.get(x["code"]) or []
+        if not r or any(j["niveau"] > 0 for j in r[:len(jours)]):
+            continue
+        esp = E.PAR_CODE.get(x["code"])
+        if esp is None:
+            continue
+        if esp.plancher[1] > 0:
+            haut = max((t["a"] for t in r[0].get("tranches") or []), default=0)
+            if haut <= float(plancher_altitude(esp, lat)[0]):
+                continue
+        debuts = [dates_saison(esp, a, lat)[1] for a in (jours[0].year, jours[0].year + 1)]
+        debut = min((d for d in debuts if d > aujourdhui), default=None)
+        if debut is not None:
+            sortie.append((x, date.fromordinal(int(debut))))
+    sortie.sort(key=lambda t: t[1])
+    return sortie
+
+
+def phrase_prochaines(prochaines: list[tuple[dict, date]]) -> str:
+    """« Prochaine pleine saison ici : la morille mi-avril, le cèpe mi-juillet. »"""
+    return ("Prochaine pleine saison ici : "
+            + enumerer([f"{article(x['de'])} {vers_date(d)}" for x, d in prochaines[:PROCHAINES_MAX]]) + ".")
+
+
+def bloc_sortie(code: str) -> list[str]:
+    """« Vous êtes allé en forêt ? » : deux boutons, un clic anonyme compté par le compteur de visites
+    (`pages.js`, événement `sortie-<panier|bredouille>-<département>`). Une mesure de satisfaction, pas
+    une observation : aucune règle ne s'y règle. Caché sans JavaScript."""
+    return [f'  <div class="sortie" data-sortie="{e(code)}" hidden>',
+            "  <p><strong>Vous êtes allé aux champignons par ici cette semaine ?</strong></p>",
+            '  <p class="actions"><button type="button" class="bouton" data-reponse="panier">Panier</button>'
+            '<button type="button" class="bouton" data-reponse="bredouille">Bredouille</button></p>',
+            '  <p class="muet">Un clic anonyme, compté sans rien d\'autre : il dit si la carte aide.</p>',
+            "  </div>"]
+
+
 RAPPEL_SOSIES = ("Faites toujours contrôler votre récolte par un pharmacien ou une société mycologique avant de "
                  "la cuisiner : la carte dit où chercher, jamais si une récolte se mange.")
 
@@ -306,12 +359,18 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     haut = tete(titre, description, R, chemin, image=image_partage(code, genere_le),
                 ld=[web, fil_ariane([("./", NOM), (f"{DOSSIER}/", "Départements"), (chemin, nom)]), faq(qr)])
     phrases = synthese(especes, resumes, jours)
+    prochaines = prochaines_saisons(dep, especes, resumes, jours)
+    rien_aujourdhui = all(_niveau(resumes, x["code"], 0) in (0, 1, None) for x in especes)
+    a_venir = []
+    if prochaines and rien_aujourdhui:
+        typique = f"{carte}&amp;espece={prochaines[0][0]['code']}"
+        a_venir = [f'  <p>{e(phrase_prochaines(prochaines))} <a href="{typique}">La saison typique {e(prochaines[0][0]["de"])} sur la carte</a>.</p>']
     lignes = bandeau(
         f"Département · {code}", f"Où trouver des champignons {e(lieu)} cette semaine",
         [f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
          f'  <p class="en-bref">{e(phrases[0])}</p>']
         # Les espèces hors saison : en bas de page, avec celles qui n'ont aucun jour favorable.
-        + [f"  <p>{e(p)}</p>" for p in phrases[1:] if not p.startswith("Hors saison")]
+        + [f"  <p>{e(p)}</p>" for p in phrases[1:] if not p.startswith("Hors saison")] + a_venir
         + [f'  <p class="actions"><a class="bouton principal" href="{carte}">Voir sur la carte</a>{PARTAGER}</p>'],
         fil=f'<p class="fil"><a href="../">Départements</a> › {e(nom)}</p>')
     if (cles := chiffres(especes, resumes, jours)):
@@ -319,8 +378,7 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
             f'<div class="chiffre"><span>{e(t)}</span><strong>{e(v)}</strong><span>{e(p)}</span></div>'
             for t, v, p in cles) + "</div>")
 
-    actuel = ' class="actuel"'
-    colonnes = "".join(f'<th scope="col"{actuel if k == 0 else ""}>{JOURS_COURTS[d.weekday()]}<br>{d.day}</th>'
+    colonnes = "".join(f'<th scope="col"{classe_jour(d, k)}>{JOURS_COURTS[d.weekday()]}<br>{d.day}</th>'
                      for k, d in enumerate(jours))
     corps = []
     for x in especes:
@@ -374,6 +432,18 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
                         (absentes, "Pas de forêt ni de pré calculé ici")):
         if liste:
             lignes.append(f'  <p class="muet">{quoi} : {enumerer(liste)}.</p>')
+    if prochaines and not a_venir:
+        lignes.append(f'  <p class="muet">{e(phrase_prochaines(prochaines))}</p>')
+    # La lettre de la pousse : « prévenez-moi » quand rien ne pousse, la lettre du jeudi sinon.
+    if rien_aujourdhui:
+        lignes += formulaire_lettre(f"Prévenez-moi quand ça repousse {lieu}",
+                                    f"Un e-mail quand une espèce revient {lieu}, puis chaque jeudi en saison : "
+                                    "le week-end espèce par espèce et les forêts publiques les mieux placées.", code)
+    else:
+        lignes += formulaire_lettre(f"Le week-end {lieu}, chaque jeudi",
+                                    "Un e-mail le jeudi en saison : le week-end espèce par espèce et les forêts "
+                                    "publiques les mieux placées.", code)
+    lignes += bloc_sortie(code)
 
     # Les sosies des espèces détaillées plus haut, tirés de leurs fiches.
     if (sx := sosies(especes, resumes)):

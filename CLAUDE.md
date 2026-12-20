@@ -162,6 +162,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   Console dira lesquels ajouter). Forêts, espèces, où chercher, bon à savoir, à l'échelle des massifs et
   des grandes forêts publiques ; une ligne commune renvoie aux arrêtés et à la mairie, rien de
   réglementaire au cas par cas. Après les champignons de la semaine, avant les forêts publiques (test).
+- **Revenir et être prévenu (2026-12-20)** : la **lettre de la pousse** (`pages.formulaire_lettre`) : e-mail et département (l'espèce sur les fiches), postés au formulaire Brevo (`config.LETTRE`, variable du dépôt `LETTRE_FORMULAIRE`), qui garde la liste, confirme l'adresse et désinscrit ; sans elle, aucun formulaire n'est écrit. Champs nommés comme Brevo (`EMAIL`, `DEPARTEMENT`, `ESPECE`, piège `email_address_check`) ; déclarée dans `a-propos.html`. « Prévenez-moi quand ça repousse » quand rien ne pousse, « le week-end, chaque jeudi » sinon. Hors saison, une page département dit la **prochaine pleine saison** de ses espèces (`prochaines_saisons` : `modele.dates_saison` à sa latitude, sans les espèces de montagne trop hautes pour ses forêts) et renvoie à la saison typique. Samedi et dimanche marqués dans les semaines (`pages.classe_jour`, `we`).
 - **Sosies sur les pages départements (2026-12-12)** : « Attention aux sosies » (après les champignons de
   la semaine) et une question fréquente reprennent, pour les seules espèces détaillées de la page, les
   `confusions` et l'`avertissement` de leurs fiches (`pages_departements.sosies`), avec le rappel de faire
@@ -369,7 +370,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   `site/compteur.js` (une image vers `/count` : page, titre, site d'origine, largeur d'écran), chargé
   par `pages.js`, `carte.js` et les pages écrites à la main qui n'ont pas `pages.js` ; seulement sur
   champimeteo.fr. Événements de la carte : `espece-<code>` (choix au toucher), `saison-typique` (un mois choisi), `carte-fine-par-lien`,
-  `carte-fine-par-mot-de-passe`, `lien-acces-envoye`. Opposition (2026-12-11) : « Ne plus me compter » dans `a-propos.html`, clé `champi-sans-compteur` que `compteur.js` respecte. Le tableau de bord est chez GoatCounter. Toute nouvelle clé `localStorage` se déclare dans
+  `carte-fine-par-mot-de-passe`, `lien-acces-envoye`, `sortie-<panier|bredouille>-<département>` (« Vous êtes allé aux champignons ? », page département et onglet Département : une mesure de satisfaction, jamais une observation, aucune règle ne s'y règle), `lettre-inscription`. Opposition (2026-12-11) : « Ne plus me compter » dans `a-propos.html`, clé `champi-sans-compteur` que `compteur.js` respecte. Le tableau de bord est chez GoatCounter. Toute nouvelle clé `localStorage` se déclare dans
   `a-propos.html` (test).
 
 ## Calcul
