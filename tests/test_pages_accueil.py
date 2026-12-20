@@ -367,3 +367,16 @@ def liens_imbriques(html: str) -> list[str]:
 def test_le_controle_des_liens_imbriques_marche():
     assert liens_imbriques('<a href="x"><figure><a href="y">licence</a></figure></a>') == ["y"]
     assert liens_imbriques('<a href="x">un</a> <a href="y">deux</a>') == []
+
+
+def test_lettre_sur_accueil(monkeypatch):
+    """La lettre sous la une, avec le choix du département ; rien sans service configuré."""
+    from champi import config
+    nat = pages.national(ESPECES, DEPS, resumes({"85": {"cepe": [4] * 8}}), 8)
+    monkeypatch.setattr(config, "LETTRE", "")
+    assert 'class="lettre"' not in A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE)
+    monkeypatch.setattr(config, "LETTRE", "https://exemple.invalid/serve/x")
+    page = A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE)
+    assert 'action="https://exemple.invalid/serve/x"' in page
+    assert "data-lettre-departement" in page
+    assert page.index('class="lettre"') < page.index("Comment ça marche")

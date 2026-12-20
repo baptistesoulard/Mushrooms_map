@@ -22,7 +22,7 @@ from .pages import (JOURS_COURTS, NIVEAUX_COURTS, classe_jour, NOM, PARTAGER, ar
                     date_courte, date_longue, departements_de, e, enumerer, habituel, icone, image_partage,
                     instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, site_web, tete,
-                    fil_ariane, chemin_departement, chemin_espece, bandeau)
+                    fil_ariane, chemin_departement, chemin_espece, bandeau, formulaire_lettre)
 from .partage import LARGEUR_UNE
 from .photos import charger as charger_photos
 from .redaction import NBSP, NIVEAUX, nombre
@@ -420,6 +420,13 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
               "  </div>"]
     lignes += une_carte(especes, nat, departements, genere_le, contours)
     lignes.append("  </section>")
+
+    # La lettre de la pousse, sous la une : la porte la plus passante (2026-12-20). Rien sans service.
+    lettre = formulaire_lettre("La lettre de la pousse",
+                               "Un e-mail quand ça pousse dans votre département, chaque jeudi pour le week-end.",
+                               departements=departements)
+    if lettre:
+        lignes += ['  <section class="bloc">', *lettre, "  </section>"]
 
     # Comment ça marche : trois mots.
     lignes += ['  <section class="bloc">',
