@@ -407,15 +407,18 @@ def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
         lignes.append(f'  <input type="hidden" name="DEPARTEMENT" value="{e(departement)}">')
     elif departements:
         # Par région, puis par nom (« Vendée (85) ») : on retrouve le sien en tapant la première lettre.
+        # Chaque région s'ouvre sur « Toute la région », dont la valeur est la liste de ses codes : sans
+        # JavaScript, un choix (un département ou une région) ; avec, plusieurs (`pages.js`, `lettre`).
         from .pages_accueil import par_region
         options = "".join(
             f'<optgroup label="{e(region)}">'
+            f'<option value="{",".join(d["code"] for d in ds)}">Toute la région {e(region)}</option>'
             + "".join(f'<option value="{e(d["code"])}">{e(d["nom"])} ({e(d["code"])})</option>'
                       for d in sorted(ds, key=lambda d: slug(d["nom"])))
             + "</optgroup>"
             for region, ds in par_region(departements))
-        lignes.append('  <label>Votre département <select name="DEPARTEMENT" required data-lettre-departement>'
-                      f'<option value="">Choisir…</option>{options}</select></label>')
+        lignes.append('  <label>Vos départements <select name="DEPARTEMENT" required data-lettre-departement>'
+                      f'<option value="">Choisir un département ou une région…</option>{options}</select></label>')
     if espece:
         lignes.append(f'  <input type="hidden" name="ESPECE" value="{e(espece)}">')
     lignes += ['  <input type="text" name="email_address_check" value="" tabindex="-1" autocomplete="off" '
