@@ -240,6 +240,14 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   #8fca9e en sombre (`--accent`, `icones.ACCENT`, `theme-color`, manifeste) ; l'accent n'est jamais une
   couleur de l'indice. Le sous-bois passe au vert pâle, ses champignons restent bruns ; en sombre, ses
   tons ressortent sur `--surface` (1,3 à 2,1 ; ils s'y fondaient).
+- **Charte « papier et sapin » (2026-12-20)**, choisie sur maquettes entre un carnet de terrain et une affiche :
+  papier verdi (`--fond` #eceee2), encre bleu-noir (`--texte` #1d2530), filets d'encre, arrondis de 2-3 px,
+  grands titres de garalde (poids 500), petites capitales pour la barre, les sur-titres et les étiquettes. Des
+  APLATS vert sapin (`--bande`, `--bande-texte`) pour la barre, la une et le bandeau d'en-tête (pleine largeur par
+  un pseudo-élément) et le pied ; la carte de la une, encadrée comme une figure, déborde sous l'aplat. Plus de
+  cartes blanches arrondies sur « Comment ça marche » (colonnes à filets), plus de sous-bois en fond (les SVG
+  restent générés par `icones.py`, inutilisés). Le vert sapin, la garalde et les couleurs de l'indice ne changent
+  pas ; `partage.py` reprend les nouveaux jetons (test).
 - **Conçu en Haute-Savoie (2026-11-25)** : « Conçu en Haute-Savoie, pour toute la France » dans le
   pied commun, une phrase dans « Comment ça marche » de l'accueil, « D'où vient le site » dans
   `a-propos.html`, chacun avec un lien vers `departements/haute-savoie/` (le poids de la page, et un
