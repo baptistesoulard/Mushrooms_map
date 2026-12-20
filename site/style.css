@@ -34,9 +34,10 @@
   --exploration: #6a3d9a;
   --barre: #d9662b;
   /* Trois arrondis et cinq tailles de texte (2026-12-06 ; dix arrondis et une trentaine de tailles avant). */
-  --rayon-s: 2px;    /* petits éléments : tuiles, statuts, code */
-  --rayon: 3px;      /* commandes : boutons, champs, encadrés */
-  --rayon-l: 3px;    /* cartes, boîtes de dialogue */
+  --rayon-s: 6px;    /* petits éléments : tuiles, statuts, code */
+  --rayon: 10px;     /* commandes : boutons, champs, encadrés */
+  --rayon-l: 16px;   /* cartes, bandeaux, boîtes de dialogue */
+  --ombre: 0 1px 2px rgb(29 37 48 / .06), 0 8px 24px rgb(29 37 48 / .08);   /* cartes posées sur le papier */
   --t-xs: .78rem;    /* légendes, crédits, pastilles */
   --t-s: .86rem;     /* texte du panneau, notes */
   --t-m: .92rem;     /* commandes, liens de la barre */
@@ -146,7 +147,7 @@ p { margin: 0 0 .7em; }
 .barre-menu nav a[aria-current="page"] { color: var(--accent); font-weight: 600; background: var(--accent-doux); }
 .barre-menu { display: none; margin-left: auto; position: relative; }
 .barre-menu summary {
-  list-style: none; cursor: pointer; padding: 6px 12px; border: 1px solid var(--bande-trait); border-radius: var(--rayon);
+  list-style: none; cursor: pointer; padding: 7px 14px; border: 0; border-radius: 999px; background: rgb(255 255 255 / .14);
   font-family: var(--police-titre); font-variant: small-caps; letter-spacing: .07em; font-size: 1rem; color: var(--bande-texte);
 }
 .barre-menu summary::-webkit-details-marker { display: none; }
@@ -717,7 +718,7 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 /* Les filtres des espèces, et les choix de la carte des départements : des pastilles. */
 .filtres, .jours-dep { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
 .filtres button, .jours-dep button {
-  padding: 6px 12px; border: 1px solid var(--trait); border-radius: var(--rayon-s); background: var(--surface);
+  padding: 6px 12px; border: 1px solid var(--trait); border-radius: 999px; background: var(--surface);
   color: var(--texte); font: inherit; font-size: var(--t-s); cursor: pointer;
 }
 .filtres button[aria-pressed="true"], .jours-dep button[aria-pressed="true"] {
@@ -726,7 +727,7 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .especes-dep { display: flex; flex-wrap: wrap; gap: 6px; }
 .especes-dep button {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; border: 1px solid var(--trait);
-  border-radius: var(--rayon-s); background: var(--surface); color: var(--texte); font: inherit; font-size: var(--t-s); cursor: pointer;
+  border-radius: 999px; background: var(--surface); color: var(--texte); font: inherit; font-size: var(--t-s); cursor: pointer;
 }
 .especes-dep button.hors { opacity: .55; }
 .especes-dep button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-doux); font-weight: 600; opacity: 1; }
@@ -823,7 +824,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .une, .bandeau { position: relative; isolation: isolate; color: var(--bande-texte); }
 .une::before, .bandeau::before {
   content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; margin-left: -50vw;
-  background: var(--bande);
+  background: var(--bande); border-radius: 0 0 28px 28px;
 }
 .une a:not(.bouton), .bandeau a:not(.bouton) { color: var(--bande-texte); }
 .une .muet, .bandeau .muet, .bandeau .latin, .bandeau h1 .latin, .une .chapeau, .bandeau .chapeau { color: var(--bande-texte-2); }
@@ -832,7 +833,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
   background: var(--bande-texte); border-color: var(--bande-texte); color: var(--bande);
 }
 .une a.bouton:not(.principal), .bandeau a.bouton:not(.principal), .bandeau button.bouton:not(.principal) {
-  background: transparent; border-color: var(--bande-trait); color: var(--bande-texte);
+  background: rgb(255 255 255 / .14); border-color: transparent; color: var(--bande-texte);
 }
 .bandeau { margin: -28px 0 30px; padding: 30px 0 34px; }   /* l'aplat touche la barre : on annule le haut de .page */
 .bandeau .fil { margin-bottom: 8px; color: var(--bande-texte-2); }
@@ -844,7 +845,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 @media (max-width: 600px) { .bandeau { margin-top: -20px; padding: 22px 0 26px; } }
 
 .pied-site {
-  margin-top: 56px; padding: 32px 24px 40px; background: var(--bande); color: var(--bande-texte);
+  margin-top: 56px; padding: 36px 24px 40px; background: var(--bande); color: var(--bande-texte); border-radius: 28px 28px 0 0;
 }
 .pied-contenu { max-width: calc(var(--largeur-page) - 48px); margin: 0 auto; display: grid; gap: 10px 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
 .pied-site .marque { display: inline-flex; align-items: center; gap: 10px; color: var(--bande-texte); text-decoration: none; }
@@ -863,8 +864,8 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
   .pied-devise, .pied-plan { grid-column: 1; grid-row: auto; }
 }
 
-/* Les titres de section : un double filet d'encre au-dessus, comme une planche de guide. */
-.page > h2, .page > section > h2, .bloc > h2 { padding-top: 10px; border-top: 3px double var(--texte); }
+/* Les titres de section : un filet léger au-dessus. */
+.page > h2, .page > section > h2, .bloc > h2 { padding-top: 14px; border-top: 1px solid var(--trait); }
 
 /* Accueil : la une (la réponse du jour et la carte de France), puis des blocs. */
 .une {
@@ -889,8 +890,8 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .une > .aller-departement { grid-column: 1; grid-row: 2; align-self: start; margin-top: 0; }
 /* La carte, posée comme une figure encadrée, déborde sous l'aplat. */
 .une-carte {
-  margin: 0 0 -60px; grid-column: 2; grid-row: 1 / span 2; position: relative; padding: 10px; background: var(--surface);
-  color: var(--texte); border: 1px solid var(--texte); outline: 1px solid var(--texte); outline-offset: 3px;
+  margin: 0 0 -60px; grid-column: 2; grid-row: 1 / span 2; position: relative; padding: 12px; background: var(--surface);
+  color: var(--texte); border: 0; border-radius: var(--rayon-l); box-shadow: var(--ombre);
 }
 .une-carte a:not(.bouton) { color: var(--accent); }
 .une-especes { margin-bottom: 10px; }
@@ -900,7 +901,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 /* L'image est peinte sur le cadre des contours (partage.carte_cadre) : le dessin s'y pose exactement.
    Elle garde son fond clair en mode sombre, comme les images de partage. */
 .une-carte-cadre {
-  position: relative; border-radius: 0; border: 0; overflow: hidden; background: #eceee2;
+  position: relative; border-radius: var(--rayon); border: 0; overflow: hidden; background: #eceee2;
 }
 .une-carte-cadre img { display: block; width: 100%; height: auto; }
 /* Les contours : un trait sombre bordé de clair, lisible sur le brun le plus foncé comme sur le pâle. */
@@ -927,8 +928,8 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .bloc > h2:first-child { margin-top: 0; }
 .saison-cartes { list-style: none; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 .saison-cartes li {
-  margin: 0; display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--trait); border-radius: var(--rayon-l);
-  overflow: hidden; background: var(--surface);
+  margin: 0; display: grid; grid-template-rows: auto 1fr; border: 0; border-radius: var(--rayon-l);
+  overflow: hidden; background: var(--surface); box-shadow: var(--ombre);
 }
 .saison-photo { display: block; background: var(--surface-2); }
 .saison-photo img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
@@ -945,7 +946,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .fiches-especes .habituel { font-size: var(--t-xs); line-height: 1.3; }
 .etapes-cartes { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .etapes-cartes li, .fonctions li {
-  margin: 0; padding: 0 0 0 16px; border: 0; border-left: 1px solid var(--texte); border-radius: 0; background: none;
+  margin: 0; padding: 14px 16px; border: 0; border-radius: var(--rayon-l); background: var(--surface); box-shadow: var(--ombre);
   color: var(--texte-2); font-size: var(--t-m);
 }
 .etapes-cartes strong, .fonctions strong { display: block; color: var(--texte); margin: 6px 0 2px; font-family: var(--police-titre); font-variant: small-caps; letter-spacing: .06em; font-size: 1.1rem; font-weight: 600; }
