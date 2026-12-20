@@ -261,10 +261,12 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   main : liste de la carte, pages) ; une photo de Wikimedia Commons, l'image de l'article de
   Wikipédia (`python -m champi.photos` → `<code>.jpg` et `data/photos.json`), licences libres
   seulement et CRÉDITÉE partout où elle paraît. Une photo aide à chercher, jamais à identifier.
-- **Accueil** (`pages_accueil.page_accueil`) : la une (la réponse du jour en une phrase,
-  `en_bref`, la carte de France, la carte, autour de moi, un département au choix), les espèces
-  en saison en fiches illustrées, la semaine, puis comment ça marche, les fonctions, la
-  vérification (détail replié), les départements (repliés) et les questions.
+- **Accueil** (`pages_accueil.page_accueil`), court depuis le 2026-12-19 : la une (le pourquoi en une
+  phrase, `en_bref`, UN bouton « Voir la carte », la carte de France), trois lignes de « Comment ça
+  marche » (renvois à la méthode et à la validation), quatre portes (en ce moment, le mois, les espèces,
+  les départements) et la liste des départements par région, repliée mais liée. La semaine, les espèces
+  en saison et les questions fréquentes sont sur « en ce moment » ; plus de choix de département ni
+  d'« Autour de moi » sur la une.
   La carte de la une (2026-11-07) : l'espèce la mieux placée d'abord, des boutons pour les espèces
   aux bonnes conditions au moins par endroits (`especes_de_la_une`, six au plus) et « Toutes »,
   cachés sans JavaScript (`pages.js`, `uneCarte` : l'espèce de `champi-espece` d'abord) ; les

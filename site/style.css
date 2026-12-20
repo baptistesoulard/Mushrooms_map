@@ -1002,3 +1002,13 @@ h1 a.titre:hover { color: var(--accent); }
 .fiche-moment p { margin: 0; }
 .fiche-moment .badges { margin: 0 !important; }
 .fiche-moment details summary { font-size: var(--t-s); }
+
+/* Accueil court (2026-12-19) : les portes vers les pages dédiées. */
+.portes { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.portes li { max-width: none; }
+.portes a {
+  display: block; height: 100%; padding: 14px 16px; border: 1px solid var(--trait); border-radius: var(--rayon);
+  background: var(--surface); color: var(--texte); text-decoration: none; font-size: var(--t-m);
+}
+.portes a strong { display: block; color: var(--accent); font-size: var(--t-l); margin-bottom: 2px; }
+.portes a:hover, .portes a:focus-visible { border-color: var(--accent); }
