@@ -80,3 +80,11 @@ def test_mise_en_page():
 def test_jamais_une_amanite_a_la_une():
     assert L.espece_de_la_semaine([({}, [("oronge", [4, 4]), ("cepe", [3, 3])])]) == "cepe"
     assert L.espece_de_la_semaine([({}, [("oronge", [4, 4])])]) == ""
+
+
+def test_exemple_quand_rien_ne_pousse():
+    vide = {"85": resume([0] * 8, [1] * 8), "74": resume([1] * 8, [1] * 8)}
+    assert L.composer(("85",), "", CARTE, vide) is None
+    c = L.exemple(("85",), CARTE, vide)
+    assert c["sujet"].startswith("[Essai, verdicts inventés]") and "Vendée" in c["texte"]
+    assert "verdicts de cet e-mail sont inventés" in c["html"]

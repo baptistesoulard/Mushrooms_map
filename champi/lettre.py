@@ -361,6 +361,41 @@ def _chemin_espece(code: str) -> str:
     return f"especes/{code.replace('_', '-')}/"
 
 
+# L'essai quand rien ne pousse (2026-12-20) : la vraie mise en page, sur des verdicts INVENTÉS
+# (tout le reste vient de la carte en ligne : départements, communes, photos), objet marqué.
+EXEMPLE = {"cepe": [2, 3, 4, 4, 3, 2, 2, 1], "girolle": [2, 2, 3, 3, 3, 2, 1, 1],
+           "pied_de_mouton": [1, 2, 2, 3, 3, 3, 2, 2]}
+
+
+def exemple(deps: tuple[str, ...], carte: dict, resumes: dict[str, dict], desinscription: str = "",
+            adresse: str = ADRESSE) -> dict | None:
+    """Le courriel d'essai sur des verdicts inventés, calés sur le week-end de la carte."""
+    rangs = jours_du_week_end([j["date"] for j in carte["jours"]])
+    if not rangs:
+        return None
+    decale = rangs[0] - 2                  # le samedi de l'exemple est au rang 2
+    faux: dict[str, dict] = {}
+    for n, (c, r) in enumerate(sorted(resumes.items())):
+        faux[c] = {}
+        for x, jours in r.items():
+            motif = EXEMPLE.get(x, [1] * 8)
+            if c not in deps:              # le reste de la France, pour le baromètre
+                motif = [max(0, v - (n + len(x)) % 3) for v in motif]
+            faux[c][x] = [dict(j, niveau=motif[min(max(k - decale, 0), len(motif) - 1)])
+                          for k, j in enumerate(jours)]
+    courriel = composer(deps, "", carte, faux, desinscription, adresse, tous=faux)
+    if courriel:
+        avis = ("ESSAI : rien ne pousse cette semaine, les verdicts de cet e-mail sont inventés pour montrer "
+                "la mise en page. Le vrai envoi du jeudi ne part que quand ça pousse.")
+        courriel["sujet"] = "[Essai, verdicts inventés] " + courriel["sujet"]
+        courriel["html"] = courriel["html"].replace(
+            f'<body style="margin:0;padding:0;background:{PAPIER}">',
+            f'<body style="margin:0;padding:0;background:{PAPIER}"><p style="margin:0;padding:10px 16px;'
+            f'background:#fff3c4;font:bold 13px {TEXTE};color:{ENCRE};text-align:center">{html.escape(avis)}</p>', 1)
+        courriel["texte"] = avis + "\n\n" + courriel["texte"]
+    return courriel
+
+
 # --- Brevo et le site -----------------------------------------------------------------------------
 
 def _appel(chemin: str, cle: str, corps: dict | None = None) -> dict:
@@ -456,9 +491,7 @@ def main(argv: list[str]) -> int:
     for (deps, espece), destinataires in groupes.items():
         courriel = composer(deps, espece, carte, resumes, desinscription, tous=resumes)
         if courriel is None and essai:
-            courriel = {"sujet": "Essai : rien à annoncer ce week-end", "html": "<p>Aucun département choisi par "
-                        "les abonnés n'a d'espèce « par endroits » ou mieux ce week-end : la lettre ne partirait "
-                        "pas.</p>", "texte": "Rien à annoncer ce week-end : la lettre ne partirait pas."}
+            courriel = exemple(deps, carte, resumes, desinscription)
         if courriel:
             envoyer(cle, expediteur, courriel, destinataires, desinscription)
             envoyes += len(destinataires)
