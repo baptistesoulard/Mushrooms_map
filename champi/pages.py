@@ -389,7 +389,8 @@ def pied_site(racine: str) -> str:
 
 
 def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
-                      departements: list[dict] | None = None, espece: str | None = None) -> list[str]:
+                      departements: list[dict] | None = None, espece: str | None = None,
+                      racine: str = "") -> list[str]:
     """L'inscription à la lettre de la pousse (audit du 2026-12-20) : une adresse e-mail et un
     département (caché sur la page d'un département, une liste ailleurs), l'espèce attendue s'il y en
     a une. Le formulaire poste au service d'envoi (`config.LETTRE`), qui confirme l'adresse par
@@ -428,7 +429,7 @@ def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
                "  </div>",
                '  <p class="muet">Gratuit, le jeudi, seulement quand ça pousse. Votre adresse ne sert qu\'à cette '
                "lettre : jamais vendue ni prêtée, gardée par Brevo (société française, données dans l'Union "
-               'européenne) ; désinscription en un clic. <a href="/a-propos.html#lettre">Vos données</a></p>',
+               'européenne) ; désinscription en un clic. <a href="' + racine + 'a-propos.html#lettre">Vos données</a></p>',
                "  </form>"]
     return lignes
 

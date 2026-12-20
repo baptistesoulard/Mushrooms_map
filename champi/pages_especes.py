@@ -252,7 +252,7 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
         f"Prévenez-moi quand {sujet} revient" if hors else f"Prévenez-moi quand {il} pousse près de chez moi",
         f"Un e-mail quand {sujet} {'revient' if hors else 'pousse'} dans votre département, puis chaque jeudi en "
         "saison : le week-end espèce par espèce et les forêts publiques les mieux placées.",
-        departements=departements, espece=x["code"])
+        departements=departements, espece=x["code"], racine=R)
     lignes += ['  <h2 id="verification">Ce que la carte en sait</h2>'] + ce_que_la_carte_en_sait(x, validation)
     lignes += [f'  <p class="muet">Limite : {e(lim)}</p>' for lim in x.get("limites") or []]
     lignes.append(f'  <p><a href="{R}validation.html">Le détail de la vérification</a> · '
