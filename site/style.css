@@ -824,7 +824,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .une, .bandeau { position: relative; isolation: isolate; color: var(--bande-texte); }
 .une::before, .bandeau::before {
   content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; margin-left: -50vw;
-  background: var(--bande); border-radius: 0 0 28px 28px;
+  background: var(--bande);
 }
 .une a:not(.bouton), .bandeau a:not(.bouton) { color: var(--bande-texte); }
 .une .muet, .bandeau .muet, .bandeau .latin, .bandeau h1 .latin, .une .chapeau, .bandeau .chapeau { color: var(--bande-texte-2); }
@@ -845,7 +845,7 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 @media (max-width: 600px) { .bandeau { margin-top: -20px; padding: 22px 0 26px; } }
 
 .pied-site {
-  margin-top: 56px; padding: 36px 24px 40px; background: var(--bande); color: var(--bande-texte); border-radius: 28px 28px 0 0;
+  margin-top: 56px; padding: 36px 24px 40px; background: var(--bande); color: var(--bande-texte);
 }
 .pied-contenu { max-width: calc(var(--largeur-page) - 48px); margin: 0 auto; display: grid; gap: 10px 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
 .pied-site .marque { display: inline-flex; align-items: center; gap: 10px; color: var(--bande-texte); text-decoration: none; }
