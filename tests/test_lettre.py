@@ -72,15 +72,26 @@ def test_barometre():
 
 
 def test_mise_en_page():
-    """Le sosie sous chaque espèce (une fois par lettre), l'astuce de la semaine, les dessins (sans
-    crédit à afficher), et le baromètre si on le donne."""
+    """Un ⚠ à côté des espèces qui ont un vrai sosie, les sosies en un encart à la fin (une ligne par
+    espèce), l'astuce de la semaine, les dessins (sans crédit à afficher), et le baromètre si on le donne."""
     c = L.composer(("74", "85"), "", CARTE, {**RESUMES, "85": RESUMES["74"]}, tous=RESUMES)
-    assert c["html"].count("Sosie :") == 1 and "Bolet amer" in c["texte"]
+    assert c["html"].count("Sosies à connaître") == 1 and c["html"].count("Bolet amer") == 1
+    assert c["html"].index("Sosies à connaître") < c["html"].index("Ne consommez jamais")
+    assert c["html"].count("Sosie à connaître, en bas") == 2          # le cèpe, dans les deux départements
     assert "L’astuce de la semaine" in c["html"] and "img/especes/cepe-dessin.png" in c["html"]
     assert ".jpg" not in c["html"] and "Photo" not in c["html"]
     assert "La France ce week-end" in c["html"] and "1 dép." in c["html"]
     assert "La France ce week-end" not in L.composer(("74",), "", CARTE, RESUMES)["html"]
     assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
+
+
+def test_vrais_sosies():
+    """« Peu de sosies… » n'est pas un sosie : rien dans l'encart pour le pied-de-mouton."""
+    from champi.especes import ESPECES
+    fiches = {x.code: x for x in ESPECES}
+    assert L.sosie_a_connaitre(fiches["cepe"].confusions).startswith("Bolet amer")
+    for code in ("pied_de_mouton", "trompette", "sparassis", "hygrophore_mars"):
+        assert L.sosie_a_connaitre(fiches[code].confusions) == ""
 
 
 def test_astuce_qui_tourne():

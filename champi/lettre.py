@@ -21,6 +21,7 @@ from __future__ import annotations
 import html
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -151,6 +152,8 @@ TEXTE = "Arial,Helvetica,sans-serif"
 JAMAIS_A_LA_UNE = {"oronge"}
 # Le baromètre national : les espèces à « par endroits » ou mieux dans au moins un département.
 BAROMETRE = True
+# Les sosies : le rouge sombre des avertissements.
+ROUGE = "#8a2a1c"
 
 
 def _pastille(n: int, texte: str) -> str:
@@ -164,6 +167,14 @@ def _phrase(texte: str, n: int = 2) -> str:
     morceaux = [m for m in texte.replace(" : ", " : ").split(". ") if m]
     court = ". ".join(morceaux[:n])
     return court if court.endswith(".") else court + "."
+
+
+def sosie_a_connaitre(confusions: str) -> str:
+    """Le sosie principal d'une fiche (sa première phrase), rien quand la fiche dit qu'il n'y en a
+    guère (« Peu de sosies… » : pied-de-mouton, trompette, sparassis, hygrophore de mars)."""
+    if not confusions or re.match(r"(au printemps, )?peu de ", confusions.strip(), re.I):
+        return ""
+    return _phrase(confusions, 1)
 
 
 def barometre(resumes: dict[str, dict], rangs: list[int]) -> dict[str, int]:
@@ -269,7 +280,7 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     t = [f"{NOM} · la lettre de la pousse", "", "Votre champimétéo du week-end", dates_week_end(date_samedi),
          "", f"{accroche} {chapeau}", ""]
 
-    sosies_vus: set[str] = set()       # le sosie d'une espèce, une fois par lettre
+    sosies: dict[str, str] = {}        # les vrais sosies des espèces annoncées, en encart à la fin
     # Un bloc par département : les espèces en vignettes, la frise, où chercher, le bouton.
     for d, lignes in blocs:
         page = adresse + d.get("page", "")
@@ -284,18 +295,18 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
             nom = especes.get(x, x)
             img = (f'<img src="{e(adresse)}img/especes/{e(x)}-dessin.png" width="56" height="56" alt="" '
                    f'style="display:block;border:0;border-radius:50%">')
-            sosie = ""
-            if x not in sosies_vus and x in fiches and fiches[x].confusions:
-                sosies_vus.add(x)
-                sosie = _phrase(fiches[x].confusions, 1)
-            sosie_html = (f'<br><span style="font:13px/1.45 {TEXTE};color:#8a2a1c">⚠ <strong>Sosie :</strong> {e(sosie)}</span>'
-                          if sosie else "")
+            if x in fiches and x not in sosies:
+                sosie = sosie_a_connaitre(fiches[x].confusions)
+                if sosie:
+                    sosies[x] = sosie
+            marque = (f' <span title="Sosie à connaître, en bas de la lettre" style="font:15px {TEXTE};color:{ROUGE}">⚠</span>'
+                      if x in sosies else "")
             jours_txt = " ".join(_pastille(n, f"{j[:3]}. {NIVEAUX[n]}") for n, j in zip(niveaux, noms_jours))
             h.append(f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px"><tr>'
                      f'<td style="width:64px;vertical-align:middle">{img}</td>'
-                     f'<td style="vertical-align:middle"><a href="{e(adresse)}{e(_chemin_espece(x))}" style="font:bold 17px {TITRE};color:{ENCRE};text-decoration:none">{e(nom)}</a>'
-                     f'<br><span style="line-height:26px">{jours_txt}</span>{sosie_html}</td></tr></table>')
-            t.append(f"- {nom} : {_verdicts(niveaux, noms_jours)}" + (f" (sosie : {sosie})" if sosie else ""))
+                     f'<td style="vertical-align:middle"><a href="{e(adresse)}{e(_chemin_espece(x))}" style="font:bold 17px {TITRE};color:{ENCRE};text-decoration:none">{e(nom)}</a>{marque}'
+                     f'<br><span style="line-height:26px">{jours_txt}</span></td></tr></table>')
+            t.append(f"- {nom} : {_verdicts(niveaux, noms_jours)}" + (" ⚠" if x in sosies else ""))
         if FRISE:
             h.append(f'<p style="margin:14px 0 0;font:bold 12px {TEXTE};letter-spacing:.08em;text-transform:uppercase;color:{GRIS}">La semaine</p>')
             h.append(frise(resumes[d["code"]], [x for x, _ in lignes], especes, [j["date"] for j in carte["jours"]]))
@@ -352,8 +363,16 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     avert = ("Ne consommez jamais un champignon sans identification certaine : faites contrôler votre "
              "récolte par un pharmacien ou une société mycologique.")
     pied = "Un indice calculé chaque nuit, pas une promesse de récolte. Le site dit où chercher, jamais si votre récolte se mange."
+    # Les sosies à connaître : une ligne par espèce annoncée qui en a un vrai, juste avant l'avertissement.
+    encart = ""
+    if sosies:
+        encart = (f'<p style="margin:0 0 6px;font:600 15px {TITRE};font-variant:small-caps;letter-spacing:.1em;color:{ROUGE}">⚠ Sosies à connaître</p>'
+                  + "".join(f'<p style="margin:0 0 6px;font:13px/1.45 {TEXTE};color:{ENCRE}"><strong>{e(especes.get(x, x))} :</strong> {e(texte)}</p>'
+                            for x, texte in sosies.items()))
+        t += ["SOSIES À CONNAÎTRE"] + [f"- {especes.get(x, x)} : {texte}" for x, texte in sosies.items()] + [""]
     h.append(f'<tr><td style="padding:16px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-             f'<td style="border:2px solid {ENCRE};padding:10px 12px;font:bold 14px/1.5 {TEXTE};color:{ENCRE}">{e(avert)}</td></tr></table></td></tr>')
+             f'<td style="border:2px solid {ENCRE};padding:10px 12px">{encart}'
+             f'<p style="margin:0;font:bold 14px/1.5 {TEXTE};color:{ENCRE}">{e(avert)}</p></td></tr></table></td></tr>')
     h.append(f'<tr><td style="background:{VERT};padding:18px 24px;font:12px/1.6 {TEXTE};color:#dfe9e1">'
              f'{e(pied)}<br>Vous recevez cet e-mail parce que vous vous êtes inscrit sur '
              f'<a href="{e(adresse)}" style="color:#ffffff">champimeteo.fr</a>. Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée.')
