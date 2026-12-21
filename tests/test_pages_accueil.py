@@ -381,3 +381,6 @@ def test_lettre_sur_accueil(monkeypatch):
     assert "data-lettre-departement" in page
     assert '<optgroup label="' in page and "(85)</option>" in page and "Toute la région" in page
     assert page.index('class="lettre"') < page.index("Comment ça marche")
+    # L'avant-goût : le haut d'une lettre, à côté du formulaire, et l'image existe.
+    assert 'src="img/lettre-exemple.jpg"' in page and "lettre-apercu" in page
+    assert (Path(__file__).parent.parent / "site/img/lettre-exemple.jpg").is_file()

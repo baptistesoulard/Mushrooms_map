@@ -425,8 +425,15 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
     lettre = formulaire_lettre("La lettre de la pousse",
                                "Un e-mail quand ça pousse dans vos départements, chaque jeudi pour le week-end.",
                                departements=departements)
+    # À côté, un avant-goût : l'en-tête et un département d'une lettre en image (`img/lettre-exemple.jpg`, verdicts inventés
+    # d'un week-end d'octobre ; à refaire si la mise en page de la lettre change).
     if lettre:
-        lignes += ['  <section class="bloc">', *lettre, "  </section>"]
+        lignes += ['  <section class="bloc lettre-une">', *lettre,
+                   '  <figure class="lettre-apercu"><img src="img/lettre-exemple.jpg" width="520" height="726" '
+                   'loading="lazy" alt="Le haut d\'une lettre : le week-end en Haute-Savoie, cèpe favorable samedi, '
+                   'girolle et pied-de-mouton par endroits, avec leurs dessins.">'
+                   "<figcaption>Un exemple de lettre, un week-end d'octobre.</figcaption></figure>",
+                   "  </section>"]
 
     # Comment ça marche : trois mots.
     lignes += ['  <section class="bloc">',
