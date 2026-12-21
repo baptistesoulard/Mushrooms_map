@@ -30,7 +30,7 @@ JOURS_COURTS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 # Le plan du pied de page, en chemins depuis la racine du site.
 PLAN = [("./", "Accueil"), ("carte/", "La carte"), ("en-ce-moment.html", "En ce moment"),
         ("especes/", "Les espèces"), ("calendrier/", "Calendrier"), ("departements/", "Par département"),
-        ("methode.html", "Méthode"), ("validation.html", "Face aux observations"),
+        ("methode.html", "Méthode"), ("validation.html", "Ce que vaut la carte"),
         ("avant-de-partir.html", "Avant de partir"), ("a-propos.html", "À propos")]
 
 # La barre du haut, sur toutes les pages, la carte comprise : les rubriques, en chemins depuis la
@@ -38,7 +38,7 @@ PLAN = [("./", "Accueil"), ("carte/", "La carte"), ("en-ce-moment.html", "En ce 
 BARRE = [("carte/", "La carte"), ("en-ce-moment.html", "En ce moment"), ("especes/", "Les espèces"),
          ("departements/", "Départements"), ("avant-de-partir.html", "Avant de partir"),
          ("methode.html", "Méthode")]
-MENU = BARRE + [("validation.html", "Face aux observations"), ("a-propos.html", "À propos")]
+MENU = BARRE + [("validation.html", "Ce que vaut la carte"), ("a-propos.html", "À propos")]
 # Les pages écrites à la main, dont `python -m champi.pages barre` réécrit la barre. La page 404
 # (servie par GitHub Pages à toute adresse inconnue) a `<base href="/">` et n'est jamais indexée.
 STATIQUES = ["a-propos.html", "avant-de-partir.html", "methode.html", "validation.html", "carte/index.html",

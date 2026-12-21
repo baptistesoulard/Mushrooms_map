@@ -810,6 +810,8 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .carte-espece { border: 1px solid var(--trait); border-radius: var(--rayon-l); padding: 12px 14px; margin: 12px 0; background: var(--surface); }
 .carte-espece h3 { font-size: var(--t-l); }
 .carte-espece .latin { font-style: italic; color: var(--texte-3); font-weight: 400; }
+.carte-espece summary { cursor: pointer; font-size: var(--t-l); }
+.carte-espece[open] summary { margin-bottom: 8px; }
 code { background: var(--surface-2); padding: 1px 4px; border-radius: 4px; font-size: .9em; }
 .carte-espece h2 { font-size: var(--t-l); margin-top: 0; }
 .carte-espece h2 a, .carte-espece h3 a { color: inherit; }
