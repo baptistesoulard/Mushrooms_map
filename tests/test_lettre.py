@@ -145,13 +145,23 @@ def test_bienvenue_hors_saison():
     assert "Cèpe : " in c["texte"] and "Girolle : " in c["texte"] and "en saison" not in c["texte"]
     assert "https://d" in c["html"] and "img/especes/cepe-dessin.png" in c["html"]
     c = L.bienvenue(("85", "74"), "", carte, hiver)
-    assert "vos 2 départements" in c["sujet"] and "Girolle : en saison (par endroits)" in c["texte"]
+    assert "vos 2 départements" in c["sujet"] and "Girolle : Vendée par endroits (en saison), Haute-Savoie " in c["texte"]
+    assert c["html"].count("img/especes/girolle-dessin.png") == 1      # un seul tableau : une ligne par espèce
+    assert c["texte"].index("Girolle") < c["texte"].index("Cèpe")       # ce qui pousse déjà, en tête
     assert "rendez-vous jeudi" in c["texte"]
     assert L.bienvenue(("74",), "cepe", carte, hiver)["texte"].count(" : mi-") + \
         L.bienvenue(("74",), "cepe", carte, hiver)["texte"].count(" : début ") + \
         L.bienvenue(("74",), "cepe", carte, hiver)["texte"].count(" : fin ") == 1   # seulement l'espèce choisie
     assert L.bienvenue(("99",), "", carte, hiver) is None
     assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
+
+
+def test_bienvenue_en_saison_mais_calme():
+    """« en saison » en gris, et la phrase qui l'explique, quand c'est la période mais rien en ce moment."""
+    carte = {**CARTE, "departements": [dict(d, centre=[46.0, 6.4]) for d in CARTE["departements"]]}
+    c = L.bienvenue(("74",), "", carte, {"74": resume([1] * 8, [0] * 8)})
+    assert "Cèpe : en saison" in c["texte"] and "mais rien ne pousse en ce moment" in c["html"]
+    assert "défavorable" not in c["html"].split("Le retour des champignons")[1].split("Ne consommez")[0]
 
 
 def test_nouveaux():

@@ -454,35 +454,47 @@ BIENVENUE_ESPECES = 8           # les espèces par département
 BIENVENUE_JOURS = 3             # un contact créé il y a plus longtemps n'est plus « nouveau »
 
 
-def retour_des_especes(dep: dict, carte: dict, resume: dict, espece: str = "") -> list[tuple[str, int, str]]:
-    """(code, verdict, quand) : les espèces déjà en saison cette semaine (verdict de leur meilleur jour,
-    « en saison »), puis les autres à la date de leur prochaine pleine saison (« mi-juillet »).
-    `espece` : seulement celle-là (abonné depuis une fiche)."""
+def retour_des_especes(dep: dict, carte: dict, resume: dict, espece: str = "") -> dict[str, tuple[int, str, int]]:
+    """Par espèce, (verdict, quand, ordre) : déjà en saison cette semaine (le verdict de son meilleur
+    jour, « en saison »), sinon la date de sa prochaine pleine saison (« mi-juillet ») ; `ordre` pour
+    trier (en saison d'abord, puis la plus proche). `espece` : seulement celle-là (abonné depuis une fiche)."""
     from .modele import prochaines_saisons
     from .redaction import vers_date
     especes = [x for x in carte["especes"] if (not espece or x["code"] == espece) and x["code"] not in JAMAIS_A_LA_UNE]
     jours = [date.fromisoformat(j["date"]) for j in carte["jours"]][:JOURS_FRISE]
-    en_saison = []
+    sortie = {}
     for x in especes:
         r = resume.get(x["code"]) or []
         meilleur = max((int(j.get("niveau", 0)) for j in r[:len(jours)]), default=0)
         if meilleur > 0:
-            en_saison.append((x["code"], meilleur, "en saison"))
-    en_saison.sort(key=lambda t: -t[1])
-    prochaines = [(x["code"], 0, vers_date(d)) for x, d in prochaines_saisons(dep, especes, resume, jours)]
-    return (en_saison + prochaines)[:BIENVENUE_ESPECES]
+            sortie[x["code"]] = (meilleur, "en saison", -meilleur)
+    for x, d in prochaines_saisons(dep, especes, resume, jours):
+        sortie[x["code"]] = (0, vers_date(d), d.toordinal())
+    return sortie
+
+
+def _cellule(v: int, quand: str) -> str:
+    """Une case du tableau de bienvenue : le verdict en couleur quand ça pousse, « en saison » en gris
+    quand c'est la période mais rien en ce moment, sinon la date du retour."""
+    e = html.escape
+    if v >= 2:
+        return _pastille(v, NIVEAUX[v])
+    if v == 1:
+        return f'<span style="font:italic 13px {TEXTE};color:{GRIS};white-space:nowrap">en saison</span>'
+    return f'<span style="font:bold 13px {TEXTE};color:{ENCRE}">{e(quand).replace("mi-", "mi&#8209;")}</span>'
 
 
 def bienvenue(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str, dict],
               desinscription: str = "", adresse: str = ADRESSE) -> dict | None:
-    """L'e-mail de bienvenue d'un nouvel abonné (sujet, HTML, texte), ou None sans département connu."""
+    """L'e-mail de bienvenue d'un nouvel abonné (sujet, HTML, texte), ou None sans département connu.
+    Le retour des espèces en UN tableau : une ligne par espèce, une colonne par département."""
     par_code = {d["code"]: d for d in carte["departements"]}
     connus = [par_code[c] for c in deps if c in par_code and c in resumes]
     if not connus:
         return None
     especes = {x["code"]: x["nom"] for x in carte["especes"]}
     blocs = [(d, retour_des_especes(d, carte, resumes[d["code"]], espece)) for d in connus]
-    pousse = any(v >= 3 for _, lignes in blocs for _, v, _ in lignes)
+    pousse = any(v >= 3 for _, r in blocs for v, _, _ in r.values())
     lieu = connus[0]["nom"] if len(connus) == 1 else f"vos {len(connus)} départements"
     sujet = f"C'est confirmé : la lettre de la pousse pour {lieu}"
     phrase = ("Ça pousse déjà par endroits chez vous : rendez-vous jeudi pour le week-end." if pousse else
@@ -494,30 +506,47 @@ def bienvenue(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str
     t = [f"{NOM} · la lettre de la pousse", "", "C'est confirmé !",
          "Chaque jeudi où ça pousse dans vos départements, vous recevrez la champimétéo du week-end. Pas de pousse, pas d'e-mail.",
          "", phrase, ""]
-    h.append(f'<tr><td style="padding:28px 24px 8px"><p style="margin:0;font:600 15px {TITRE};font-variant:small-caps;'
-             f'letter-spacing:.1em;color:{VERT}">Le retour des champignons</p></td></tr>')
+    colonnes = blocs[:BIENVENUE_DEPARTEMENTS]
+    ordre: dict[str, int] = {}
+    for _, r in colonnes:
+        for x, (_, _, o) in r.items():
+            ordre[x] = min(ordre.get(x, o), o)
+    lignes = sorted(ordre, key=lambda x: ordre[x])[:BIENVENUE_ESPECES]
+    h.append(f'<tr><td style="padding:28px 24px 22px;border-bottom:6px solid {PAPIER}">'
+             f'<p style="margin:0 0 12px;font:600 15px {TITRE};font-variant:small-caps;letter-spacing:.1em;color:{VERT}">'
+             f'Le retour des champignons</p>')
     t.append("LE RETOUR DES CHAMPIGNONS")
-    for d, lignes in blocs[:BIENVENUE_DEPARTEMENTS]:
-        page = adresse + d.get("page", "")
-        h.append(f'<tr><td style="padding:10px 24px 22px;border-bottom:6px solid {PAPIER}">'
-                 f'<h2 style="margin:0 0 10px;font:500 24px/1.2 {TITRE}"><a href="{e(page)}" style="color:{ENCRE};text-decoration:none">'
-                 f'{e(d["nom"])} <span style="color:{GRIS};font-size:17px">({e(d["code"])})</span></a></h2>')
-        t += [f"{d['nom'].upper()} ({d['code']})", page]
-        if not lignes:
-            h.append(f'<p style="margin:0;font:14px {TEXTE};color:{GRIS}">Rien de prévu ici pour l’instant.</p>')
-        for x, v, quand in lignes:
-            pastille = _pastille(v, f"{quand} · {NIVEAUX[v]}") if v else (
-                f'<span style="display:inline-block;border:1px solid {TRAIT};color:{ENCRE};font:bold 12px {TEXTE};'
-                f'padding:2px 8px;border-radius:3px;white-space:nowrap">{e(quand)}</span>')
-            h.append(f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 6px"><tr>'
-                     f'<td style="width:48px;vertical-align:middle"><img src="{e(adresse)}img/especes/{e(x)}-dessin.png" width="40" height="40" alt="" '
+    if not lignes:
+        h.append(f'<p style="margin:0;font:14px {TEXTE};color:{GRIS}">Rien de prévu chez vous pour l’instant.</p>')
+    else:
+        tete = "".join(f'<th style="font:600 12px/1.25 {TEXTE};color:{GRIS};text-align:left;padding:0 0 6px 8px;vertical-align:bottom">'
+                       f'<a href="{e(adresse + d.get("page", ""))}" style="color:{GRIS};text-decoration:none">{e(d["nom"])}</a></th>'
+                       for d, _ in colonnes)
+        h.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><th></th>{tete}</tr>')
+        for x in lignes:
+            cases = "".join(f'<td style="padding:6px 0 6px 8px;border-top:1px solid #e3e5d8;vertical-align:middle">'
+                            + (_cellule(*r[x][:2]) if x in r else f'<span style="color:{GRIS}">–</span>') + "</td>"
+                            for _, r in colonnes)
+            h.append(f'<tr><td style="padding:6px 0;border-top:1px solid #e3e5d8;vertical-align:middle">'
+                     f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+                     f'<td style="width:38px;vertical-align:middle"><img src="{e(adresse)}img/especes/{e(x)}-dessin.png" width="32" height="32" alt="" '
                      f'style="display:block;border:0;border-radius:50%"></td>'
-                     f'<td style="vertical-align:middle;padding-right:10px"><a href="{e(adresse)}{e(_chemin_espece(x))}" '
-                     f'style="font:bold 16px {TITRE};color:{ENCRE};text-decoration:none">{e(especes.get(x, x))}</a></td>'
-                     f'<td style="vertical-align:middle">{pastille}</td></tr></table>')
-            t.append(f"- {especes.get(x, x)} : {quand}" + (f" ({NIVEAUX[v]})" if v else ""))
-        h.append("</td></tr>")
-        t.append("")
+                     f'<td style="vertical-align:middle"><a href="{e(adresse)}{e(_chemin_espece(x))}" '
+                     f'style="font:bold 15px/1.2 {TITRE};color:{ENCRE};text-decoration:none">{e(especes.get(x, x))}</a></td>'
+                     f'</tr></table></td>{cases}</tr>')
+            valeurs = [(d["nom"], r[x]) for d, r in colonnes if x in r]
+            mots = lambda v: (NIVEAUX[v[0]] + " (en saison)") if v[0] >= 2 else v[1]
+            if len({mots(v) for _, v in valeurs}) == 1:
+                t.append(f"- {especes.get(x, x)} : {mots(valeurs[0][1])}")
+            else:
+                t.append(f"- {especes.get(x, x)} : " + ", ".join(f"{n} {mots(v)}" for n, v in valeurs))
+        h.append("</table>")
+        if any(r.get(x, (0,))[0] == 1 for _, r in colonnes for x in lignes):
+            h.append(f'<p style="margin:10px 0 0;font:12px/1.5 {TEXTE};color:{GRIS}">« En saison » : c’est sa période, '
+                     f'mais rien ne pousse en ce moment.</p>')
+            t.append("« En saison » : c'est sa période, mais rien ne pousse en ce moment.")
+    h.append("</td></tr>")
+    t.append("")
     reste = blocs[BIENVENUE_DEPARTEMENTS:]
     if reste:
         noms = ", ".join(d["nom"] for d, _ in reste)
