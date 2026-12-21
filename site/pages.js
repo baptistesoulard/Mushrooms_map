@@ -68,8 +68,8 @@ async function methode() {
       ["En pratique", e.meteo_texte],
     ];
     if (e.confusions) lignes.push(["Confusions possibles", e.confusions]);
-    const carteEsp = el("section", { class: "carte-espece" },
-      el("h3", {}, `${e.nom} `, el("span", { class: "latin" }, e.latin)), tableau(lignes));
+    const carteEsp = el("details", { class: "carte-espece" },
+      el("summary", {}, el("strong", {}, e.nom), " ", el("span", { class: "latin" }, e.latin)), tableau(lignes));
     for (const l of e.limites) carteEsp.append(el("p", { class: "muet" }, `Limite : ${l}`));
     zone.append(carteEsp);
   }
