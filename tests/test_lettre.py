@@ -132,3 +132,34 @@ def test_week_end_qui_se_suit():
     jours = [f"2026-12-{j}" for j in range(20, 28)]            # dimanche 20 → dimanche 27
     assert L.jours_du_week_end(jours) == [6, 7]
     assert L.jours_du_week_end(jours[:7]) == [6]
+
+
+def test_bienvenue_hors_saison():
+    """L'inscription confirmée et, hors saison, le retour des espèces à la latitude du département
+    (`modele.prochaines_saisons`) ; ce qui pousse déjà, en tête."""
+    carte = {**CARTE, "departements": [dict(d, centre=[46.0, 6.4]) for d in CARTE["departements"]]}
+    hiver = {"74": resume([0] * 8, [0] * 8), "85": resume([0] * 8, [3] * 8)}
+    c = L.bienvenue(("74",), "", carte, hiver, "https://d")
+    assert c["sujet"] == "C'est confirmé : la lettre de la pousse pour Haute-Savoie"
+    assert "C'est calme" in c["texte"] or "c'est calme" in c["texte"]
+    assert "Cèpe : " in c["texte"] and "Girolle : " in c["texte"] and "en saison" not in c["texte"]
+    assert "https://d" in c["html"] and "img/especes/cepe-dessin.png" in c["html"]
+    c = L.bienvenue(("85", "74"), "", carte, hiver)
+    assert "vos 2 départements" in c["sujet"] and "Girolle : en saison (par endroits)" in c["texte"]
+    assert "rendez-vous jeudi" in c["texte"]
+    assert L.bienvenue(("74",), "cepe", carte, hiver)["texte"].count(" : mi-") + \
+        L.bienvenue(("74",), "cepe", carte, hiver)["texte"].count(" : début ") + \
+        L.bienvenue(("74",), "cepe", carte, hiver)["texte"].count(" : fin ") == 1   # seulement l'espèce choisie
+    assert L.bienvenue(("99",), "", carte, hiver) is None
+    assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
+
+
+def test_nouveaux():
+    """Seulement les contacts pas encore accueillis et arrivés depuis moins de trois jours."""
+    from datetime import datetime, timezone
+    maintenant = datetime(2026, 12, 21, 23, 30, tzinfo=timezone.utc)
+    contacts = [{"id": 1, "createdAt": "2026-12-21T10:00:00.000+01:00"},
+                {"id": 2, "createdAt": "2026-12-20T10:00:00.000+01:00"},
+                {"id": 3, "createdAt": "2026-11-01T10:00:00.000+01:00"},     # abonné de longue date
+                {"id": 4, "createdAt": "pas une date"}]
+    assert [c["id"] for c in L.nouveaux(contacts, {"2"}, maintenant)] == [1]

@@ -15,7 +15,7 @@ import json
 import re
 
 from . import especes as E
-from .modele import dates_saison, plancher_altitude
+from .modele import dates_saison, plancher_altitude, prochaines_saisons
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
 from .pages import (JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
@@ -206,34 +206,6 @@ def section_forets(forets: list[dict], especes: list[dict], jours: list[date], l
 # --- Ce qui revient, quand rien ne pousse (audit du 2026-12-20) ---------------------------
 
 PROCHAINES_MAX = 3        # les espèces nommées dans « Prochaine pleine saison ici »
-
-
-def prochaines_saisons(dep: dict, especes: list[dict], resumes: dict, jours: list[date]) -> list[tuple[dict, date]]:
-    """Les espèces hors saison toute la semaine, avec le début de leur prochaine pleine saison à la
-    latitude du département (`modele.dates_saison`, la règle du calcul : rien d'écrit à la main), la
-    plus proche d'abord. Sans les espèces qui n'ont rien de calculé ici, ni celles de montagne dont
-    le plancher passe au-dessus des plus hautes forêts du département."""
-    if not jours or "centre" not in dep:
-        return []
-    lat, aujourdhui = dep["centre"][0], jours[0].toordinal()
-    sortie = []
-    for x in especes:
-        r = resumes.get(x["code"]) or []
-        if not r or any(j["niveau"] > 0 for j in r[:len(jours)]):
-            continue
-        esp = E.PAR_CODE.get(x["code"])
-        if esp is None:
-            continue
-        if esp.plancher[1] > 0:
-            haut = max((t["a"] for t in r[0].get("tranches") or []), default=0)
-            if haut <= float(plancher_altitude(esp, lat)[0]):
-                continue
-        debuts = [dates_saison(esp, a, lat)[1] for a in (jours[0].year, jours[0].year + 1)]
-        debut = min((d for d in debuts if d > aujourdhui), default=None)
-        if debut is not None:
-            sortie.append((x, date.fromordinal(int(debut))))
-    sortie.sort(key=lambda t: t[1])
-    return sortie
 
 
 def phrase_prochaines(prochaines: list[tuple[dict, date]]) -> str:

@@ -216,6 +216,66 @@ def _bouton(url: str, texte: str) -> str:
             f'</td></tr></table>')
 
 
+def _entete(sujet: str, apercu: str, sur_titre: str, titre: str, chapeau: str, phrase: str,
+            adresse: str = ADRESSE) -> list[str]:
+    """Le début de l'e-mail : l'aplat vert, comme l'en-tête du site (`pages.barre`, `pages.bandeau`) :
+    la marque, un filet, le sur-titre en petites capitales, le grand titre, le chapeau, la phrase en
+    italique, le bouton. `apercu` : le texte gris sous l'objet dans la boîte de réception."""
+    e = html.escape
+    return ['<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">'
+            f'<title>{e(sujet)}</title></head>'
+            f'<body style="margin:0;padding:0;background:{PAPIER}">',
+            f'<div style="display:none;max-height:0;overflow:hidden;opacity:0">{e(apercu)}&#8199;&#847;' + "&#8199;&#847;" * 40 + '</div>',
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{PAPIER}"><tr><td align="center" style="padding:16px 8px">',
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #d6d8cb">',
+            f'<tr><td style="background:{VERT};padding:16px 24px 28px">'
+            f'<a href="{e(adresse)}" style="text-decoration:none;color:{BANDE_TEXTE}">'
+            f'<img src="{e(adresse)}img/marque-lettre.png" width="34" height="34" alt="" style="vertical-align:middle;border:0">'
+            f'<span style="font:500 25px {TITRE};color:{BANDE_TEXTE};vertical-align:middle;padding-left:10px;letter-spacing:.01em">'
+            f'Champi<i style="font-weight:400;color:{BANDE_TEXTE_2}">météo</i></span></a>'
+            f'<div style="border-top:1px solid {BANDE_TRAIT};margin:14px 0 22px;font-size:0;line-height:0">&nbsp;</div>'
+            f'<p style="display:inline-block;margin:0;padding-top:8px;border-top:1px solid {BANDE_TRAIT};font:600 15px/1.5 {TITRE};'
+            f'font-variant:small-caps;letter-spacing:.1em;color:{BANDE_TEXTE_2}">{e(sur_titre)}</p>'
+            f'<h1 style="margin:8px 0 12px;font:500 36px/1.06 {TITRE};letter-spacing:-.02em;color:{BANDE_TEXTE}">{e(titre)}</h1>'
+            f'<p style="margin:0 0 16px;font:17px/1.5 {TEXTE};color:{BANDE_TEXTE_2}">{e(chapeau)}</p>'
+            f'<p style="margin:0;padding:14px 0;border-top:1px solid {BANDE_TRAIT};border-bottom:1px solid {BANDE_TRAIT};'
+            f'font:italic 21px/1.35 {TITRE};color:{BANDE_TEXTE}">{e(phrase)}</p>'
+            f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 0"><tr>'
+            f'<td style="background:{BANDE_TEXTE};border-radius:12px"><a href="{e(adresse)}carte/" style="display:inline-block;'
+            f'padding:12px 22px;font:600 17px {TEXTE};color:{VERT};text-decoration:none">Voir la carte</a></td></tr></table>'
+            f'</td></tr>']
+
+
+def _pied(h: list[str], t: list[str], sosies: dict[str, str], especes: dict, desinscription: str,
+          adresse: str = ADRESSE) -> None:
+    """La fin de l'e-mail : les sosies à connaître (s'il y en a) dans le cadre de l'avertissement
+    d'identification, puis le pied vert (désinscription)."""
+    e = html.escape
+    avert = ("Ne consommez jamais un champignon sans identification certaine : faites contrôler votre "
+             "récolte par un pharmacien ou une société mycologique.")
+    pied = "Un indice calculé chaque nuit, pas une promesse de récolte. Le site dit où chercher, jamais si votre récolte se mange."
+    # Les sosies à connaître : une ligne par espèce annoncée qui en a un vrai, juste avant l'avertissement.
+    encart = ""
+    if sosies:
+        encart = (f'<p style="margin:0 0 6px;font:600 15px {TITRE};font-variant:small-caps;letter-spacing:.1em;color:{ROUGE}">⚠ Sosies à connaître</p>'
+                  + "".join(f'<p style="margin:0 0 6px;font:13px/1.45 {TEXTE};color:{ENCRE}"><strong>{e(especes.get(x, x))} :</strong> {e(texte)}</p>'
+                            for x, texte in sosies.items()))
+        t += ["SOSIES À CONNAÎTRE"] + [f"- {especes.get(x, x)} : {texte}" for x, texte in sosies.items()] + [""]
+    h.append(f'<tr><td style="padding:16px 24px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+             f'<td style="border:2px solid {ENCRE};padding:10px 12px">{encart}'
+             f'<p style="margin:0;font:bold 14px/1.5 {TEXTE};color:{ENCRE}">{e(avert)}</p></td></tr></table></td></tr>')
+    h.append(f'<tr><td bgcolor="{VERT}" style="background:{VERT};padding:20px 24px;font:12px/1.6 {TEXTE};color:#dfe9e1">'
+             f'{e(pied)}<br>Vous recevez cet e-mail parce que vous vous êtes inscrit sur '
+             f'<a href="{e(adresse)}" style="color:#ffffff">champimeteo.fr</a>. Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée.')
+    t += [avert, "", pied, "Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée."]
+    if desinscription:
+        h.append(f' <a href="{e(desinscription)}" style="color:#ffffff">Se désinscrire</a>.')
+        t.append(f"Se désinscrire : {desinscription}")
+    h.append("</td></tr></table></td></tr></table></body></html>")
+
+
 def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str, dict],
              desinscription: str = "", adresse: str = ADRESSE, tous: dict[str, dict] | None = None) -> dict | None:
     """L'e-mail d'un groupe d'abonnés (sujet, HTML, texte), ou None si rien n'est à annoncer.
@@ -251,34 +311,10 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     version = "".join(ch for ch in str(carte.get("genere_le", ""))[:16] if ch.isdigit())
 
     e = html.escape
-    h = ['<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
-         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-         '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">'
-         f'<title>{e(sujet)}</title></head>'
-         f'<body style="margin:0;padding:0;background:{PAPIER}">',
-         # Le texte d'aperçu, sous l'objet dans la boîte de réception.
-         f'<div style="display:none;max-height:0;overflow:hidden;opacity:0">{e(chapeau)}&#8199;&#847;' + "&#8199;&#847;" * 40 + '</div>',
-         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{PAPIER}"><tr><td align="center" style="padding:16px 8px">',
-         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #d6d8cb">',
-         # L'aplat vert, comme l'en-tête du site (`pages.barre`, `pages.bandeau`) : la marque, un filet, le
-         # sur-titre en petites capitales, le grand titre, le chapeau, la phrase du jour en italique, le bouton.
-         f'<tr><td style="background:{VERT};padding:16px 24px 28px">'
-         f'<a href="{e(adresse)}" style="text-decoration:none;color:{BANDE_TEXTE}">'
-         f'<img src="{e(adresse)}img/marque-lettre.png" width="34" height="34" alt="" style="vertical-align:middle;border:0">'
-         f'<span style="font:500 25px {TITRE};color:{BANDE_TEXTE};vertical-align:middle;padding-left:10px;letter-spacing:.01em">'
-         f'Champi<i style="font-weight:400;color:{BANDE_TEXTE_2}">météo</i></span></a>'
-         f'<div style="border-top:1px solid {BANDE_TRAIT};margin:14px 0 22px;font-size:0;line-height:0">&nbsp;</div>'
-         f'<p style="display:inline-block;margin:0;padding-top:8px;border-top:1px solid {BANDE_TRAIT};font:600 15px/1.5 {TITRE};'
-         f'font-variant:small-caps;letter-spacing:.1em;color:{BANDE_TEXTE_2}">La lettre de la pousse · {e(dates_week_end(date_samedi).lower())}</p>'
-         f'<h1 style="margin:8px 0 12px;font:500 36px/1.06 {TITRE};letter-spacing:-.02em;color:{BANDE_TEXTE}">Votre champimétéo du week-end</h1>'
-         f'<p style="margin:0 0 16px;font:17px/1.5 {TEXTE};color:{BANDE_TEXTE_2}">Ce qui pousse ce week-end dans vos départements, '
-         f'espèce par espèce. Un indice, pas une promesse de récolte.</p>'
-         f'<p style="margin:0;padding:14px 0;border-top:1px solid {BANDE_TRAIT};border-bottom:1px solid {BANDE_TRAIT};'
-         f'font:italic 21px/1.35 {TITRE};color:{BANDE_TEXTE}">{e(accroche)} {e(chapeau)}</p>'
-         f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 0"><tr>'
-         f'<td style="background:{BANDE_TEXTE};border-radius:12px"><a href="{e(adresse)}carte/" style="display:inline-block;'
-         f'padding:12px 22px;font:600 17px {TEXTE};color:{VERT};text-decoration:none">Voir la carte</a></td></tr></table>'
-         f'</td></tr>']
+    h = _entete(sujet, chapeau, f"La lettre de la pousse · {dates_week_end(date_samedi).lower()}",
+                "Votre champimétéo du week-end",
+                "Ce qui pousse ce week-end dans vos départements, espèce par espèce. Un indice, pas une promesse de récolte.",
+                f"{accroche} {chapeau}", adresse)
     t = [f"{NOM} · la lettre de la pousse", "", "Votre champimétéo du week-end", dates_week_end(date_samedi),
          "", f"{accroche} {chapeau}", ""]
 
@@ -365,27 +401,7 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
                  f'</td></tr>')
         t += [f"La carte : {adresse}carte/", ""]
 
-    avert = ("Ne consommez jamais un champignon sans identification certaine : faites contrôler votre "
-             "récolte par un pharmacien ou une société mycologique.")
-    pied = "Un indice calculé chaque nuit, pas une promesse de récolte. Le site dit où chercher, jamais si votre récolte se mange."
-    # Les sosies à connaître : une ligne par espèce annoncée qui en a un vrai, juste avant l'avertissement.
-    encart = ""
-    if sosies:
-        encart = (f'<p style="margin:0 0 6px;font:600 15px {TITRE};font-variant:small-caps;letter-spacing:.1em;color:{ROUGE}">⚠ Sosies à connaître</p>'
-                  + "".join(f'<p style="margin:0 0 6px;font:13px/1.45 {TEXTE};color:{ENCRE}"><strong>{e(especes.get(x, x))} :</strong> {e(texte)}</p>'
-                            for x, texte in sosies.items()))
-        t += ["SOSIES À CONNAÎTRE"] + [f"- {especes.get(x, x)} : {texte}" for x, texte in sosies.items()] + [""]
-    h.append(f'<tr><td style="padding:16px 24px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-             f'<td style="border:2px solid {ENCRE};padding:10px 12px">{encart}'
-             f'<p style="margin:0;font:bold 14px/1.5 {TEXTE};color:{ENCRE}">{e(avert)}</p></td></tr></table></td></tr>')
-    h.append(f'<tr><td bgcolor="{VERT}" style="background:{VERT};padding:20px 24px;font:12px/1.6 {TEXTE};color:#dfe9e1">'
-             f'{e(pied)}<br>Vous recevez cet e-mail parce que vous vous êtes inscrit sur '
-             f'<a href="{e(adresse)}" style="color:#ffffff">champimeteo.fr</a>. Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée.')
-    t += [avert, "", pied, "Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée."]
-    if desinscription:
-        h.append(f' <a href="{e(desinscription)}" style="color:#ffffff">Se désinscrire</a>.')
-        t.append(f"Se désinscrire : {desinscription}")
-    h.append("</td></tr></table></td></tr></table></body></html>")
+    _pied(h, t, sosies, especes, desinscription, adresse)
     return {"sujet": sujet, "html": "".join(h), "texte": "\n".join(t)}
 
 
@@ -427,6 +443,112 @@ def exemple(deps: tuple[str, ...], carte: dict, resumes: dict[str, dict], desins
             f'background:#fff3c4;font:bold 13px {TEXTE};color:{ENCRE};text-align:center">{html.escape(avis)}</p>', 1)
         courriel["texte"] = avis + "\n\n" + courriel["texte"]
     return courriel
+
+
+# --- La lettre de bienvenue (2026-12-21) ----------------------------------------------------------
+# À chaque nouvel abonné, même hors saison : l'inscription confirmée, ce qui pousse déjà, et quand
+# reviennent les principales espèces dans ses départements (`modele.prochaines_saisons`, la règle du
+# calcul). Partie avec l'envoi de la nuit qui suit la confirmation de l'adresse.
+BIENVENUE_DEPARTEMENTS = 4      # les départements détaillés ; les autres tiennent en une phrase
+BIENVENUE_ESPECES = 8           # les espèces par département
+BIENVENUE_JOURS = 3             # un contact créé il y a plus longtemps n'est plus « nouveau »
+
+
+def retour_des_especes(dep: dict, carte: dict, resume: dict, espece: str = "") -> list[tuple[str, int, str]]:
+    """(code, verdict, quand) : les espèces déjà en saison cette semaine (verdict de leur meilleur jour,
+    « en saison »), puis les autres à la date de leur prochaine pleine saison (« mi-juillet »).
+    `espece` : seulement celle-là (abonné depuis une fiche)."""
+    from .modele import prochaines_saisons
+    from .redaction import vers_date
+    especes = [x for x in carte["especes"] if (not espece or x["code"] == espece) and x["code"] not in JAMAIS_A_LA_UNE]
+    jours = [date.fromisoformat(j["date"]) for j in carte["jours"]][:JOURS_FRISE]
+    en_saison = []
+    for x in especes:
+        r = resume.get(x["code"]) or []
+        meilleur = max((int(j.get("niveau", 0)) for j in r[:len(jours)]), default=0)
+        if meilleur > 0:
+            en_saison.append((x["code"], meilleur, "en saison"))
+    en_saison.sort(key=lambda t: -t[1])
+    prochaines = [(x["code"], 0, vers_date(d)) for x, d in prochaines_saisons(dep, especes, resume, jours)]
+    return (en_saison + prochaines)[:BIENVENUE_ESPECES]
+
+
+def bienvenue(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str, dict],
+              desinscription: str = "", adresse: str = ADRESSE) -> dict | None:
+    """L'e-mail de bienvenue d'un nouvel abonné (sujet, HTML, texte), ou None sans département connu."""
+    par_code = {d["code"]: d for d in carte["departements"]}
+    connus = [par_code[c] for c in deps if c in par_code and c in resumes]
+    if not connus:
+        return None
+    especes = {x["code"]: x["nom"] for x in carte["especes"]}
+    blocs = [(d, retour_des_especes(d, carte, resumes[d["code"]], espece)) for d in connus]
+    pousse = any(v >= 3 for _, lignes in blocs for _, v, _ in lignes)
+    lieu = connus[0]["nom"] if len(connus) == 1 else f"vos {len(connus)} départements"
+    sujet = f"C'est confirmé : la lettre de la pousse pour {lieu}"
+    phrase = ("Ça pousse déjà par endroits chez vous : rendez-vous jeudi pour le week-end." if pousse else
+              "En ce moment, c'est calme. Voici quand reviennent les champignons chez vous.")
+    e = html.escape
+    h = _entete(sujet, phrase, "La lettre de la pousse · bienvenue", "C'est confirmé !",
+                "Chaque jeudi où ça pousse dans vos départements, vous recevrez la champimétéo du week-end. "
+                "Pas de pousse, pas d'e-mail.", phrase, adresse)
+    t = [f"{NOM} · la lettre de la pousse", "", "C'est confirmé !",
+         "Chaque jeudi où ça pousse dans vos départements, vous recevrez la champimétéo du week-end. Pas de pousse, pas d'e-mail.",
+         "", phrase, ""]
+    h.append(f'<tr><td style="padding:28px 24px 8px"><p style="margin:0;font:600 15px {TITRE};font-variant:small-caps;'
+             f'letter-spacing:.1em;color:{VERT}">Le retour des champignons</p></td></tr>')
+    t.append("LE RETOUR DES CHAMPIGNONS")
+    for d, lignes in blocs[:BIENVENUE_DEPARTEMENTS]:
+        page = adresse + d.get("page", "")
+        h.append(f'<tr><td style="padding:10px 24px 22px;border-bottom:6px solid {PAPIER}">'
+                 f'<h2 style="margin:0 0 10px;font:500 24px/1.2 {TITRE}"><a href="{e(page)}" style="color:{ENCRE};text-decoration:none">'
+                 f'{e(d["nom"])} <span style="color:{GRIS};font-size:17px">({e(d["code"])})</span></a></h2>')
+        t += [f"{d['nom'].upper()} ({d['code']})", page]
+        if not lignes:
+            h.append(f'<p style="margin:0;font:14px {TEXTE};color:{GRIS}">Rien de prévu ici pour l’instant.</p>')
+        for x, v, quand in lignes:
+            pastille = _pastille(v, f"{quand} · {NIVEAUX[v]}") if v else (
+                f'<span style="display:inline-block;border:1px solid {TRAIT};color:{ENCRE};font:bold 12px {TEXTE};'
+                f'padding:2px 8px;border-radius:3px;white-space:nowrap">{e(quand)}</span>')
+            h.append(f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 6px"><tr>'
+                     f'<td style="width:48px;vertical-align:middle"><img src="{e(adresse)}img/especes/{e(x)}-dessin.png" width="40" height="40" alt="" '
+                     f'style="display:block;border:0;border-radius:50%"></td>'
+                     f'<td style="vertical-align:middle;padding-right:10px"><a href="{e(adresse)}{e(_chemin_espece(x))}" '
+                     f'style="font:bold 16px {TITRE};color:{ENCRE};text-decoration:none">{e(especes.get(x, x))}</a></td>'
+                     f'<td style="vertical-align:middle">{pastille}</td></tr></table>')
+            t.append(f"- {especes.get(x, x)} : {quand}" + (f" ({NIVEAUX[v]})" if v else ""))
+        h.append("</td></tr>")
+        t.append("")
+    reste = blocs[BIENVENUE_DEPARTEMENTS:]
+    if reste:
+        noms = ", ".join(d["nom"] for d, _ in reste)
+        h.append(f'<tr><td style="padding:14px 24px;font:14px/1.5 {TEXTE};color:{ENCRE};border-bottom:6px solid {PAPIER}">'
+                 f'Et {e(noms)} : les mêmes saisons, à quelques jours près.</td></tr>')
+        t += [f"Et {noms} : les mêmes saisons, à quelques jours près.", ""]
+    h.append(f'<tr><td style="padding:22px 24px;background:#f7f4ec;font:15px/1.6 {TEXTE};color:{ENCRE}">'
+             f'<span style="font:600 15px {TITRE};font-variant:small-caps;letter-spacing:.1em;color:{VERT}">En attendant</span><br>'
+             f'<a href="{e(adresse)}calendrier/" style="color:{VERT};font-weight:bold">Le calendrier</a> : ce qui pousse mois par mois. '
+             f'<a href="{e(adresse)}especes/" style="color:{VERT};font-weight:bold">Les espèces</a> : où les chercher, leurs sosies. '
+             f'<a href="{e(adresse)}avant-de-partir.html" style="color:{VERT};font-weight:bold">Avant de partir</a> : '
+             f'cueillette, sécurité, centres antipoison.</td></tr>')
+    t += ["EN ATTENDANT", f"Le calendrier : {adresse}calendrier/", f"Les espèces : {adresse}especes/",
+          f"Avant de partir : {adresse}avant-de-partir.html", ""]
+    _pied(h, t, {}, especes, desinscription, adresse)
+    return {"sujet": sujet, "html": "".join(h), "texte": "\n".join(t)}
+
+
+def nouveaux(contacts: list[dict], deja: set[str], maintenant, jours: int = BIENVENUE_JOURS) -> list[dict]:
+    """Les contacts pas encore accueillis et créés depuis moins de `jours` jours (le premier envoi
+    n'accueille donc pas des abonnés de longue date)."""
+    from datetime import datetime, timedelta
+    sortie = []
+    for c in contacts:
+        try:
+            cree = datetime.fromisoformat(str(c.get("createdAt", "")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if str(c.get("id")) not in deja and maintenant - cree <= timedelta(days=jours):
+            sortie.append(c)
+    return sortie
 
 
 # --- Brevo et le site -----------------------------------------------------------------------------
@@ -498,6 +620,8 @@ def main(argv: list[str]) -> int:
     if not (cle and liste):
         print("Lettre : secret BREVO_CLE ou variable LETTRE_LISTE absents, rien n'est envoyé.")
         return 0
+    if argv[:1] == ["bienvenue"]:
+        return accueillir(cle, liste, essai, desinscription, expediteur)
     carte = lire_site("data/carte.json")
     if carte["jours"][0]["date"] != jour.isoformat():
         print(f"Lettre : la carte en ligne est du {carte['jours'][0]['date']}, pas du {jour} : rien n'est envoyé.")
@@ -535,6 +659,51 @@ def main(argv: list[str]) -> int:
           f"{' (essai, à l’adresse du compte Brevo)' if essai else ''}.")
     return 0
 
+
+
+DEJA = ".bienvenue/accueillis.txt"   # les identifiants Brevo déjà accueillis (cache d'Actions, jamais dans git)
+
+
+def accueillir(cle: str, liste: str, essai: bool, desinscription: str, expediteur: str) -> int:
+    """La lettre de bienvenue aux contacts de la liste arrivés depuis le dernier envoi (au plus
+    `BIENVENUE_JOURS` jours). En essai : une seule, à l'adresse du compte Brevo, rien de retenu."""
+    from datetime import datetime, timezone
+    carte = lire_site("data/carte.json")
+    contacts = abonnes(cle, liste)
+    if essai:
+        deps = tuple(sorted({c for a in contacts for c in choix_abonne(a.get("attributes", {}))[0]}) or ["74"])
+        groupes = {(deps, ""): [_appel("account", cle).get("email")]}
+        a_retenir: list[str] = []
+    else:
+        deja = set(open(DEJA).read().split()) if os.path.exists(DEJA) else set()
+        arrives = nouveaux(contacts, deja, datetime.now(timezone.utc))
+        groupes = {}
+        for c in arrives:
+            choix = choix_abonne(c.get("attributes", {}))
+            if choix[0]:
+                groupes.setdefault(choix, []).append(c["email"])
+        a_retenir = [str(c["id"]) for c in arrives]
+    resumes: dict[str, dict] = {}
+    for code in sorted({c for deps, _ in groupes for c in deps}):
+        try:
+            resumes[code] = lire_site(f"data/resumes/{code}.json")
+        except Exception:
+            print(f"Bienvenue : résumé du département {code} illisible, ignoré.")
+    envoyes = 0
+    for (deps, espece), destinataires in groupes.items():
+        courriel = bienvenue(deps, espece, carte, resumes, desinscription)
+        if courriel:
+            if essai:
+                courriel["sujet"] = "[Essai] " + courriel["sujet"]
+            envoyer(cle, expediteur, courriel, destinataires, desinscription)
+            envoyes += len(destinataires)
+    if a_retenir:
+        os.makedirs(os.path.dirname(DEJA), exist_ok=True)
+        with open(DEJA, "a") as f:
+            f.write("".join(i + "\n" for i in a_retenir))
+    print(f"Bienvenue : {envoyes} e-mail(s) envoyé(s)"
+          f"{' (essai, à l’adresse du compte Brevo)' if essai else f' à {len(a_retenir)} nouvel(s) abonné(s)'}.")
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
