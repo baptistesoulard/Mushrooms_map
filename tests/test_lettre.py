@@ -85,6 +85,23 @@ def test_mise_en_page():
     assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
 
 
+def test_lisible():
+    """Le titre de rubrique une fois, la légende de la frise une fois, et un identifiant neuf par envoi
+    (Gmail replierait sinon la lettre dans le fil de la précédente)."""
+    c = L.composer(("74", "85"), "", CARTE, {**RESUMES, "85": RESUMES["74"]})
+    assert c["html"].count("Vos départements ce week-end") == 1 and "Votre département" not in c["html"]
+    assert c["html"].count("hors saison") == 1
+    vus = []
+    L._appel, avant = (lambda chemin, cle, corps=None: vus.append(corps)), L._appel
+    try:
+        L.envoyer("cle", "a@b.fr", c, ["x@y.fr"], "https://d")
+        L.envoyer("cle", "a@b.fr", c, ["x@y.fr"], "https://d")
+    finally:
+        L._appel = avant
+    assert vus[0]["headers"]["X-Entity-Ref-ID"] != vus[1]["headers"]["X-Entity-Ref-ID"]
+    assert vus[0]["headers"]["List-Unsubscribe"] == "<https://d>"
+
+
 def test_vrais_sosies():
     """« Peu de sosies… » n'est pas un sosie : rien dans l'encart pour le pied-de-mouton."""
     from champi.especes import ESPECES
