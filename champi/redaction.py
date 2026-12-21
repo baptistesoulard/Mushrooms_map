@@ -22,6 +22,12 @@ NIVEAUX = {
 }
 
 
+def vers_date(d: date) -> str:
+    """« début avril », « mi-juillet », « fin août » : une date de saison dite sans fausse précision."""
+    quand = "début " if d.day <= 10 else "mi-" if d.day <= 20 else "fin "
+    return f"{quand}{MOIS[d.month - 1]}"
+
+
 def nombre(x: float, decimales: int = 0) -> str:
     s = f"{x:,.{decimales}f}".replace(",", NBSP).replace(".", ",")
     if s.startswith("-") and set(s[1:]) <= set("0,"):

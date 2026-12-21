@@ -21,7 +21,7 @@ from . import config
 from .config import ADRESSE
 from .icones import svg_marque
 from .depot import decalage_paris
-from .redaction import JOURS, MOIS, NBSP
+from .redaction import JOURS, MOIS, NBSP, vers_date
 
 INDEXER = True
 NOM = "Champimétéo"
@@ -87,12 +87,6 @@ def classe_jour(d: date, k: int) -> str:
     pour le samedi et le dimanche, les jours où sortent la plupart des cueilleurs (audit du 2026-12-20)."""
     classes = (["actuel"] if k == 0 else []) + (["we"] if d.weekday() >= 5 else [])
     return f' class="{" ".join(classes)}"' if classes else ""
-
-
-def vers_date(d: date) -> str:
-    """« début avril », « mi-juillet », « fin août » : une date de saison dite sans fausse précision."""
-    quand = "début " if d.day <= 10 else "mi-" if d.day <= 20 else "fin "
-    return f"{quand}{MOIS[d.month - 1]}"
 
 
 def date_courte(mmjj: str) -> str:

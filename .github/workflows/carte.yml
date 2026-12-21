@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       lettre_essai:
-        description: "Lettre de la pousse : un essai, à l'adresse du compte Brevo seulement"
+        description: "Lettre de la pousse : un essai (et une lettre de bienvenue), à l'adresse du compte Brevo seulement"
         type: boolean
         default: false
 
@@ -155,6 +155,29 @@ jobs:
         with:
           path: .lettre
           key: lettre-${{ steps.quand.outputs.semaine }}
+      # La lettre de bienvenue, chaque nuit, aux abonnés arrivés depuis la veille (même hors saison) :
+      # les identifiants déjà accueillis vivent dans le cache « bienvenue-… », jamais dans git.
+      - if: env.BREVO_CLE != '' && env.LETTRE_LISTE != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: env.BREVO_CLE != '' && env.LETTRE_LISTE != ''
+        run: pip install --quiet numpy
+      - id: accueillis
+        if: env.BREVO_CLE != '' && env.LETTRE_LISTE != '' && steps.quand.outputs.essai != 'oui'
+        uses: actions/cache/restore@v4
+        with:
+          path: .bienvenue
+          key: bienvenue-${{ github.run_id }}
+          restore-keys: bienvenue-
+      - id: bienvenue
+        if: env.BREVO_CLE != '' && env.LETTRE_LISTE != ''
+        run: python -m champi.lettre bienvenue
+      - if: steps.bienvenue.outcome == 'success' && steps.quand.outputs.essai != 'oui' && hashFiles('.bienvenue/accueillis.txt') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .bienvenue
+          key: bienvenue-${{ github.run_id }}
 
   # Chez un hébergeur à soi (France, SSH) : rsync n'envoie que ce qui a changé. L'habitat garde la
   # date de son archive et part une fois ; --delay-updates met tout en place à la fin, personne ne
