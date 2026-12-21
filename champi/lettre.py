@@ -25,6 +25,7 @@ import re
 import sys
 import time
 import urllib.request
+import uuid
 from datetime import date
 
 from . import especes as E
@@ -95,10 +96,11 @@ def _case(v: int, largeur: int = 34) -> str:
             f'font:13px/24px {TEXTE};color:{GRIS};text-align:center">{"" if v else "–"}</div></td>')
 
 
-def frise(resume: dict, codes: list[str], especes: dict, jours: list[str]) -> str:
+def frise(resume: dict, codes: list[str], especes: dict, jours: list[str], legende: bool = True) -> str:
     """La semaine en tableau, au format du site (`.semaine` : cases arrondies, dates, week-end souligné
     à l'accent) : une ligne par espèce, une case par jour au verdict du département. Des cellules de
-    tableau, que toutes les messageries affichent, pas d'image."""
+    tableau, que toutes les messageries affichent, pas d'image. `legende` : la légende des couleurs
+    (une fois par lettre, sous la première frise)."""
     n = min(JOURS_FRISE, len(jours))
     dates = [date.fromisoformat(j) for j in jours[:n]]
     tete = "".join(
@@ -114,11 +116,11 @@ def frise(resume: dict, codes: list[str], especes: dict, jours: list[str]) -> st
                           f'border:1px solid {COULEURS[v] if v >= 2 else TRAIT};background:{COULEURS[v] if v >= 2 else "transparent"};'
                           f'margin:0 4px 0 0"></span>')
     item = lambda contenu: f'<span style="white-space:nowrap;margin-right:12px">{contenu}</span> '
-    legende = ("".join(item(f'{pastille(v)}{NIVEAUX[v]}') for v in (4, 3, 2)) + item(f'{pastille(1)}défavorable')
+    texte_legende = ("".join(item(f'{pastille(v)}{NIVEAUX[v]}') for v in (4, 3, 2)) + item(f'{pastille(1)}défavorable')
                + item("– hors saison"))
     return (f'<table role="presentation" cellpadding="0" cellspacing="3" style="border-collapse:separate;margin:.4em 0 0 -3px">'
             f'<tr><td></td>{tete}</tr>{"".join(lignes)}</table>'
-            f'<p style="font:12px/1.9 {TEXTE};color:{GRIS};margin:2px 0 .4em">{legende}</p>')
+            + (f'<p style="font:12px/1.9 {TEXTE};color:{GRIS};margin:2px 0 .4em">{texte_legende}</p>' if legende else ""))
 
 
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -286,8 +288,10 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
         page = adresse + d.get("page", "")
         carte_url = f'{adresse}carte/?departement={d["code"]}'
         m = max(max(n) for _, n in lignes)
-        h.append(f'<tr><td style="padding:24px 24px 8px;border-bottom:1px solid #e3e5d8">'
-                 f'<p style="margin:0 0 2px;font:11px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{GRIS}">Votre département</p>'
+        # Un titre de rubrique une seule fois, au-dessus du premier département.
+        rubrique = (f'<p style="margin:0 0 6px;font:600 15px {TITRE};font-variant:small-caps;letter-spacing:.1em;color:{VERT}">'
+                    f'{"Votre département" if len(blocs) == 1 else "Vos départements"} ce week-end</p>' if d is blocs[0][0] else "")
+        h.append(f'<tr><td style="padding:{28 if rubrique else 24}px 24px 28px;border-bottom:6px solid {PAPIER}">{rubrique}'
                  f'<h2 style="margin:0 0 12px;font:500 26px/1.2 {TITRE}"><a href="{e(page)}" style="color:{ENCRE};text-decoration:none">'
                  f'{e(d["nom"])} <span style="color:{GRIS};font-size:18px">({e(d["code"])})</span></a> {_pastille(m, NIVEAUX[m])}</h2>')
         t += [f"{d['nom'].upper()} ({d['code']})", page]
@@ -309,7 +313,8 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
             t.append(f"- {nom} : {_verdicts(niveaux, noms_jours)}" + (" ⚠" if x in sosies else ""))
         if FRISE:
             h.append(f'<p style="margin:14px 0 0;font:bold 12px {TEXTE};letter-spacing:.08em;text-transform:uppercase;color:{GRIS}">La semaine</p>')
-            h.append(frise(resumes[d["code"]], [x for x, _ in lignes], especes, [j["date"] for j in carte["jours"]]))
+            h.append(frise(resumes[d["code"]], [x for x, _ in lignes], especes, [j["date"] for j in carte["jours"]],
+                           legende=d is blocs[0][0]))
         x0 = lignes[0][0]
         rang = max(rangs, key=lambda k: int(resumes[d["code"]][x0][k].get("niveau", 0)) if k < len(resumes[d["code"]][x0]) else -1)
         altitude, communes = _ou_chercher(resumes[d["code"]][x0], rang)
@@ -331,7 +336,7 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     astuce = astuce_de_la_semaine([x for _, lignes in blocs for x, _ in lignes], date_samedi)
     if astuce:
         x, texte = astuce
-        h.append(f'<tr><td style="padding:20px 24px;background:#f7f4ec;font:15px/1.5 {TEXTE};color:{ENCRE}">'
+        h.append(f'<tr><td style="padding:22px 24px;background:#f7f4ec;border-bottom:6px solid {PAPIER};font:15px/1.5 {TEXTE};color:{ENCRE}">'
                  f'<span style="font:600 15px {TITRE};font-variant:small-caps;letter-spacing:.1em;color:{VERT}">L’astuce de la semaine · '
                  f'{e(especes.get(x, x).lower())}</span><br>{e(texte)} '
                  f'<a href="{e(adresse)}{e(_chemin_espece(x))}" style="color:{VERT};font-weight:bold;white-space:nowrap">La fiche →</a></td></tr>')
@@ -341,7 +346,7 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     comptes = barometre(tous, rangs) if (BAROMETRE and tous) else {}
     if comptes:
         total = len(carte["departements"])
-        h.append(f'<tr><td style="padding:24px 24px 16px">'
+        h.append(f'<tr><td style="padding:28px 24px 20px">'
                  f'<p style="margin:0 0 2px;font:11px {TEXTE};letter-spacing:.12em;text-transform:uppercase;color:{GRIS}">Le baromètre</p>'
                  f'<h2 style="margin:0 0 12px;font:500 24px/1.2 {TITRE};color:{ENCRE}">La France ce week-end</h2>'
                  f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0">')
@@ -370,10 +375,10 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
                   + "".join(f'<p style="margin:0 0 6px;font:13px/1.45 {TEXTE};color:{ENCRE}"><strong>{e(especes.get(x, x))} :</strong> {e(texte)}</p>'
                             for x, texte in sosies.items()))
         t += ["SOSIES À CONNAÎTRE"] + [f"- {especes.get(x, x)} : {texte}" for x, texte in sosies.items()] + [""]
-    h.append(f'<tr><td style="padding:16px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+    h.append(f'<tr><td style="padding:16px 24px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
              f'<td style="border:2px solid {ENCRE};padding:10px 12px">{encart}'
              f'<p style="margin:0;font:bold 14px/1.5 {TEXTE};color:{ENCRE}">{e(avert)}</p></td></tr></table></td></tr>')
-    h.append(f'<tr><td style="background:{VERT};padding:18px 24px;font:12px/1.6 {TEXTE};color:#dfe9e1">'
+    h.append(f'<tr><td bgcolor="{VERT}" style="background:{VERT};padding:20px 24px;font:12px/1.6 {TEXTE};color:#dfe9e1">'
              f'{e(pied)}<br>Vous recevez cet e-mail parce que vous vous êtes inscrit sur '
              f'<a href="{e(adresse)}" style="color:#ffffff">champimeteo.fr</a>. Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée.')
     t += [avert, "", pied, "Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée."]
@@ -459,8 +464,11 @@ def envoyer(cle: str, expediteur: str, courriel: dict, destinataires: list[str],
         corps = {"sender": {"name": NOM, "email": expediteur}, "subject": courriel["sujet"],
                  "htmlContent": courriel["html"], "textContent": courriel["texte"], "tags": ["lettre"],
                  "messageVersions": [{"to": [{"email": a}]} for a in destinataires[k:k + PAR_ENVOI]]}
+        # Un identifiant neuf à chaque envoi : Gmail ne range pas deux lettres dans le même fil, où il
+        # replierait (« ••• ») tout ce qui ressemble à la lettre d'avant, mise en page perdue.
+        corps["headers"] = {"X-Entity-Ref-ID": uuid.uuid4().hex}
         if desinscription:
-            corps["headers"] = {"List-Unsubscribe": f"<{desinscription}>"}
+            corps["headers"]["List-Unsubscribe"] = f"<{desinscription}>"
         _appel("smtp/email", cle, corps)
 
 
