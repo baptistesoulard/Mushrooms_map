@@ -143,6 +143,13 @@ def test_classes_de_couleur_alignees_sur_le_modele():
     assert len(set(re.findall(r"--classe-(\d):", css))) == len(CLASSES) - 1
 
 
+def test_un_element_cache_reste_cache():
+    """`hidden` cède devant tout `display` d'une classe : une règle générale, avant les autres, le
+    rétablit (la liste « Mois » de la carte s'affichait vide, 2026-12-22)."""
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    assert "\n[hidden] { display: none !important; }" in css
+
+
 def test_barre_des_pages_ecrites_a_la_main_a_jour():
     """La barre du haut des pages écrites à la main est celle du socle : sinon,
     `python -m champi.pages barre` la réécrit."""
