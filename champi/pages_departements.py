@@ -534,7 +534,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                    '  <div id="classement-deps">']
         lignes += _classement(defaut, nat[defaut["code"]][0], {d["code"]: d["nom"] for d in par_numero})
         lignes += ["  </div>",
-                   '  <p class="muet">Survolez un département pour son verdict ; un clic ouvre sa semaine.</p>',
+                   '  <p class="muet au-survol">Au survol, le verdict de chaque département.</p>',
                    "  </div>",
                    "  </div>",
                    f'  <script type="application/json" id="niveaux-deps">{json.dumps(donnees, ensure_ascii=False)}</script>']

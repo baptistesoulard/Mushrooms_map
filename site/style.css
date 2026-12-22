@@ -737,8 +737,18 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px; border: 1px solid var(--trait);
   border-radius: 999px; background: var(--surface); color: var(--texte); font: inherit; font-size: var(--t-s); cursor: pointer;
 }
-.especes-dep button.hors { opacity: .55; }
-.especes-dep button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-doux); font-weight: 600; opacity: 1; }
+.especes-dep button.hors { color: var(--texte-3); }          /* le dessin pâlit, le nom reste lisible */
+.especes-dep button.hors .icone { opacity: .55; }
+.especes-dep button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-doux); color: var(--texte); font-weight: 600; }
+.especes-dep button[aria-pressed="true"] .icone { opacity: 1; }
+/* Sur téléphone, les espèces et les jours tiennent chacun sur une ligne qui défile, comme sur la carte :
+   treize espèces sur sept lignes repoussaient la carte à deux écrans (2026-12-22). */
+@media (max-width: 600px) {
+  .especes-dep, .jours-dep { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 2px 16px; }
+  .especes-dep::-webkit-scrollbar, .jours-dep::-webkit-scrollbar { display: none; }
+  .especes-dep button, .jours-dep button { flex: none; }
+}
+@media (hover: none) { .au-survol { display: none; } }
 .carte-deps-bloc { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px 28px; align-items: start; }
 @media (max-width: 760px) { .carte-deps-bloc { grid-template-columns: 1fr; } }
 .carte-deps { margin: 0; }

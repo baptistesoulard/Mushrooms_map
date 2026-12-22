@@ -245,6 +245,11 @@ function carteDepartements(choix) {
     if (!bons.length && !endroits.length) zone.append(el("p", {}, "Aucun département aux bonnes conditions ce jour-là."));
     for (const b of choix.querySelectorAll("[data-espece]")) b.setAttribute("aria-pressed", String(b.dataset.espece === espece));
     for (const b of choix.querySelectorAll("[data-jour]")) b.setAttribute("aria-pressed", String(Number(b.dataset.jour) === jour));
+    // Sur téléphone, chaque rangée défile : le choix fait y reste visible.
+    for (const b of choix.querySelectorAll('[aria-pressed="true"]')) {
+      const rang = b.parentElement;
+      rang.scrollTo({ left: b.offsetLeft - rang.offsetLeft - (rang.clientWidth - b.offsetWidth) / 2 });
+    }
   }
   for (const b of choix.querySelectorAll("[data-espece]")) b.addEventListener("click", () => { espece = b.dataset.espece; peindre(); });
   for (const b of choix.querySelectorAll("[data-jour]")) b.addEventListener("click", () => { jour = Number(b.dataset.jour); peindre(); });
