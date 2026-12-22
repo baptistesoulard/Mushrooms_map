@@ -357,7 +357,7 @@ def bandeau(sur_titre: str, titre: str, contenu: list[str] | None = None, fil: s
 
 
 # Le seul soutien du site : un lien simple, jamais le bouton ni le script de Buy Me a Coffee.
-CAFE = "https://buymeacoffee.com/baptistesoulard"
+CAFE = "https://buymeacoffee.com/champimeteo"
 
 
 def pied_site(racine: str) -> str:
