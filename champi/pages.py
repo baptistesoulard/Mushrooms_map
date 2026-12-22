@@ -21,11 +21,10 @@ from . import config
 from .config import ADRESSE
 from .icones import svg_marque
 from .depot import decalage_paris
-from .redaction import JOURS, MOIS, NBSP, vers_date
+from .redaction import JOURS, MOIS, NBSP, NIVEAUX_COURTS, court, mot, vers_date
 
 INDEXER = True
 NOM = "Champimétéo"
-NIVEAUX_COURTS = ["hors saison", "défavorable", "possible", "par endroits", "favorable"]
 JOURS_COURTS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 # Le plan du pied de page, en chemins depuis la racine du site.
 PLAN = [("./", "Accueil"), ("carte/", "La carte"), ("en-ce-moment.html", "En ce moment"),

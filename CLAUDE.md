@@ -425,6 +425,16 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   passe de 0,66 à 0,71 d'AUC sur toute la saison, au niveau du calendrier seul (0,70). L'habitat reste
   proche du hasard (0,54) : la BD Forêt ne la voit pas ; piste, des sources hors forêt (Corine, rivières).
   `data/saison_typique.npz` refait ; validation et climatologie refaites avec cette règle le 2026-12-22.
+- **Morille par département (2026-12-22)** (`Espece.par_departement`, le texte du « pourquoi » ; vide pour
+  les autres) : la carte ne sait pas la placer (observations souvent hors forêt, habitat proche du hasard),
+  elle ne colore aucune forêt. L'export la calcule avec un habitat de 1 (la météo seule, aux forêts et à leur
+  altitude) : un département est à « c'est la période » (niveau 3) dès que 5 % de sa forêt atteint « bon »
+  (`redaction.niveau_periode`), sinon « pas encore », « pas en ce moment » ou « c'est fini » (niveau 1) ;
+  les tranches d'altitude règlent la montagne. Mots : `redaction.mot` et `court`, `COURT_PERIODE` (carte.js).
+  La carte peint les départements (`carte.json` `periodes`) et dit pourquoi (note du panneau, bandeau) ;
+  ni communes, ni forêts publiques, ni images « toutes espèces » pour elle. La raison est écrite partout où
+  elle s'affiche autrement (fiche, pages départements, « en ce moment », lettre, méthode). Toute nouvelle
+  surface qui juge une espèce passe par ces mots.
 - **Saisons corrigées (2026-12-22)**, d'après des fiches mycologiques (citées dans `especes.py`), les mois
   d'observation servant de contrôle : cèpe dès la mi-mai (cèpe d'été), girolle jusqu'à fin novembre, oronge
   ouverte en octobre, coulemelle et rosé des prés jusqu'à début décembre avec un sol plus frais.

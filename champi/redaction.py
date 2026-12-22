@@ -22,6 +22,35 @@ NIVEAUX = {
 }
 
 
+# Les verdicts en un ou trois mots, et ceux d'une espèce jugée par département (`par_departement`) :
+# trois états seulement, hors saison (0), pas en ce moment (1), c'est la période (3).
+NIVEAUX_COURTS = ["hors saison", "défavorable", "possible", "par endroits", "favorable"]
+COURTS_PERIODE = {0: "hors saison", 1: "pas en ce moment", 3: "c'est la période"}
+# Avant le plein de la saison, pendant, après (`export_france.faits` : « moment »).
+ATTENTE = {"avant": "pas encore", "plein": "pas en ce moment", "apres": "c'est fini"}
+
+
+def niveau_periode(n: int) -> int:
+    """Le niveau d'une espèce jugée par département : la période dès « par endroits » (5 % de la forêt du
+    département où sa météo atteint « bon »), sinon pas en ce moment."""
+    return 0 if n == 0 else 3 if n >= 3 else 1
+
+
+def mot(esp: dict, n: int) -> str:
+    """Le verdict en quelques mots, au niveau `n`, avec les mots de l'espèce."""
+    return COURTS_PERIODE[niveau_periode(n)] if esp.get("par_departement") else NIVEAUX_COURTS[n]
+
+
+def court(esp: dict, resume: dict) -> str:
+    """Le verdict d'un résumé en quelques mots (« pas encore », « c'est fini » le disent mieux que « pas
+    en ce moment »)."""
+    return resume.get("court") or mot(esp, resume["niveau"])
+
+
+def _majuscule(t: str) -> str:
+    return t[:1].upper() + t[1:]
+
+
 def vers_date(d: date) -> str:
     """« début avril », « mi-juillet », « fin août » : une date de saison dite sans fausse précision."""
     quand = "début " if d.day <= 10 else "mi-" if d.day <= 20 else "fin "
@@ -88,6 +117,9 @@ def rediger(esp: dict, faits: dict) -> dict:
                        f"{_date_courte(fin)}.")
         return {"niveau": n, "verdict": NIVEAUX[n], "phrases": phrases}
 
+    if esp.get("par_departement"):
+        return _periode(esp, faits, niveau_periode(n))
+
     meilleure = faits.get("meilleure_tranche")
     if meilleure and n >= 2:
         phrases.append(f"Surtout entre {altitude(meilleure[0])} et {altitude(meilleure[1])} d'altitude.")
@@ -130,6 +162,27 @@ def rediger(esp: dict, faits: dict) -> dict:
         phrases.append("Pluie et température du sol favorables.")
 
     return {"niveau": n, "verdict": NIVEAUX[n], "phrases": phrases}
+
+
+def _periode(esp: dict, faits: dict, n: int) -> dict:
+    """Le verdict d'une espèce jugée par département : la période ou non, et pourquoi. L'indice de ses
+    faits est celui de la météo seule, sans habitat : ses tranches d'altitude disent où elle convient
+    (en montagne, elle convient quand la plaine a fini)."""
+    meilleure = faits.get("meilleure_tranche")
+    if n == 3:
+        phrases = [f"Surtout entre {altitude(meilleure[0])} et {altitude(meilleure[1])} d'altitude."] if meilleure else []
+        phrases.append("La saison et la météo conviennent.")
+        mots = COURTS_PERIODE[3]
+    else:
+        mots = ATTENTE[faits.get("moment", "plein")]
+        raison = {"pluie": "Il a trop peu plu.", "sol_froid": "Le sol est encore trop froid.",
+                  "sol_chaud": "Le sol est trop chaud.", "gel": "Des gelées ces derniers jours.",
+                  "saison": "C'est le tout début de la saison."}.get(faits.get("limitant"))
+        if faits.get("moment") == "apres":
+            phrases = ["La saison se termine ici."]
+        else:
+            phrases = [raison or "La météo ne convient pas encore assez."]
+    return {"niveau": n, "verdict": _majuscule(mots), "court": mots, "phrases": phrases}
 
 
 def fiabilite(meteo: dict) -> dict:

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .carte_departements import cadre_une, charger as charger_contours
 from .config import PAS_FIN
-from .pages import (COIN, JOURS_COURTS, NIVEAUX_COURTS, classe_jour, NOM, PARTAGER, article, calcule_pour, chemin_mois, cle_departement,
+from .pages import (COIN, JOURS_COURTS, NIVEAUX_COURTS, mot, classe_jour, NOM, PARTAGER, article, calcule_pour, chemin_mois, cle_departement,
                     de_mois,
                     date_courte, date_longue, departements_de, e, enumerer, habituel, icone, image_partage,
                     instant_paris,
@@ -86,7 +86,7 @@ def _lien_dep(code: str, noms: dict, racine: str) -> str:
     return f'<a href="{racine}{chemin_departement(code, noms.get(code, code))}">{e(noms.get(code, code))}</a>'
 
 
-def etat_espece(niv: list[dict], jours: list[date], noms: dict, racine: str = "") -> str:
+def etat_espece(niv: list[dict], jours: list[date], noms: dict, racine: str = "", periode: bool = False) -> str:
     """L'état d'une espèce en France aujourd'hui, puis ce que la semaine change, en HTML :
     « bonnes conditions dans 41 départements (surtout Landes, Gironde et Dordogne), et jusqu'à
     52 jeudi 5 novembre »."""
@@ -96,6 +96,10 @@ def etat_espece(niv: list[dict], jours: list[date], noms: dict, racine: str = ""
         liste = enumerer([_lien_dep(c, noms, racine) for c in codes[:3]])
         return f"surtout {liste}" if len(codes) > 3 else liste
 
+    if periode:
+        if auj[3]:
+            return f"c'est la période dans {departements_de(len(auj[3]))} ({tete_de(auj[3])})"
+        return "pas en ce moment" if auj[1] else "hors saison partout"
     if auj[4]:
         t = f"bonnes conditions dans {departements_de(len(auj[4]))} ({tete_de(auj[4])})"
     elif auj[3]:
@@ -172,7 +176,9 @@ def en_bref(especes: list[dict], nat: dict) -> str:
     n = meilleur_niveau(nat[meilleure["code"]][0])
     if n in (0, None):
         return "Aujourd'hui, toutes les espèces de la carte sont hors saison."
-    return (f"Aujourd'hui, aucune espèce n'est en bonnes conditions ; au mieux, {NIVEAUX_COURTS[n]} "
+    if meilleure.get("par_departement") and n >= 3:
+        return f"Aujourd'hui, c'est la période {meilleure['de']}."
+    return (f"Aujourd'hui, aucune espèce n'est en bonnes conditions ; au mieux, {mot(meilleure, n)} "
             f"pour {article(meilleure['de'])}.")
 
 
@@ -187,7 +193,7 @@ def ce_matin(especes: list[dict], nat: dict, phases: dict, jours: list[date], no
             continue
         fin = f" {phases[x['code']]}" if phases.get(x["code"]) else ""
         lignes.append(f'<a href="{racine}{chemin_espece(x["code"])}">{e(x["nom"])}</a> : '
-                      f'{etat_espece(nat[x["code"]], jours, noms, racine)}.{fin}')
+                      f'{etat_espece(nat[x["code"]], jours, noms, racine, bool(x.get("par_departement")))}.{fin}')
     if hors:
         lignes.append(f"Hors saison partout : {e(enumerer(hors))}.")
     return lignes
@@ -206,9 +212,11 @@ def tableau_national(especes: list[dict], nat: dict, jours: list[date], racine: 
             n = meilleur_niveau(j)
             compte = len(j[4]) + len(j[3])
             texte = (f"{x['nom']}, {date_longue(d)} : hors saison partout" if n in (0, None) else
-                     f"{x['nom']}, {date_longue(d)} : {departements_de(compte)} aux bonnes conditions, "
-                     f"au moins par endroits" if compte else
-                     f"{x['nom']}, {date_longue(d)} : {NIVEAUX_COURTS[n]} au mieux")
+                     (f"{x['nom']}, {date_longue(d)} : c'est la période dans {departements_de(compte)}"
+                      if x.get("par_departement") else
+                      f"{x['nom']}, {date_longue(d)} : {departements_de(compte)} aux bonnes conditions, "
+                      f"au moins par endroits") if compte else
+                     f"{x['nom']}, {date_longue(d)} : {mot(x, n)} au mieux")
             contenu = "–" if n in (0, None) else str(compte) if compte else ""
             lien = lien_carte(racine, espece=x["code"], jour=d.isoformat())
             cases.append(f'<td><a class="niveau n{"x" if n is None else n}" href="{lien}" title="{e(texte)}" '
@@ -295,7 +303,9 @@ def especes_de_la_une(especes: list[dict], nat: dict) -> list[dict]:
     """Les espèces proposées sur la carte de la une : celles aux bonnes conditions quelque part
     aujourd'hui, au moins par endroits, les mieux placées d'abord ; à défaut, les trois premières
     en saison ; aucune si tout est hors saison."""
-    en_saison = [x for x in ordre_saison(especes, nat) if meilleur_niveau(nat[x["code"]][0]) not in (0, None)]
+    # Sans les espèces jugées par département : cette carte est faite de carrés de forêt.
+    en_saison = [x for x in ordre_saison(especes, nat)
+                 if not x.get("par_departement") and meilleur_niveau(nat[x["code"]][0]) not in (0, None)]
     return [x for x in en_saison if meilleur_niveau(nat[x["code"]][0]) >= 3][:UNE_MAX] or en_saison[:3]
 
 
@@ -330,7 +340,7 @@ def une_carte(especes: list[dict], nat: dict, departements: list[dict], genere_l
     def vue(x: dict | None) -> dict:
         if x is None:                          # toutes espèces : le meilleur niveau de chaque département
             niv: dict[str, int] = {}
-            for y in especes:
+            for y in (z for z in especes if not z.get("par_departement")):   # jamais forêt par forêt
                 for c, n in niveaux_du_jour(nat[y["code"]]).items():
                     niv[c] = max(n, niv.get(c, 0))
             return {"espece": "", "image": image_partage("carte-france", genere_le),
@@ -517,7 +527,9 @@ def carte_moment(x: dict, niv: list[dict], jours: list[date], noms: dict, phase_
     n = meilleur_niveau(j0)
     codes = j0[4] or j0[3]
     if codes:
-        etiquette = f"{NIVEAUX_COURTS[4 if j0[4] else 3]} dans {departements_de(len(codes))}"
+        etiquette = f"{mot(x, 4 if j0[4] else 3)} dans {departements_de(len(codes))}"
+    elif x.get("par_departement"):
+        etiquette = "pas en ce moment"
     elif n == 2:
         etiquette = f"possible dans {departements_de(len(j0[2]))}"
     else:
@@ -535,6 +547,8 @@ def carte_moment(x: dict, niv: list[dict], jours: list[date], noms: dict, phase_
     h = habituel(x)
     if h:
         lignes.append(f'  <p class="habituel">{e(h)}.</p>')
+    if x.get("par_departement"):
+        lignes.append(f'  <p class="muet">{e(x["par_departement"])}</p>')
     if codes:
         lignes.append(f"  <p>{'Surtout' if len(codes) > VISIBLES else 'Dans'} "
                       f"{enumerer([_lien_dep(c, noms, '') for c in codes[:VISIBLES]])}.</p>")

@@ -36,6 +36,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import especes as E
+from .redaction import mot
 from .config import ADRESSE, USER_AGENT
 from .portraits import PORTRAITS
 from .publication import PARIS, jour_de_la_carte
@@ -79,6 +80,11 @@ def choix_abonne(attributs: dict) -> tuple[tuple[str, ...], str]:
     return deps, str(attributs.get("ESPECE") or "").strip()
 
 
+def _regle(code: str) -> dict:
+    """Ce que `redaction.mot` lit d'une espèce : si elle est jugée par département."""
+    return {"par_departement": next((x.par_departement for x in E.ESPECES if x.code == code), "")}
+
+
 def ce_week_end(resume: dict, rangs: list[int], espece: str = "") -> list[tuple[str, list[int]]]:
     """Les espèces d'un département « par endroits » ou mieux un jour du week-end, avec leurs verdicts
     de ces jours ; la mieux placée d'abord. Seulement `espece` si l'abonné en a choisi une."""
@@ -92,20 +98,21 @@ def ce_week_end(resume: dict, rangs: list[int], espece: str = "") -> list[tuple[
     return sorted(lignes, key=lambda t: (-max(t[1]), -sum(t[1]), t[0]))
 
 
-def _verdicts(niveaux: list[int], noms_jours: list[str]) -> str:
+def _verdicts(niveaux: list[int], noms_jours: list[str], code: str = "") -> str:
+    x = _regle(code)
     if len(set(niveaux)) == 1:
-        return f"{NIVEAUX[niveaux[0]]} samedi et dimanche" if len(niveaux) == 2 else NIVEAUX[niveaux[0]]
-    return ", ".join(f"{NIVEAUX[n]} {j}" for n, j in zip(niveaux, noms_jours))
+        return f"{mot(x, niveaux[0])} samedi et dimanche" if len(niveaux) == 2 else mot(x, niveaux[0])
+    return ", ".join(f"{mot(x, n)} {j}" for n, j in zip(niveaux, noms_jours))
 
 
 TRAIT = "#c8ccb8"          # --trait de style.css : le bord des cases vides
 
 
-def _case(v: int, largeur: int = 34) -> str:
+def _case(v: int, largeur: int = 34, titre: str = "") -> str:
     """Une case du jour, comme `.semaine .niveau` du site : arrondie, bordée ; colorée au verdict dès
     « possible », vide si défavorable, un tiret hors saison."""
     plein = v >= 2
-    return (f'<td title="{NIVEAUX[v]}" style="padding:0"><div style="width:{largeur}px;height:24px;border-radius:5px;'
+    return (f'<td title="{titre or NIVEAUX[v]}" style="padding:0"><div style="width:{largeur}px;height:24px;border-radius:5px;'
             f'border:1px solid {COULEURS[v] if plein else TRAIT};background:{COULEURS[v] if plein else "transparent"};'
             f'font:13px/24px {TEXTE};color:{GRIS};text-align:center">{"" if v else "–"}</div></td>')
 
@@ -123,7 +130,9 @@ def frise(resume: dict, codes: list[str], especes: dict, jours: list[str], legen
         f'{INITIALES[d.weekday()]}<br>{d.day}</th>' for d in dates)
     lignes = []
     for x in codes:
-        cases = "".join(_case(int(resume[x][k].get("niveau", 0)) if k < len(resume[x]) else 0) for k in range(n))
+        regle = _regle(x)
+        cases = "".join(_case(v, titre=mot(regle, v)) for v in
+                        (int(resume[x][k].get("niveau", 0)) if k < len(resume[x]) else 0 for k in range(n)))
         lignes.append(f'<tr><td style="font:13px/1.15 {TEXTE};color:#4b5361;padding:0 6px 0 0">'
                       f'{html.escape(especes.get(x, x))}</td>{cases}</tr>')
     pastille = lambda v: (f'<span style="display:inline-block;width:18px;height:11px;border-radius:3px;vertical-align:-1px;'
@@ -131,7 +140,10 @@ def frise(resume: dict, codes: list[str], especes: dict, jours: list[str], legen
                           f'margin:0 4px 0 0"></span>')
     item = lambda contenu: f'<span style="white-space:nowrap;margin-right:12px">{contenu}</span> '
     texte_legende = ("".join(item(f'{pastille(v)}{NIVEAUX[v]}') for v in (4, 3, 2)) + item(f'{pastille(1)}défavorable')
-               + item("– hors saison"))
+               + item("– hors saison")
+               # La morille n'a que deux couleurs : la période, ou pas.
+               + (item(f'{pastille(3)}c’est la période (morille)') if any(_regle(x)["par_departement"] for x in codes)
+                  else ""))
     return (f'<table role="presentation" cellpadding="0" cellspacing="3" style="border-collapse:separate;margin:.4em 0 0 -3px">'
             f'<tr><td></td>{tete}</tr>{"".join(lignes)}</table>'
             + (f'<p style="font:12px/1.9 {TEXTE};color:{GRIS};margin:2px 0 .4em">{texte_legende}</p>' if legende else ""))
@@ -319,7 +331,7 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     meilleur = max(max(n) for _, lignes in blocs for _, n in lignes)
     d0, l0 = blocs[0]
     accroche = ("Ça pousse !" if meilleur >= 4 else "Ça frémit par endroits.")
-    chapeau = (f"{d0['nom']} : {especes.get(l0[0][0], l0[0][0]).lower()} {_verdicts(l0[0][1], noms_jours)}"
+    chapeau = (f"{d0['nom']} : {especes.get(l0[0][0], l0[0][0]).lower()} {_verdicts(l0[0][1], noms_jours, l0[0][0])}"
                + (f", et {len(blocs) - 1} autre{'s' if len(blocs) > 2 else ''} de vos départements à surveiller."
                   if len(blocs) > 1 else "."))
     version = "".join(ch for ch in str(carte.get("genere_le", ""))[:16] if ch.isdigit())
@@ -345,7 +357,7 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
                     f'{"Votre département" if len(blocs) == 1 else "Vos départements"} ce week-end</p>' if d is blocs[0][0] else "")
         h.append(f'<tr><td style="padding:{28 if rubrique else 24}px 24px 28px;border-bottom:6px solid {PAPIER}">{rubrique}'
                  f'<h2 style="margin:0 0 12px;font:500 26px/1.2 {TITRE}"><a href="{e(page)}" style="color:{ENCRE};text-decoration:none">'
-                 f'{e(d["nom"])} <span style="color:{GRIS};font-size:18px">({e(d["code"])})</span></a> {_pastille(m, NIVEAUX[m])}</h2>')
+                 f'{e(d["nom"])} <span style="color:{GRIS};font-size:18px">({e(d["code"])})</span></a> {_pastille(m, mot(_regle(lignes[0][0]), m))}</h2>')
         t += [f"{d['nom'].upper()} ({d['code']})", page]
         for x, niveaux in lignes:
             nom = especes.get(x, x)
@@ -357,12 +369,17 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
                     sosies[x] = sosie
             marque = (f' <span title="Sosie à connaître, en bas de la lettre" style="font:15px {TEXTE};color:{ROUGE}">⚠</span>'
                       if x in sosies else "")
-            jours_txt = " ".join(_pastille(n, f"{j[:3]}. {NIVEAUX[n]}") for n, j in zip(niveaux, noms_jours))
+            regle = _regle(x)
+            jours_txt = " ".join(_pastille(n, f"{j[:3]}. {mot(regle, n)}") for n, j in zip(niveaux, noms_jours))
             h.append(f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px"><tr>'
                      f'<td style="width:64px;vertical-align:middle">{img}</td>'
                      f'<td style="vertical-align:middle"><a href="{e(adresse)}{e(_chemin_espece(x))}" style="font:bold 17px {TITRE};color:{ENCRE};text-decoration:none">{e(nom)}</a>{marque}'
-                     f'<br><span style="line-height:26px">{jours_txt}</span></td></tr></table>')
-            t.append(f"- {nom} : {_verdicts(niveaux, noms_jours)}" + (" ⚠" if x in sosies else ""))
+                     f'<br><span style="line-height:26px">{jours_txt}</span>'
+                     + (f'<br><span style="font:12px/1.5 {TEXTE};color:{GRIS}">{e(regle["par_departement"])}</span>'
+                        if regle["par_departement"] else "") + '</td></tr></table>')
+            t.append(f"- {nom} : {_verdicts(niveaux, noms_jours, x)}" + (" ⚠" if x in sosies else ""))
+            if regle["par_departement"]:
+                t.append(f"  {regle['par_departement']}")
         if FRISE:
             h.append(f'<p style="margin:14px 0 0;font:bold 12px {TEXTE};letter-spacing:.08em;text-transform:uppercase;color:{GRIS}">La semaine</p>')
             h.append(frise(resumes[d["code"]], [x for x, _ in lignes], especes, [j["date"] for j in carte["jours"]],
@@ -489,12 +506,12 @@ def retour_des_especes(dep: dict, carte: dict, resume: dict, espece: str = "") -
     return sortie
 
 
-def _cellule(v: int, quand: str) -> str:
+def _cellule(v: int, quand: str, code: str = "") -> str:
     """Une case du tableau de bienvenue : le verdict en couleur quand ça pousse, « en saison » en gris
     quand c'est la période mais rien en ce moment, sinon la date du retour."""
     e = html.escape
     if v >= 2:
-        return _pastille(v, NIVEAUX[v])
+        return _pastille(v, mot(_regle(code), v))
     if v == 1:
         return f'<span style="font:italic 13px {TEXTE};color:{GRIS};white-space:nowrap">en saison</span>'
     return f'<span style="font:bold 13px {TEXTE};color:{ENCRE}">{e(quand).replace("mi-", "mi&#8209;")}</span>'
@@ -541,7 +558,7 @@ def bienvenue(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str
         h.append(f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><th></th>{tete}</tr>')
         for x in lignes:
             cases = "".join(f'<td style="padding:6px 0 6px 8px;border-top:1px solid #e3e5d8;vertical-align:middle">'
-                            + (_cellule(*r[x][:2]) if x in r else f'<span style="color:{GRIS}">–</span>') + "</td>"
+                            + (_cellule(*r[x][:2], x) if x in r else f'<span style="color:{GRIS}">–</span>') + "</td>"
                             for _, r in colonnes)
             h.append(f'<tr><td style="padding:6px 0;border-top:1px solid #e3e5d8;vertical-align:middle">'
                      f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
@@ -551,12 +568,16 @@ def bienvenue(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str
                      f'style="font:bold 15px/1.2 {TITRE};color:{ENCRE};text-decoration:none">{e(especes.get(x, x))}</a></td>'
                      f'</tr></table></td>{cases}</tr>')
             valeurs = [(d["nom"], r[x]) for d, r in colonnes if x in r]
-            mots = lambda v: (NIVEAUX[v[0]] + " (en saison)") if v[0] >= 2 else v[1]
+            mots = lambda v: (mot(_regle(x), v[0]) + ("" if _regle(x)["par_departement"] else " (en saison)")) if v[0] >= 2 else v[1]
             if len({mots(v) for _, v in valeurs}) == 1:
                 t.append(f"- {especes.get(x, x)} : {mots(valeurs[0][1])}")
             else:
                 t.append(f"- {especes.get(x, x)} : " + ", ".join(f"{n} {mots(v)}" for n, v in valeurs))
         h.append("</table>")
+        for x in lignes:
+            if (pourquoi := _regle(x)["par_departement"]):
+                h.append(f'<p style="margin:10px 0 0;font:12px/1.5 {TEXTE};color:{GRIS}">{e(pourquoi)}</p>')
+                t.append(pourquoi)
         if any(r.get(x, (0,))[0] == 1 for _, r in colonnes for x in lignes):
             h.append(f'<p style="margin:10px 0 0;font:12px/1.5 {TEXTE};color:{GRIS}">« En saison » : c’est sa période, '
                      f'mais rien ne pousse en ce moment.</p>')
