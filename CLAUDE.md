@@ -424,7 +424,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   plage de sol abaissée de 2 °C (3-6-13-17, la morille de montagne sort à la fonte des neiges). La météo
   passe de 0,66 à 0,71 d'AUC sur toute la saison, au niveau du calendrier seul (0,70). L'habitat reste
   proche du hasard (0,54) : la BD Forêt ne la voit pas ; piste, des sources hors forêt (Corine, rivières).
-  `data/saison_typique.npz` refait ; `data/validation.json` à relancer (workflow « Validation »).
+  `data/saison_typique.npz` refait ; validation et climatologie refaites avec cette règle le 2026-12-22.
 - **Saisons corrigées (2026-12-22)**, d'après des fiches mycologiques (citées dans `especes.py`), les mois
   d'observation servant de contrôle : cèpe dès la mi-mai (cèpe d'été), girolle jusqu'à fin novembre, oronge
   ouverte en octobre, coulemelle et rosé des prés jusqu'à début décembre avec un sol plus frais.
