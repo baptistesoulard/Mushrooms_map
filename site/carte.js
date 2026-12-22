@@ -1214,14 +1214,14 @@ async function demarrer() {
     const photo = el("img", { class: "photo-fiche", src: `img/especes/${e.code}.jpg`, alt: e.nom, loading: "lazy" });
     photo.addEventListener("error", () => { photo.src = `img/especes/${e.code}.svg`; }, { once: true });
     $("fiche").replaceChildren(
-      el("h3", {}, e.nom, " ", el("span", { class: "latin" }, e.latin)), photo, ...corps,
+      el("h2", {}, e.nom, " ", el("span", { class: "latin" }, e.latin)), photo, ...corps,
       el("p", {}, el("a", { href: `especes/${e.code.replaceAll("_", "-")}/` }, "La fiche complète : saison, milieux, sosies, vérification")));
   }
 
   // La semaine du département : le niveau de chaque espèce, jour par jour (celui du verdict).
   // Un clic affiche l'espèce et le jour sur la carte.
   function semaine() {
-    const tete = el("tr", {}, el("th", {}, ""), ...carte.jours.map((j, k) => {
+    const tete = el("tr", {}, el("th", { scope: "col" }, el("span", { class: "lecteur" }, "Espèce")), ...carte.jours.map((j, k) => {
       const d = new Date(`${j.date}T12:00:00`);
       const classes = [k === etat.jour ? "actuel" : "", [0, 6].includes(d.getDay()) ? "we" : ""].filter(Boolean);
       return el("th", { scope: "col", title: j.libelle, class: classes.join(" ") },

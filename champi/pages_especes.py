@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from .pages import (MOIS_COURTS, article, formulaire_lettre, NIVEAUX_COURTS, PARTAGER, calendrier_mois, credit_photo, date_courte,
+from .pages import (COIN, MOIS_COURTS, article, formulaire_lettre, NIVEAUX_COURTS, PARTAGER, calendrier_mois, credit_photo, date_courte,
                     departements_de, e, habituel, icone, image_partage, meilleur_niveau,
                     mois_saison, national, ordre_saison, pct, pied, tete, NOM, fil_ariane, page_web,
                     chemin_espece, chemin_mois, lien_carte, renvoi, bandeau)
@@ -276,7 +276,7 @@ def tableau_saisons(especes: list[dict], mois: int, racine: str) -> list[str]:
                      f'{e(x["nom"])}</a></th>{cases}</tr>')
     return [f'  <p class="muet">Dates {CENTRE} ; {SUD}. Une saison dit quand chercher, pas si ça pousse.</p>',
             '  <div class="tableau"><table class="calendrier">',
-            f"  <thead><tr><th></th>{tete_mois}</tr></thead>",
+            f"  <thead><tr>{COIN}{tete_mois}</tr></thead>",
             f"  <tbody>{''.join(rangs)}</tbody>",
             "  </table></div>",
             '  <div class="legende-semaine"><span><span class="pastille cal-plein"></span>pleine saison</span>'

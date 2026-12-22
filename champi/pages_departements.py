@@ -18,7 +18,7 @@ from .forets import STATUTS
 from .modele import prochaines_saisons
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
-from .pages import (JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
+from .pages import (COIN, JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
                     chemin_espece, cle_departement, lien_carte, renvoi, slug,
                     dans, date_courte, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, surface_bonne, tete)
@@ -440,7 +440,7 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
         corps.append(f'<tr><th scope="row">{e(x["nom"])}</th>{"".join(cases)}</tr>')
     lignes += ["  <h2>La semaine, espèce par espèce</h2>",
                '  <div class="tableau-semaine"><table class="semaine">',
-               f"  <thead><tr><th></th>{colonnes}</tr></thead>",
+               f"  <thead><tr>{COIN}{colonnes}</tr></thead>",
                f"  <tbody>{''.join(corps)}</tbody>",
                "  </table></div>", LEGENDE.rstrip("\n"),
                '  <p class="muet">Un clic ouvre ce jour sur la carte.</p>']

@@ -331,6 +331,9 @@ def test_pages_generees_completes_et_liens_valides(tmp_path):
             reel = rel.parts[:1] == ("departements",) and len(rel.parts) == 2 and rel.parts[1] in TOUS_DEPS
             assert chemin.exists() or (SITE / rel).exists() or reel, f"{page.relative_to(tmp_path)} → {cible}"
         assert not liens_imbriques(html), f"{page.relative_to(tmp_path)} : un lien dans un lien"
+        # Pour un lecteur d'écran : un contenu principal, un lien qui y mène, aucun en-tête de tableau vide.
+        assert html.count('<main class="page" id="contenu">') == html.count("</main>") == 1, page
+        assert 'class="evitement" href="#contenu"' in html and "<th></th>" not in html, page
     # Les pages du jour se datent : pages.js prévient quand la mise à jour de la nuit manque.
     assert renvois == len(DEPS) + len(ESPECES)                    # chaque ancienne adresse renvoie
     for nom in ("index.html", "en-ce-moment.html", "departements/index.html", "departements/vendee/index.html"):

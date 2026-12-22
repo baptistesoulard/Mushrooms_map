@@ -33,6 +33,20 @@ def test_page_complete(page):
     assert re.search(r"<title>[^<]{5,}</title>", html)
     assert re.search(r'<meta name="description" content="[^"]{60,}"', html)
     assert 'name="viewport"' in html
+    assert len(re.findall(r"<main\b", html)) == html.count("</main>") == 1
+
+
+@pytest.mark.parametrize("page", PAGES, ids=nom)
+def test_aller_au_contenu(page):
+    """Le premier lien saute la barre, vers une ancre de la page. Il part de `<base>` comme les autres : sur la
+    carte, « #panneau » tout court mènerait à l'accueil. La page 404, servie à toute adresse, s'en passe."""
+    html = page.read_text(encoding="utf-8")
+    saut = re.search(r'<a class="evitement" href="([^"#]*)#([^"]+)">', html)
+    if nom(page) == "404.html":
+        assert not saut
+        return
+    base = '<base href="../">' in html
+    assert saut and saut.group(1) == ("carte/" if base else "") and f'id="{saut.group(2)}"' in html
 
 
 @pytest.mark.parametrize("page", PAGES, ids=nom)

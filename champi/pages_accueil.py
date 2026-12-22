@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .carte_departements import cadre_une, charger as charger_contours
 from .config import PAS_FIN
-from .pages import (JOURS_COURTS, NIVEAUX_COURTS, classe_jour, NOM, PARTAGER, article, calcule_pour, chemin_mois, cle_departement,
+from .pages import (COIN, JOURS_COURTS, NIVEAUX_COURTS, classe_jour, NOM, PARTAGER, article, calcule_pour, chemin_mois, cle_departement,
                     de_mois,
                     date_courte, date_longue, departements_de, e, enumerer, habituel, icone, image_partage,
                     instant_paris,
@@ -216,7 +216,7 @@ def tableau_national(especes: list[dict], nat: dict, jours: list[date], racine: 
         corps.append(f'<tr><th scope="row"><a href="{racine}{chemin_espece(x["code"])}">{e(x["nom"])}</a></th>'
                      f'{"".join(cases)}</tr>')
     return ['  <div class="tableau-semaine"><table class="semaine nationale">',
-            f"  <thead><tr><th></th>{colonnes}</tr></thead>",
+            f"  <thead><tr>{COIN}{colonnes}</tr></thead>",
             f"  <tbody>{''.join(corps)}</tbody>",
             "  </table></div>"]
 

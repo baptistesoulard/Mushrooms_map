@@ -270,7 +270,8 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
 - **Barre du haut, sur toutes les pages** (`pages.barre`, rubriques `pages.BARRE`) : les pages du
   matin l'écrivent ; celles écrites à la main (`pages.STATIQUES`, la carte comprise) la portent
   entre `<!-- barre -->` et `<!-- /barre -->`, réécrite par `python -m champi.pages barre` (test).
-  Sur écran étroit, un menu qui s'ouvre sans JavaScript.
+  Sur écran étroit, un menu qui s'ouvre sans JavaScript. Devant elle, « Aller au contenu », visible au clavier
+  seulement ; le contenu de chaque page est un `<main>` (tests, 2026-12-22).
 - **Dessins et photos des espèces** : un dessin SVG par espèce (`site/img/especes/<code>.svg`, fait
   main : liste de la carte, pages) ; une photo de Wikimedia Commons, l'image de l'article de
   Wikipédia (`python -m champi.photos` → `<code>.jpg` et `data/photos.json`), licences libres
