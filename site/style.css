@@ -976,9 +976,13 @@ a.bouton.principal:hover, button.bouton.principal:hover { background: var(--acce
 .une-legende { margin: 8px 0 0; font-size: var(--t-xs); }
 .une-carte figcaption { font-size: var(--t-xs); color: var(--texte-3); margin-top: 4px; }
 @media (max-width: 760px) {
-  .une { grid-template-columns: 1fr; padding: 22px 0 24px; margin: -20px 0 56px; }
+  .une { grid-template-columns: minmax(0, 1fr); padding: 22px 0 24px; margin: -28px 0 56px; }
   .une-texte, .une > .aller-departement, .une-carte { grid-column: 1; grid-row: auto; }
   .une-carte { max-width: 420px; margin-bottom: -44px; }
+}
+@media (max-width: 600px) {
+  .une { margin-top: -20px; }                                    /* le haut de .page, plus petit ici */
+  .une-especes { margin-inline: -12px; padding-inline: 12px; }   /* la rangée défile jusqu'aux bords de la figure */
 }
 .bloc { margin-top: 40px; }
 .bloc > h2:first-child { margin-top: 0; }
