@@ -525,4 +525,5 @@ python -m http.server 8765 --directory site   # la carte : /carte/ ; les pages d
 
 ## Branches
 
-Une seule branche, `main`, poussée directement. Chaque poussée redéploie le site.
+`main` est le site en ligne : chaque fusion le redéploie. On passe par une PR, où `tests.yml` lance les tests
+et la minification (2026-12-22) ; la publication les relance.
