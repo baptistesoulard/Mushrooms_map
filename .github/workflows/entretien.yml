@@ -1,0 +1,29 @@
+name: Entretien
+
+# GitHub coupe les départs programmés d'un dépôt public resté 60 jours sans activité : la carte s'arrêterait
+# sans un mot, un hiver où personne ne touche au code. Deux fois par mois, si le dernier commit a plus de
+# 30 jours, un commit vide sur main l'évite. Poussé avec le jeton du workflow, il ne relance rien.
+on:
+  schedule:
+    - cron: "40 9 1,15 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  activite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Un commit vide si le dépôt dort depuis 30 jours
+        run: |
+          jours=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          echo "Dernier commit il y a $jours jour(s)."
+          if [ "$jours" -ge 30 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Entretien : garder les départs programmés en vie (aucun changement)"
+            git push origin HEAD:main
+          fi

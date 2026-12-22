@@ -5,13 +5,14 @@ name: Carte quotidienne
 # L'habitat de la France (~250 Mo) vient de la release « habitat » (workflow habitat.yml).
 # Rien n'est commité : les données du jour vivent dans l'artefact déployé, pas dans git.
 on:
-  # GitHub ne tient pas l'heure de ses départs programmés : depuis la fin de l'été 2026, il les crée
-  # souvent avec des heures de retard (6 h le 31 octobre, 7 h le 1er novembre, et le 2 novembre
-  # toujours rien à 7 h 15). Trois rendez-vous dans la nuit, dès 0 h 20 à Paris (1 h 20 l'été) :
-  # le premier qui part publie la carte du jour, les suivants la trouvent en ligne et s'arrêtent
-  # (job « verifier », champi/publication.py).
+  # GitHub ne tient pas l'heure de ses départs programmés : de la mi-novembre à la mi-décembre 2026, celui de
+  # 23 h 20 UTC est parti avec 3 à 7 h de retard, et jusqu'à 19 h les mauvais jours : du 10 au 15 décembre, la
+  # carte n'est sortie qu'entre 11 h et 18 h. D'où un rendez-vous toutes les deux heures, dès l'après-midi de la
+  # veille (14 h 20 à Paris) : à l'heure, il trouve la carte du jour en ligne et s'arrête en quelques secondes
+  # (job « verifier », champi/publication.py) ; en retard, il tombe dans la nuit et publie la suivante. Les trois
+  # derniers, après 23 h UTC, la publient même à l'heure.
   schedule:
-    - cron: "20 23 * * *"
+    - cron: "20 13,15,17,19,21,23 * * *"
     - cron: "50 1 * * *"
     - cron: "20 4 * * *"
   push:
@@ -44,8 +45,10 @@ jobs:
   # Les autres déclencheurs (commit, release de l'habitat, lancement à la main) calculent toujours.
   verifier:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       a_faire: ${{ steps.garde.outputs.a_faire }}
+      en_retard: ${{ steps.garde.outputs.en_retard }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'schedule'
@@ -114,6 +117,7 @@ jobs:
       group: pages
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deploiement.outputs.page_url }}
@@ -123,12 +127,20 @@ jobs:
 
   # La lettre de la pousse (champi/lettre.py) : le jeudi de la carte, une fois la carte publiée, un e-mail
   # aux abonnés de la liste Brevo dont un département a une espèce « par endroits » ou mieux ce week-end.
-  # Une fois par semaine (cache « lettre-<semaine> ») ; rien sans le secret BREVO_CLE ni la variable
-  # LETTRE_LISTE. Lancé à la main avec « lettre_essai » : un essai à l'adresse du compte Brevo, quel que
-  # soit le jour. Le journal ne montre aucune adresse (dépôt public).
+  # Une fois par semaine ; rien sans le secret BREVO_CLE ni la variable LETTRE_LISTE. Lancé à la main avec
+  # « lettre_essai » : un essai à l'adresse du compte Brevo, quel que soit le jour. Le journal ne montre
+  # aucune adresse (dépôt public).
+  # Le cache « lettre-<semaine>-… » retient, au fil de l'envoi, qui l'a déjà reçue (des identifiants Brevo) puis
+  # que tout est parti. Le travail tourne aussi quand la carte était déjà en ligne : un départ suivant, jusqu'à
+  # vendredi, est la seconde chance d'un envoi resté en plan. Un seul à la fois : personne ne la reçoit deux fois.
   lettre:
-    needs: publier
+    needs: [verifier, publier]
+    if: ${{ !cancelled() && (needs.publier.result == 'success' || needs.verifier.outputs.a_faire == 'non') }}
+    concurrency:
+      group: lettre
+      cancel-in-progress: false
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     env:
       BREVO_CLE: ${{ secrets.BREVO_CLE }}
       LETTRE_LISTE: ${{ vars.LETTRE_LISTE }}
@@ -139,45 +151,60 @@ jobs:
       - uses: actions/checkout@v4
       - id: quand
         run: python3 -m champi.lettre quand
-      - id: deja
-        if: steps.quand.outputs.a_faire == 'oui' && steps.quand.outputs.essai != 'oui'
+      - if: steps.quand.outputs.a_faire == 'oui' && steps.quand.outputs.essai != 'oui'
         uses: actions/cache/restore@v4
         with:
           path: .lettre
-          key: lettre-${{ steps.quand.outputs.semaine }}
+          key: lettre-${{ steps.quand.outputs.semaine }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: lettre-${{ steps.quand.outputs.semaine }}
       - id: envoi
-        if: steps.quand.outputs.a_faire == 'oui' && steps.deja.outputs.cache-hit != 'true'
-        run: |
-          python3 -m champi.lettre envoyer
-          mkdir -p .lettre && date -u > .lettre/envoyee
-      - if: steps.envoi.outcome == 'success' && steps.quand.outputs.essai != 'oui'
+        if: steps.quand.outputs.a_faire == 'oui'
+        run: python3 -m champi.lettre envoyer
+      # Même après un échec ou un arrêt : ce qui est parti ne doit pas repartir.
+      - if: always() && steps.envoi.outcome != 'skipped' && steps.quand.outputs.essai != 'oui' && hashFiles('.lettre/*') != ''
         uses: actions/cache/save@v4
         with:
           path: .lettre
-          key: lettre-${{ steps.quand.outputs.semaine }}
-      # La lettre de bienvenue, chaque nuit, aux abonnés arrivés depuis la veille (même hors saison) :
-      # les identifiants déjà accueillis vivent dans le cache « bienvenue-… », jamais dans git.
-      - if: env.BREVO_CLE != '' && env.LETTRE_LISTE != ''
+          key: lettre-${{ steps.quand.outputs.semaine }}-${{ github.run_id }}-${{ github.run_attempt }}
+      # La lettre de bienvenue, à chaque passage, aux nouveaux abonnés (même hors saison) : les identifiants
+      # déjà accueillis vivent dans le cache « bienvenue-… », jamais dans git. Elle part même si l'envoi du
+      # jeudi vient d'échouer.
+      - if: ${{ !cancelled() && env.BREVO_CLE != '' && env.LETTRE_LISTE != '' }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - if: env.BREVO_CLE != '' && env.LETTRE_LISTE != ''
-        run: pip install --quiet numpy
-      - id: accueillis
-        if: env.BREVO_CLE != '' && env.LETTRE_LISTE != '' && steps.quand.outputs.essai != 'oui'
+      - if: ${{ !cancelled() && env.BREVO_CLE != '' && env.LETTRE_LISTE != '' }}
+        run: pip install --quiet "$(grep '^numpy' requirements.txt)"
+      - if: ${{ !cancelled() && env.BREVO_CLE != '' && env.LETTRE_LISTE != '' && steps.quand.outputs.essai != 'oui' }}
         uses: actions/cache/restore@v4
         with:
           path: .bienvenue
-          key: bienvenue-${{ github.run_id }}
+          key: bienvenue-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bienvenue-
       - id: bienvenue
-        if: env.BREVO_CLE != '' && env.LETTRE_LISTE != ''
+        if: ${{ !cancelled() && env.BREVO_CLE != '' && env.LETTRE_LISTE != '' }}
         run: python -m champi.lettre bienvenue
-      - if: steps.bienvenue.outcome == 'success' && steps.quand.outputs.essai != 'oui' && hashFiles('.bienvenue/accueillis.txt') != ''
+      - if: always() && steps.bienvenue.outcome != 'skipped' && steps.quand.outputs.essai != 'oui' && hashFiles('.bienvenue/*') != ''
         uses: actions/cache/save@v4
         with:
           path: .bienvenue
-          key: bienvenue-${{ github.run_id }}
+          key: bienvenue-${{ github.run_id }}-${{ github.run_attempt }}
+
+  # Un e-mail à l'adresse du compte Brevo quand un travail a échoué, ou que la carte du jour manquait encore
+  # après 7 h (champi/veille.py), en plus de ceux que GitHub envoie lui-même pour un échec.
+  prevenir:
+    needs: [verifier, construire, publier, lettre, heberger]
+    if: ${{ failure() || (!cancelled() && needs.verifier.outputs.en_retard == 'oui') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          BREVO_CLE: ${{ secrets.BREVO_CLE }}
+          LETTRE_EXPEDITEUR: ${{ vars.LETTRE_EXPEDITEUR }}
+          TRAVAUX: ${{ toJSON(needs) }}
+          LANCEMENT: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 -m champi.veille
 
   # Chez un hébergeur à soi (France, SSH) : rsync n'envoie que ce qui a changé. L'habitat garde la
   # date de son archive et part une fois ; --delay-updates met tout en place à la fin, personne ne

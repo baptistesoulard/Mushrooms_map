@@ -1,12 +1,11 @@
 """La carte du jour est-elle déjà en ligne ? La garde des départs programmés du workflow quotidien.
 
 GitHub ne tient pas l'heure de ses départs programmés : il les crée « au mieux », et depuis la fin
-de l'été 2026 souvent avec plusieurs heures de retard (6 h le 31 octobre et 7 h le 1er novembre pour
-un rendez-vous à 5 h 20, le 2 novembre toujours rien à 7 h 15). Le workflow prend donc plusieurs
-rendez-vous par nuit : le premier qui part publie la carte du jour, les suivants passent ici, la
-trouvent en ligne et s'arrêtent.
+de l'été 2026 toujours en retard (de 3 à 7 h d'ordinaire, jusqu'à 19 h début décembre). Le workflow en
+prend donc un toutes les deux heures, dès l'après-midi de la veille : à l'heure, il passe ici, trouve la
+carte du jour en ligne et s'arrête ; en retard, il tombe dans la nuit et publie la suivante.
 
-    python3 -m champi.publication      # écrit a_faire=oui|non dans $GITHUB_OUTPUT
+    python3 -m champi.publication      # écrit a_faire=oui|non et en_retard=oui|non dans $GITHUB_OUTPUT
 
 Bibliothèque standard seulement : la garde tourne avant l'installation des dépendances.
 """
@@ -17,8 +16,12 @@ import os
 import time
 import urllib.request
 from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 from .config import ADRESSE, USER_AGENT
+
+PARIS = ZoneInfo("Europe/Paris")
+RETARD = 7              # l'heure (Paris) dès laquelle une carte du jour encore absente se signale (champi.veille)
 
 
 def jour_de_la_carte(instant: float | None = None) -> date:
@@ -46,6 +49,12 @@ def a_faire(en_ligne: date | None, aujourdhui: date) -> bool:
     return en_ligne is None or en_ligne < aujourdhui
 
 
+def en_retard(a_calculer: bool, instant: float | None = None) -> bool:
+    """La carte du jour manque encore alors que les gens la cherchent déjà."""
+    t = time.time() if instant is None else instant
+    return a_calculer and datetime.fromtimestamp(t, PARIS).hour >= RETARD
+
+
 def main() -> None:
     aujourdhui, en_ligne = jour_de_la_carte(), jour_en_ligne()
     oui = a_faire(en_ligne, aujourdhui)
@@ -55,7 +64,8 @@ def main() -> None:
     sortie = os.environ.get("GITHUB_OUTPUT")
     if sortie:
         with open(sortie, "a", encoding="utf-8") as f:
-            f.write(f"a_faire={'oui' if oui else 'non'}\n")
+            f.write(f"a_faire={'oui' if oui else 'non'}\n"
+                    f"en_retard={'oui' if en_retard(oui) else 'non'}\n")
 
 
 if __name__ == "__main__":
