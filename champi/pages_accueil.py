@@ -270,9 +270,9 @@ def faq(especes: list[dict]) -> list[str]:
          f"{pluie}. Un sol trop froid ou trop chaud, ou une gelée, peut tout arrêter."),
         ("A-t-on le droit de cueillir partout ?",
          "Non. Les champignons appartiennent au propriétaire du terrain. En forêt publique (domaniale "
-         "ou communale), la cueillette familiale est permise, sauf règle locale contraire ; en forêt "
-         "privée, et dans un pré, il faut l'accord du propriétaire. Un clic sur une case de la carte dit "
-         "si la forêt est publique."),
+         f"ou communale), la cueillette familiale est permise jusqu'à 5{NBSP}litres, sauf règle locale plus "
+         "stricte ; en forêt privée, et dans un pré, il faut l'accord du propriétaire. Un clic sur une case "
+         "de la carte dit si la forêt est publique."),
         ("Combien peut-on ramasser ?",
          f"En forêt publique, jusqu'à 5{NBSP}litres (article R163-5 du Code forestier), sauf règle locale plus "
          "stricte : beaucoup de préfectures limitent la cueillette par arrêté (quantité par personne et par "
