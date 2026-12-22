@@ -237,7 +237,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   hors de ces jetons. Une seule largeur de page (`--largeur-page`, 1180 px, pied compris) depuis le
   2026-12-07 : le bandeau ne saute plus d'une page à l'autre ; le texte courant reste à 75 caractères.
   Contrastes AA : `--texte-3` à #6f6a5f ; texte foncé sur la classe 3. Verdicts
-  sans couleur d'indice : hors saison presque blanc (#f3f1ec), défavorable gris (#dcd6cb), mêmes
+  sans couleur d'indice : hors saison presque blanc (`--niveau-0`), défavorable gris (`--niveau-1`), mêmes
   valeurs dans `partage.NIVEAUX_COULEURS` (test). Légende compacte sur la carte (`legende-carte`,
   ordinateur seulement). Mode sombre : le plan gris inversé, l'indice posé sans mode produit
   (il disparaîtrait sur le sombre). Sur la une, un seul choix de département (la liste).
@@ -305,6 +305,11 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
 - **Le panneau de la carte** : l'espèce (bouton illustré, liste en boîte de dialogue, en saison
   d'abord), le jour, puis quatre onglets — Ici (que chercher ici, légende), Département (verdict,
   semaine, altitude, communes, France), L'espèce (fiche), Mes outils (carte fine, exploration).
+  **Jamais un département par défaut (2026-12-22)** : sans lien, choix gardé ni position, aucun n'est
+  posé (`etat.departement` nul) ; le bouton de l'espèce nomme le jour et le département de son verdict,
+  la liste des espèces dit la zone affichée, l'onglet Département demande de choisir. Une panne se dit
+  sur la carte (`bandeau(true)`, classe `en-panne`), jamais les couleurs du choix d'avant sous un autre
+  nom. Une liste refaite rend le focus du clavier (`refaire`, `data-cle`).
   Fonds : plan IGN grisé par défaut (l'indice ressort), relief (estompage IGN), photos ; le choix
   est gardé (`champi-fond`). L'indice a son calque (« indice ») en mode produit sur le plan et le relief
   (pas sur les photos) ; par-dessus, les contours des départements (calque « contours »,

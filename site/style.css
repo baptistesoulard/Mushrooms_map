@@ -28,6 +28,10 @@
   --classe-3: #d9662b;
   --classe-4: #9c3510;
   --classe-5: #5e1b13;
+  /* Les deux verdicts sans couleur d'indice : hors saison presque blanc (un jour sans pousse donne une
+     carte pâle), défavorable gris. Les pages, les légendes et la carte les lisent ici. */
+  --niveau-0: #f3f1ec;
+  --niveau-1: #dcd6cb;
   --pastille-trait: rgba(0, 0, 0, .12);   /* le tour d'une pastille de légende */
   --hachure: #6b6b6b;
   /* Mode exploration : une teinte hors de la gamme de l'indice et du vert des forêts IGN. */
@@ -266,6 +270,10 @@ legend { font-weight: 600; font-size: var(--t-s); color: var(--texte-2); padding
 .choix-espece-bouton:hover { border-color: var(--accent); }
 .choix-espece-texte { display: grid; line-height: 1.2; flex: 1; min-width: 0; }
 .choix-espece-texte strong { font-size: var(--t-l); }
+.choix-espece-texte .muet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* « Aujourd'hui, Alpes-de-Haute-Provence » */
+/* Les données ne sont pas arrivées (carte.js) : le bandeau sur la carte le dit, le panneau ne garde que
+   ses avertissements. */
+.en-panne .choix-espece-bouton, .en-panne .rang, .en-panne .onglets, .en-panne .onglet { display: none; }
 .choix-espece-bouton .chevron { color: var(--texte-3); }
 .niv.n4 { color: var(--accent); font-weight: 600; }
 .dialogue-especes {
@@ -737,9 +745,8 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .carte-deps svg { display: block; width: 100%; height: auto; }
 .carte-deps path { fill: #ffffff; stroke: var(--surface-2); stroke: #cfc9bd; stroke-width: .8; stroke-linejoin: round; }
 .carte-deps a:hover path, .carte-deps a:focus-visible path { stroke: var(--texte); stroke-width: 2; }
-/* Hors saison presque blanc (un jour sans pousse donne une carte pâle), défavorable gris : les deux se distinguent (1,14 entre eux avant le 2026-12-06). */
-.carte-deps path.n1, .pastille.n1 { fill: #dcd6cb; background: #dcd6cb; }
-.carte-deps path.n0, .pastille.n0 { fill: #f3f1ec; background: #f3f1ec; }
+.carte-deps path.n1, .pastille.n1 { fill: var(--niveau-1); background: var(--niveau-1); }
+.carte-deps path.n0, .pastille.n0 { fill: var(--niveau-0); background: var(--niveau-0); }
 .carte-deps path.n2 { fill: var(--classe-2); }
 .carte-deps path.n3 { fill: var(--classe-3); }
 .carte-deps path.n4 { fill: var(--classe-4); }

@@ -143,6 +143,26 @@ def test_classes_de_couleur_alignees_sur_le_modele():
     assert len(set(re.findall(r"--classe-(\d):", css))) == len(CLASSES) - 1
 
 
+def test_la_carte_n_invente_rien():
+    """Sans lien, choix gardé ni position, aucun département : jusqu'au 2026-12-22 un nouveau visiteur
+    lisait les verdicts de la Haute-Savoie sans qu'on le lui dise. Et des données qui n'arrivent pas se
+    disent sur la carte, sans laisser les couleurs du choix d'avant."""
+    js = (SITE / "carte.js").read_text(encoding="utf-8")
+    assert "departement: depDemande ?? (deps[memoDep]?.centre ? memoDep : null)," in js and '"74"' not in js
+    assert '<div id="du-departement" hidden>' in (SITE / "carte" / "index.html").read_text(encoding="utf-8")
+    assert "if (!a) bandeau(true);" in js and 'document.body.classList.add("en-panne")' in js
+
+
+def test_verdicts_aux_memes_couleurs_sur_la_carte():
+    """Un carré de la vue France a la couleur de sa légende et des pages (jetons de style.css, comme
+    partage.NIVEAUX_COULEURS) : hors saison et défavorable y étaient inversés (2026-12-22)."""
+    js = (SITE / "carte.js").read_text(encoding="utf-8")
+    assert 'niveaux: [hex("--niveau-0"), hex("--niveau-1"), ...classes.slice(2, 5)]' in js
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    for n, jeton in enumerate(["niveau-0", "niveau-1", "classe-2", "classe-3", "classe-4"]):
+        assert re.search(rf"^\.[^{{}}]*, \.pastille\.n{n} \{{[^}}]*background: var\(--{jeton}\); }}", css, re.M), n
+
+
 def test_un_element_cache_reste_cache():
     """`hidden` cède devant tout `display` d'une classe : une règle générale, avant les autres, le
     rétablit (la liste « Mois » de la carte s'affichait vide, 2026-12-22)."""

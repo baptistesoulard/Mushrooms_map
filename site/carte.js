@@ -110,8 +110,10 @@ function couleurs(n) {
     const h = s.getPropertyValue(v).trim().replace("#", "");
     return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
   };
-  return { classes: [null, ...Array.from({ length: n - 1 }, (_, k) => hex(`--classe-${k + 1}`))],
-           hachure: hex("--hachure"), exploration: hex("--exploration") };
+  const classes = [null, ...Array.from({ length: n - 1 }, (_, k) => hex(`--classe-${k + 1}`))];
+  return { classes, hachure: hex("--hachure"), exploration: hex("--exploration"),
+           // Un verdict (hors saison, défavorable, possible, par endroits, favorable), comme la légende.
+           niveaux: [hex("--niveau-0"), hex("--niveau-1"), ...classes.slice(2, 5)] };
 }
 
 function classeDe(v, classes) {
@@ -436,12 +438,11 @@ async function demarrer() {
   const depDemande = deps[demande.get("departement")]?.centre ? demande.get("departement") : null;
   const jourDemande = carte.jours.findIndex((j) => j.date === demande.get("jour"));
   const memoDep = lire(CLE_DEPARTEMENT);
-  // Sans lien ni choix gardé, aucun département n'est posé : la carte s'ouvre sur la France (le
-  // panneau garde la Haute-Savoie en coulisse) tant que la position ou l'utilisateur n'en choisit pas.
-  const depChoisi = depDemande ?? (deps[memoDep]?.centre ? memoDep : null);
-  let depPose = depChoisi !== null;
   const etat = {
-    departement: depChoisi ?? "74",
+    // Sans lien ni choix gardé, aucun (null) : la carte s'ouvre sur la France et le panneau le dit, tant
+    // que la position ou l'utilisateur n'en choisit pas. Jamais un département par défaut : jusqu'au
+    // 2026-12-22, un nouveau visiteur lisait les verdicts de la Haute-Savoie sans qu'on le lui dise.
+    departement: depDemande ?? (deps[memoDep]?.centre ? memoDep : null),
     espece: [demande.get("espece"), lire(CLE_ESPECE)].find((c) => especes[c]) ?? carte.especes[0].code,
     jour: jourDemande >= 0 ? jourDemande : jourDepart,
     typique: null,      // la saison typique : le mois montré (1-12), ou null pour la météo du jour
@@ -476,7 +477,7 @@ async function demarrer() {
   const feuille = installerFeuille($("panneau"), $("poignee"), {
     bas: () => {
       const ref = caseCourante ? ($("case").querySelector(".score") ?? $("case")) : $("choix-jour");
-      return ref.offsetTop + ref.offsetHeight + 12;
+      return ref.offsetTop + ref.offsetHeight + 8;        // avant la ligne suivante, jamais coupée en deux
     },
   });
 
@@ -485,7 +486,7 @@ async function demarrer() {
   const france = L.latLngBounds([ba.sud, ba.ouest], [ba.nord, ba.est]);
   const map = L.map("carte", { minZoom: 5, maxZoom: 18, maxBounds: france.pad(0.2), zoomSnap: 0.5 });
   const d0 = deps[etat.departement];
-  const vueInitiale = () => map.fitBounds(depPose && d0?.bornes ? [[d0.bornes[0], d0.bornes[1]], [d0.bornes[2], d0.bornes[3]]] : france);
+  const vueInitiale = () => map.fitBounds(d0?.bornes ? [[d0.bornes[0], d0.bornes[1]], [d0.bornes[2], d0.bornes[3]]] : france);
   vueInitiale();
   // Un conteneur encore sans taille (onglet en arrière-plan, mise en page tardive) : la vue
   // se recale dès qu'il en prend une.
@@ -609,7 +610,6 @@ async function demarrer() {
   // Vue France (zoom sous SYNTHESE) : chaque carré de 9,2 km au verdict des départements, comme la
   // carte de l'accueil (export_france.verdicts_carres) et « Que chercher ici ? » (mêmes données,
   // data/vue) ; rien sous carre_min_km2 de forêt. Les espèces des prés gardent leurs communes.
-  const NIVEAU_RVB = [[0xe2, 0xde, 0xd5], [0xef, 0xec, 0xe5], pal.classes[2], pal.classes[3], pal.classes[4]];
   const versLat = (y) => (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * 180 / Math.PI;
   // Trois grilles, pour qu'une case garde à peu près la même taille à l'écran (4 pixels) : 18,4 km
   // au zoom 5 (quatre carrés de 9,2 km regroupés, pondérés par leur forêt : le même verdict), 9,2 km
@@ -675,7 +675,7 @@ async function demarrer() {
           const niv = niveaux[l * V.nx + c];
           if (niv < 0) continue;
           const p = (j * 256 + i) * 4;
-          img.data.set(NIVEAU_RVB[niv], p);
+          img.data.set(pal.niveaux[niv], p);
           img.data[p + 3] = OPACITE;
         }
       }
@@ -730,14 +730,14 @@ async function demarrer() {
       traits.limitesFines = tracer(c.frontieres.flatMap(versAnneauxFins));
       majContours();
     }).catch((err) => console.error(err));
-    const code = depPose ? etat.departement : null;
+    const code = etat.departement;
     if (!fins || codeChoisiFin === code) return;
     codeChoisiFin = code;
     montrer(traits.choisiFin, false);
     traits.choisiFin = null;
     if (!code) return;
     fetch(`data/contours_fins/${code}.json`).then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (!d || code !== etat.departement || !depPose) return;
+      if (!d || code !== etat.departement) return;
       traits.choisiFin = tracer(versAnneauxFins(d.trace));
       majContours();
     }).catch((err) => console.error(err));
@@ -748,7 +748,7 @@ async function demarrer() {
     if (voir !== map.hasLayer(calqueContours)) { if (voir) calqueContours.addTo(map); else map.removeLayer(calqueContours); }
     if (finsVoulus()) chargerFins();
     if (!voir) return;
-    const choisiFinPret = finsPrets && traits.choisiFin !== null && depPose && codeChoisiFin === etat.departement;
+    const choisiFinPret = finsPrets && traits.choisiFin !== null && codeChoisiFin === etat.departement;
     montrer(traits.limites, !finsPrets);
     montrer(traits.limitesFines, finsPrets);
     montrer(traits.choisi, !choisiFinPret);
@@ -768,7 +768,7 @@ async function demarrer() {
   function majDepartementChoisi() {
     if (!versAnneaux) return;
     montrer(traits.choisi, false);
-    const d = depPose ? tracesDep[etat.departement] : null;
+    const d = tracesDep[etat.departement];
     traits.choisi = d ? tracer(versAnneaux(d, true)) : null;
     majContours();
   }
@@ -895,8 +895,8 @@ async function demarrer() {
       departementEn(ll.lat, ll.lng).then((dep) => {
         // À l'ouverture, un département demandé par le lien ou choisi entre-temps l'emporte.
         if (depAuto && (depDemande || etat.departement !== depOuverture)) return;
-        if (dep && (dep !== etat.departement || !depPose)) {
-          const avant = depPose ? etat.departement : null;
+        if (dep && dep !== etat.departement) {
+          const avant = etat.departement;
           allerDepartement(dep, depAuto, !depAuto);
           if (depAuto && avant) notePosition(avant);
         }
@@ -982,21 +982,34 @@ async function demarrer() {
     activer({ centrer: false, auto: true });
   }
 
-  // Le bandeau par-dessus la carte : la saison typique (et le retour à la météo du jour), les prés.
-  // Sur téléphone, une ligne (le titre et le retour au jour) ; l'explication se déplie au toucher.
-  function bandeau() {
+  // Le bandeau par-dessus la carte : des données qui manquent, la saison typique (et le retour à la
+  // météo du jour), les prés. Sur téléphone, une ligne (un titre court et son bouton) ; l'explication
+  // se déplie au toucher.
+  function bandeau(panne = false) {
     const z = $("bandeau-pres"), lignes = [], details = [];
-    if (etat.typique) {
-      lignes.push(el("strong", {}, `Saison typique ${MOIS_DE[etat.typique - 1]}`), " ",
-        el("button", { type: "button", class: "lien", onclick: () => choisirTypique(null) },
-        el("span", { class: "large" }, "Voir la météo du jour"), el("span", { class: "etroit" }, "Météo du jour")));
-      details.push(`L'indice moyen des jours ${MOIS_DE[etat.typique - 1]} de ${T.periode[0]} à ${T.periode[1]}, pas la météo du jour.`);
-    }
-    if (desPres(etat.espece)) {
-      if (lignes.length) lignes.push(" · ");
-      lignes.push(el("strong", {}, `${especes[etat.espece].nom} : commune par commune`));
-      details.push("Les prés sont presque tous privés, la carte ne les note pas un par un. " +
-        "Chaque commune prend la couleur de l'ensemble de ses prés.");
+    const selonLargeur = (large, etroit) => [el("span", { class: "large" }, large), el("span", { class: "etroit" }, etroit)];
+    if (panne) {
+      lignes.push(el("strong", {}, "Carte non chargée"), " ",
+        el("button", { type: "button", class: "lien", onclick: () => rafraichirCalques() }, "Réessayer"));
+      details.push("Sans réseau, seuls les espèces et les jours déjà ouverts sur cet appareil s'affichent.");
+    } else {
+      if (etat.typique) {
+        const mois = MOIS[etat.typique - 1];
+        lignes.push(el("strong", {}, ...selonLargeur(`Saison typique ${MOIS_DE[etat.typique - 1]}`,
+          `${mois[0].toUpperCase()}${mois.slice(1)} typique`)), " ",
+        el("button", { type: "button", class: "lien", onclick: () => {
+          choisirTypique(null);
+          $("choix-jour").querySelector("input:checked")?.focus({ preventScroll: true });   // ce bouton disparaît
+        } }, ...selonLargeur("Voir la météo du jour", "Météo du jour")));
+        details.push(`L'indice moyen des jours ${MOIS_DE[etat.typique - 1]} de ${T.periode[0]} à ${T.periode[1]}, pas la météo du jour.`);
+      }
+      if (desPres(etat.espece)) {
+        if (lignes.length) lignes.push(" · ");
+        const nom = especes[etat.espece].nom;
+        lignes.push(el("strong", {}, ...selonLargeur(`${nom} : commune par commune`, etat.typique ? "par commune" : `${nom}, par commune`)));
+        details.push("Les prés sont presque tous privés, la carte ne les note pas un par un. " +
+          "Chaque commune prend la couleur de l'ensemble de ses prés.");
+      }
     }
     const deplier = el("button", { type: "button", class: "deplier", "aria-expanded": "false",
       "aria-label": "Afficher l'explication" }, "?");
@@ -1013,11 +1026,15 @@ async function demarrer() {
   async function rafraichirCalques() {
     bandeau();
     const k = kCarte(), demande = `${etat.espece}_${k}`;
-    const [a, c] = await Promise.all([apercus(demande),
+    const [a, c] = await Promise.all([
+      apercus(demande).catch((err) => { console.error(err); return null; }),
       Promise.all(Object.entries(GRILLES).map(async ([nom, G]) => [nom, await verdictsCarres(etat.espece, k, G)]))
         .then((l) => (l.length && l.every(([, v]) => v) ? Object.fromEntries(l) : null))
         .catch((err) => { console.error(err); return null; })]);
     if (demande !== `${etat.espece}_${kCarte()}`) return;   // l'utilisateur a déjà changé d'avis
+    // Des données qui n'arrivent pas (sans réseau, un choix jamais ouvert) : la carte se vide et le dit,
+    // plutôt que de garder les couleurs du choix d'avant sous un autre nom.
+    if (!a) bandeau(true);
     apercu = a;
     carres = c;
     coteFrance = vueFrance();
@@ -1029,7 +1046,21 @@ async function demarrer() {
   }
 
   // --- Panneau --------------------------------------------------------------------
-  let resume = null;    // résumés du département affiché, par espèce
+  let resume = null;    // résumés du département affiché, par espèce (null sans département, ou en panne)
+  let niveauxIci = {};  // le verdict des espèces de forêt sur la zone affichée (queChercherIci)
+  // « en Vendée », « dans les Landes » (pages.dans, publié dans carte.json).
+  const dansDep = (d) => d.dans ?? `en ${d.nom}`;
+
+  // Refaire une liste sans perdre le clavier : si elle avait le focus, il revient sur l'élément de même
+  // `data-cle`, sinon sur le choix courant. Rendu à la page, comme avant le 2026-12-22, les flèches ne
+  // passaient plus au jour suivant.
+  function refaire(zone, ...enfants) {
+    const actif = zone.contains(document.activeElement) ? document.activeElement : null;
+    zone.replaceChildren(...enfants);
+    if (!actif) return;
+    const memes = [...zone.querySelectorAll("[data-cle]")].filter((n) => n.dataset.cle === actif.dataset.cle);
+    (memes[0] ?? zone.querySelector("input:checked, .choisi"))?.focus({ preventScroll: true });
+  }
 
   function choixDepartement() {
     const s = $("choix-departement");
@@ -1037,16 +1068,22 @@ async function demarrer() {
       // Par numéro, la Corse (2A, 2B) à la place du 20.
       const cle = (code) => code.replace(/^2([AB])$/, "20$1");
       const tri = carte.departements.filter((d) => d.centre).sort((a, b) => cle(a.code).localeCompare(cle(b.code)));
+      s.append(el("option", { value: "" }, "Choisir un département…"));
       for (const d of tri) s.append(el("option", { value: d.code }, `${d.code} – ${d.nom}`));
-      s.addEventListener("change", () => allerDepartement(s.value, true));
+      s.addEventListener("change", () => { if (s.value) allerDepartement(s.value, true); });
     }
-    s.value = etat.departement;
+    if (etat.departement) s.querySelector('option[value=""]')?.remove();
+    s.value = etat.departement ?? "";
+  }
+
+  // Les résumés d'un département ; sans eux (réseau coupé), la carte marche encore et le verdict le dit.
+  async function lireResume(code) {
+    try { return await resumes(code); } catch (err) { console.error(err); return null; }
   }
 
   // `memoriser` : faux pour un département venu de la position, jamais choisi par l'utilisateur.
   async function allerDepartement(code, centrer, memoriser = true) {
     etat.departement = code;
-    depPose = true;
     try { majDepartementChoisi(); } catch { /* contours pas encore installés : ils le tracent en arrivant */ }
     if (memoriser) { ecrire(CLE_DEPARTEMENT, code); notePosition(null); }
     const d = deps[code];
@@ -1055,33 +1092,40 @@ async function demarrer() {
       if (feuille.etroit()) feuille.poser("bas");
     }
     if (centrer) onglet("departement");
-    resume = await resumes(code);
-    if (etat.departement === code) panneau();
+    const r = await lireResume(code);
+    if (etat.departement !== code) return;       // un autre choisi entre-temps
+    resume = r;
+    panneau();
   }
 
-  // L'espèce : le bouton du panneau (son dessin, son nom, son état dans le département) ouvre la
-  // liste illustrée, en saison d'abord, au verdict du département pour le jour choisi.
+  // L'espèce : le bouton du panneau (son dessin, son nom, son verdict dans le département, nommé) ouvre
+  // la liste illustrée, en saison d'abord, au verdict du département pour le jour choisi. Sans
+  // département, la liste dit celui de la zone affichée, comme « Que chercher ici ? », et le bouton aucun.
   const icone = (code, taille = 40) => el("img", { class: "icone", src: `img/especes/${code}.svg`, alt: "",
     width: String(taille), height: String(taille) });
   function choixEspeces() {
     const e = especes[etat.espece];
-    const r = resume?.[e.code]?.[etat.jour];
+    const d = deps[etat.departement], jour = carte.jours[etat.jour];
+    const niveauDe = (code) => (d ? resume?.[code]?.[etat.jour]?.niveau : niveauxIci[code]) ?? -1;
+    const n0 = d ? niveauDe(e.code) : -1;
     $("choix-espece-icone").src = `img/especes/${e.code}.svg`;
+    // Le jour et le lieu du verdict, même quand la carte montre un mois de la saison typique.
+    $("choix-espece-ou").textContent = n0 < 0 ? "Espèce" : `${jourCourt(jour.date, aujourdhui)}, ${d.nom}`;
     $("choix-espece-nom").textContent = e.nom;
-    $("choix-espece-niv").textContent = r ? NIVEAU_COURT[r.niveau] : "";
-    $("choix-espece-niv").className = `niv n${r ? r.niveau : "x"}`;
-    const d = deps[etat.departement];
-    $("dialogue-especes-sous-titre").textContent = `Les conditions en ${d?.nom ?? "France"}, ${carte.jours[etat.jour].libelle}`;
-    const lignes = carte.especes.map((x, rang) => ({ x, rang, n: resume?.[x.code]?.[etat.jour]?.niveau ?? -1 }));
+    $("choix-espece-niv").textContent = n0 < 0 ? "" : NIVEAU_COURT[n0];
+    $("choix-espece-niv").className = `niv n${n0 < 0 ? "x" : n0}`;
+    $("dialogue-especes-sous-titre").textContent = d ? `Les conditions ${dansDep(d)}, ${jour.libelle}`
+      : `Les conditions dans la zone affichée, ${libelleCarte()}`;
+    const lignes = carte.especes.map((x, rang) => ({ x, rang, n: niveauDe(x.code) }));
     const groupe = (titre, liste) => liste.length ? [el("h3", {}, titre), ...liste.map(({ x, n }) => el("button", {
       type: "button", class: `espece-choix${x.code === etat.espece ? " choisi" : ""}${n === 0 ? " hors" : ""}`,
-      "aria-pressed": String(x.code === etat.espece),
+      "data-cle": x.code, "aria-pressed": String(x.code === etat.espece),
       onclick: () => { $("dialogue-especes").close(); choisirEspece(x.code); },
     }, icone(x.code), el("span", { class: "nom" }, el("strong", {}, x.nom), el("em", {}, x.latin),
       desPres(x.code) ? el("span", { class: "milieu" }, "des prés, par commune") : ""),
     el("span", { class: `niv n${n < 0 ? "x" : n}` }, n < 0 ? "—" : NIVEAU_COURT[n])))] : [];
     const enSaison = lignes.filter((l) => l.n !== 0).sort((a, b) => b.n - a.n || a.rang - b.rang);
-    $("liste-especes").replaceChildren(...groupe("En saison", enSaison), ...groupe("Hors saison", lignes.filter((l) => l.n === 0)));
+    refaire($("liste-especes"), ...groupe("En saison", enSaison), ...groupe("Hors saison", lignes.filter((l) => l.n === 0)));
   }
   $("choix-espece-bouton").addEventListener("click", () => {
     $("dialogue-especes").showModal();
@@ -1118,12 +1162,11 @@ async function demarrer() {
 
   function choixJours() {
     const zone = $("choix-jour");
-    zone.replaceChildren();
-    carte.jours.forEach((j, k) => {
+    const choix = carte.jours.map((j, k) => {
       const input = el("input", { type: "radio", name: "jour", value: String(k) });
       input.checked = !etat.typique && k === etat.jour;
       input.addEventListener("change", () => { etat.jour = k; etat.typique = null; etat.typiqueChoisie = true; tout(); });
-      zone.append(el("label", { title: j.libelle }, input, jourCourt(j.date, aujourdhui)));
+      return el("label", { title: j.libelle }, input, jourCourt(j.date, aujourdhui));
     });
     // La saison typique : un choix de plus, puis le mois (sans table, rien : un export d'avant).
     const t = T?.especes?.[etat.espece];
@@ -1131,8 +1174,9 @@ async function demarrer() {
       const input = el("input", { type: "radio", name: "jour", value: "typique" });
       input.checked = Boolean(etat.typique);
       input.addEventListener("change", () => choisirTypique(moisTypique(etat.espece)));
-      zone.append(el("label", { title: "L'indice moyen de chaque mois, sur trois années passées" }, input, "Saison typique"));
+      choix.push(el("label", { title: "L'indice moyen de chaque mois, sur trois années passées" }, input, "Saison typique"));
     }
+    refaire(zone, ...choix);
     const mois = $("choix-mois");
     mois.hidden = !(t && etat.typique);
     if (!mois.hidden) {
@@ -1191,17 +1235,17 @@ async function demarrer() {
         const choisi = e.code === etat.espece && k === etat.jour;
         return el("td", {}, el("button", {
           type: "button", class: `niveau n${r ? r.niveau : "x"}${choisi ? " choisi" : ""}`,
-          title: texte, "aria-label": texte,
+          "data-cle": `${e.code} ${k}`, title: texte, "aria-label": texte,
           onclick: () => { etat.jour = k; choisirEspece(e.code); },
         }, r?.niveau === 0 ? "–" : ""));
       })));
-    $("semaine").replaceChildren(el("thead", {}, tete), el("tbody", {}, ...lignes));
+    refaire($("semaine"), el("thead", {}, tete), el("tbody", {}, ...lignes));
     const d = deps[etat.departement];
     const page = d?.page ?? `departements/${etat.departement}.html`;      // carte.json : l'adresse de sa page
     $("lien-departement").replaceChildren(...(d ? [
-      el("a", { href: page }, `La semaine en ${d.nom}, sur une page à part`), " · ",
+      el("a", { href: page }, `La semaine ${dansDep(d)}, sur une page à part`), " · ",
       el("button", { type: "button", class: "lien", onclick: (ev) => partager(
-        { titre: `Champignons en ${d.nom} : les conditions de la semaine`, url: new URL(page, document.baseURI).href },
+        { titre: `Champignons ${dansDep(d)} : les conditions de la semaine`, url: new URL(page, document.baseURI).href },
         ev.currentTarget) }, "Partager"),
     ] : []));
     sortie(d);
@@ -1225,7 +1269,7 @@ async function demarrer() {
         r === "panier" ? "Merci ! Faites contrôler la récolte avant de la cuisiner." : "Merci, c'est noté."));
     };
     bloc.replaceChildren(
-      el("p", {}, el("strong", {}, `Vous êtes allé aux champignons en ${d.nom} cette semaine ?`)),
+      el("p", {}, el("strong", {}, `Vous êtes allé aux champignons ${dansDep(d)} cette semaine ?`)),
       el("p", { class: "actions" },
         el("button", { type: "button", class: "bouton", onclick: repondre("panier") }, "Panier"),
         el("button", { type: "button", class: "bouton", onclick: repondre("bredouille") }, "Bredouille")),
@@ -1233,26 +1277,25 @@ async function demarrer() {
   }
 
   function classement() {
-    const ol = $("classement");
-    ol.replaceChildren();
     const liste = carte.classement[etat.espece][etat.jour].filter((c) => c.indice >= 0.05).slice(0, 8);
-    if (!liste.length) ol.append(el("li", { class: "muet" }, "Aucun département ne se détache ce jour-là."));
-    for (const c of liste) {
-      const k = classeDe(c.indice, carte.classes);
-      ol.append(el("li", {}, el("button", { type: "button", onclick: () => allerDepartement(c.dep, true) },
-        `${deps[c.dep]?.nom ?? c.dep} (${c.dep})`, el("span", { class: "cl" }, carte.classes[k].nom))));
-    }
+    refaire($("classement"), ...(liste.length ? liste.map((c) => el("li", {}, el("button", {
+      type: "button", "data-cle": c.dep, onclick: () => allerDepartement(c.dep, true),
+    }, `${deps[c.dep]?.nom ?? c.dep} (${c.dep})`, el("span", { class: "cl" }, carte.classes[classeDe(c.indice, carte.classes)].nom))))
+      : [el("li", { class: "muet" }, "Aucun département ne se détache ce jour-là.")]));
   }
 
   function verdict() {
     const e = especes[etat.espece];
     const d = deps[etat.departement];
-    $("verdict-jour").textContent = `${e.nom}, ${carte.jours[etat.jour].libelle} — ${d?.nom ?? ""}`;
+    $("verdict-jour").textContent = d ? `${e.nom}, ${carte.jours[etat.jour].libelle} — ${d.nom}` : "";
+    $("du-departement").hidden = !d || !resume;        // la semaine, les altitudes, les communes
     const r = resume?.[etat.espece]?.[etat.jour];
     if (!r) {
-      $("verdict-titre").textContent = desPres(etat.espece) ? "Pas de pré calculé dans ce département."
-        : "Pas de forêt calculée dans ce département.";
-      $("verdict-texte").replaceChildren();
+      $("verdict-titre").textContent = !d ? "Quel département ?"
+        : !resume ? "Les conditions de ce département n'ont pas pu se charger."
+          : desPres(etat.espece) ? "Pas de pré calculé dans ce département." : "Pas de forêt calculée dans ce département.";
+      $("verdict-texte").replaceChildren(...(d ? [] : [el("p", {}, "Choisissez-le dans la liste, ou touchez la " +
+        "cible sur la carte pour partir de votre position. Son verdict et sa semaine s'affichent ici.")]));
       $("tranches").replaceChildren();
       $("communes").replaceChildren();
       return;
@@ -1294,9 +1337,15 @@ async function demarrer() {
     const V = carte.vue;
     if (!V) return;
     const moi = ++tourIci, k = kCarte();
-    let v;
-    try { v = await vues(k); } catch (err) { console.error(err); return; }
+    let v = null;
+    try { v = await vues(k); } catch (err) { console.error(err); }
     if (moi !== tourIci) return;
+    if (!v) {                                      // ni la zone ni le jour d'avant sous un nouveau nom
+      niveauxIci = {};
+      $("ici-texte").textContent = "";
+      refaire($("ici"), el("li", { class: "muet" }, "Les conditions de cette zone n'ont pas pu se charger."));
+      return;
+    }
     const b = map.getBounds(), pas = g.pas * V.facteur;
     const [xo, ys] = versMerc(b.getSouth(), b.getWest());
     const [xe, yn] = versMerc(b.getNorth(), b.getEast());
@@ -1307,18 +1356,18 @@ async function demarrer() {
     const liste = V.especes.filter((code) => especes[code]).map((code) => ({ code, ...parts[code],
       n: niveauZone(facteurSaison(especes[code], jour, lat, communs), parts[code].bon, parts[code].moyen, carte.niveaux) }))
       .sort((a, b) => b.n - a.n || b.bon - a.bon || b.moyen - a.moyen);
+    niveauxIci = surface ? Object.fromEntries(liste.map((x) => [x.code, x.n])) : {};
+    if (!etat.departement) choixEspeces();         // la liste des espèces dit alors la zone affichée
     const ol = $("ici");
-    ol.replaceChildren();
     const petite = (zone.c1 - zone.c0 + 1) * (zone.l1 - zone.l0 + 1) <= 4;
     $("ici-texte").textContent = surface ? `Dans les forêts de la zone affichée${petite ? " et autour (9 km)" : ""}, ` +
       `${typiqueDe(k) ? libelleCarte() : carte.jours[k].libelle}, au même verdict que les départements. Un clic choisit l'espèce.` : "";
-    if (!surface) { ol.append(el("li", { class: "muet" }, "Pas de forêt calculée dans la zone affichée.")); return; }
-    for (const x of liste) {
-      ol.append(el("li", {}, el("button", { type: "button", class: x.code === etat.espece ? "choisi" : "",
-        "aria-pressed": String(x.code === etat.espece), onclick: () => choisirEspece(x.code) },
-        el("span", { class: "nom" }, icone(x.code, 26), el("span", { class: `pastille n${x.n}` }), especes[x.code].nom),
-        el("span", { class: "cl" }, NIVEAU_COURT[x.n]))));
-    }
+    refaire(ol, ...(surface ? liste.map((x) => el("li", {}, el("button", {
+      type: "button", class: x.code === etat.espece ? "choisi" : "", "data-cle": x.code,
+      "aria-pressed": String(x.code === etat.espece), onclick: () => choisirEspece(x.code),
+    }, el("span", { class: "nom" }, icone(x.code, 26), el("span", { class: `pastille n${x.n}` }), especes[x.code].nom),
+    el("span", { class: "cl" }, NIVEAU_COURT[x.n]))))
+      : [el("li", { class: "muet" }, "Pas de forêt calculée dans la zone affichée.")]));
   }
   let attenteIci = null;
   map.on("moveend", () => { clearTimeout(attenteIci); attenteIci = setTimeout(queChercherIci, 250); });
@@ -1748,7 +1797,7 @@ async function demarrer() {
     div.append(el("div", { class: "score" },
       el("span", { class: "score-valeur" }, String(Math.round(v * 100)), el("small", {}, " /100")),
       el("span", { class: "score-classe" }, carte.classes[kc].nom), jauge(v)));
-    div.append(el("p", { class: "muet score-jour" }, `Indice moyen des prés de la commune, pour ${e.nom.toLowerCase()}, ` +
+    div.append(el("p", { class: "muet score-jour" }, `Indice moyen des prés de la commune, pour ${article(e.de)}, ` +
       `${libelleCarte()}`));
     div.append(el("p", {}, "Les prés sont presque tous privés : la carte ne les note pas un par un. Dans un pré, " +
       "les champignons appartiennent au propriétaire, il faut son accord. ",
@@ -1918,16 +1967,23 @@ async function demarrer() {
     rafraichirCalques();
   }
 
+  // Sans département, une espèce se place d'après les douze départements où elle va le mieux
+  // (carte.classement) : ceux aux bonnes conditions, puis par endroits, puis l'indice.
+  function placeeEnFrance(code) {
+    const c = carte.classement[code]?.[jourDepart] ?? [], S = carte.niveaux;
+    const compte = (seuil) => c.filter((d) => d.part_bon >= seuil).length;
+    return compte(S.bon) * 1e4 + compte(S.endroits) * 100 + c.reduce((s, d) => s + d.indice, 0);
+  }
+
   legende();
   installerFine();
   installerExploration();
   installerPubliques();
   antipoison();
-  resume = await resumes(etat.departement);
+  if (etat.departement) resume = await lireResume(etat.departement);
   if (!lire(CLE_ESPECE) && !especes[demande.get("espece")]) {   // première visite : la mieux placée
-    const meilleure = carte.especes.filter((e) => !desPres(e.code)).sort((a, b) =>
-      (resume[b.code]?.[jourDepart]?.niveau ?? 0) - (resume[a.code]?.[jourDepart]?.niveau ?? 0))[0];
-    etat.espece = meilleure.code;
+    const placee = etat.departement ? (code) => resume?.[code]?.[jourDepart]?.niveau ?? 0 : placeeEnFrance;
+    etat.espece = carte.especes.filter((e) => !desPres(e.code)).sort((a, b) => placee(b.code) - placee(a.code))[0].code;
   }
   if (depDemande) onglet("departement");
   typiqueAuto();
@@ -1950,6 +2006,9 @@ async function demarrer() {
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
   "septembre", "octobre", "novembre", "décembre"];
 const MOIS_DE = MOIS.map((m) => (/^[ao]/.test(m) ? `d'${m}` : `de ${m}`));
+
+// « du cèpe » → « le cèpe », « de la girolle » → « la girolle » (pages.article).
+const article = (de) => de.replace(/^du /, "le ").replace(/^de (?=la |l')/, "");
 
 function dateCourte(mmjj) {
   const [m, j] = mmjj.split("-").map(Number);
@@ -1998,7 +2057,11 @@ function proposerInstallation() {
 navigator.serviceWorker?.register("sw.js").catch((err) => console.error(err));
 proposerInstallation();
 
+// Les données ne sont pas arrivées (réseau coupé) : le dire sur la carte, pas dans un onglet fermé.
 demarrer().catch((err) => {
   console.error(err);
-  $("verdict-titre").textContent = "La carte n'a pas pu se charger.";
+  $("bandeau-pres").replaceChildren(el("strong", {}, "La carte n'a pas pu se charger."), " Vérifiez votre connexion. ",
+    el("button", { type: "button", class: "lien", onclick: () => location.reload() }, "Réessayer"));
+  $("bandeau-pres").hidden = false;
+  document.body.classList.add("en-panne");      // style.css : le panneau ne garde que ses avertissements
 });
