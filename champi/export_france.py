@@ -352,12 +352,16 @@ class Typique:
     les lit comme un jour de plus. Et pour chaque espèce, la part de la forêt de France à l'indice
     « bon » (≥ 0,40) chaque mois : le mois que la carte propose hors saison."""
 
-    def __init__(self, table: saison_typique.Table, apercu: Apercu, km2: np.ndarray, ech: Echantillon):
+    def __init__(self, table: saison_typique.Table, apercu: Apercu, km2: np.ndarray, ech: Echantillon,
+                 departements: list[dict] | None = None):
         self.table, self.apercu, self.km2 = table, apercu, km2
         self.poids = table.poids(ech.lat, ech.lon, ech.altitude)
         self.vues = [Vue(apercu, km2) for _ in range(12)]
         self.vues_fines = [Vue(apercu, km2, VUE_FINE) for _ in range(12)]
         self.parts: dict[str, list[float]] = {}
+        self.departements = departements or []
+        self.de_case = ech.departement if departements else None
+        self.periodes: dict[str, list[dict[str, int]]] = {}    # espèce jugée par département : mois → verdicts
 
     def foret(self, esp: E.Espece, habitat: np.ndarray) -> None:
         libre = self.apercu.libre
@@ -372,8 +376,22 @@ class Typique:
             self.vues[mois - 1].ajouter(ind)
             self.vues_fines[mois - 1].ajouter(ind)
             parts.append(round(float(self.km2[libre & (ind >= M.CLASSES[2][0])].sum()) / surface, 4))
+            if esp.par_departement:
+                self.periodes.setdefault(esp.code, []).append(self._periodes(ind))
         if esp.code in self.table.valeurs:
             self.parts[esp.code] = parts
+
+    def _periodes(self, ind: np.ndarray) -> dict[str, int]:
+        """Le verdict de chaque département un mois donné, pour une espèce jugée par département."""
+        sortie = {}
+        for k, dep in enumerate(self.departements):
+            sel = (self.de_case == k) & self.apercu.libre
+            surface = float(self.km2[sel].sum())
+            if not surface:
+                continue
+            part = float(self.km2[sel & (ind >= M.CLASSES[2][0])].sum()) / surface
+            sortie[dep["code"]] = 3 if part >= redaction.SEUILS_NIVEAU["endroits"] else int(ind[sel].max() > 0)
+        return sortie
 
     def pres(self, esp: E.Espece, habitat: np.ndarray, pres: Echantillon, km2_pres: np.ndarray,
              n_communes: int, communes_px: np.ndarray) -> None:
@@ -480,6 +498,7 @@ def faits(esp: E.Espece, jour: date, sel: np.ndarray, ech: Echantillon, km2: np.
                     >= moy((tsol > esp.sol[2]).astype(np.float32)) else "sol_chaud")
 
     a, b, c_, d = M.dates_saison(esp, jour.year, lat_moy)
+    moment = "avant" if jour.toordinal() < b else "apres" if jour.toordinal() > c_ else "plein"
     com = ech.commune[libre]
     n = np.bincount(com, weights=km2[libre], minlength=len(noms_communes) + 1)
     s = np.bincount(com, weights=indice[libre] * km2[libre], minlength=len(noms_communes) + 1)
@@ -493,6 +512,7 @@ def faits(esp: E.Espece, jour: date, sel: np.ndarray, ech: Echantillon, km2: np.
     return {
         "saison": round(saison, 3),
         "debut_saison": bool(jour.toordinal() < (b + c_) / 2),
+        "moment": moment,
         "indice_moyen": round(float(indice[libre].mean()) if libre.any() else 0.0, 4),
         "km2": round(float(km2[libre].sum()), 1),       # forêt hors zones protégées
 
@@ -506,7 +526,8 @@ def faits(esp: E.Espece, jour: date, sel: np.ndarray, ech: Echantillon, km2: np.
         "meilleure_tranche": [meilleure["de"], meilleure["a"]] if meilleure and meilleure["indice"] >= 0.1 else None,
         "froid_au_dessus": min(t["de"] for t in froid) if froid and len(froid) < len(tranches) else None,
         "chaud_en_dessous": max(t["a"] for t in chaud) if chaud and len(chaud) < len(tranches) else None,
-        "communes": par_commune,
+        # Sans habitat (jugée par département), aucune commune ne vaut mieux qu'une autre.
+        "communes": [] if esp.par_departement else par_commune,
     }
 
 
@@ -560,7 +581,7 @@ def exporter(meteo: Meteo | None = None) -> dict:
     vues = [Vue(apercu, km2) for _ in range(JOURS_FUTURS)]
     vues_fines = [Vue(apercu, km2, VUE_FINE) for _ in range(JOURS_FUTURS)]
     table = saison_typique.charger()
-    typique = Typique(table, apercu, km2, ech) if table else None
+    typique = Typique(table, apercu, km2, ech, departements) if table else None
     # Les prés (espèces des champs) : leur propre échantillon, jamais publié point par point.
     lus = charger_pres(communes, departements)
     if lus:
@@ -586,8 +607,10 @@ def exporter(meteo: Meteo | None = None) -> dict:
         foret = esp.milieu == "foret"
         if foret:
             e_, calc, surf, selections = ech, calcul, km2, par_dep
-            habitat = M.facteur_habitat(esp, ech.essence, ech.ouverte, ech.roche, ech.altitude, ech.pente, ech.lat,
-                                        ph=ech.ph, relief=ech.relief)
+            # Jugée par département : la météo seule, à la position et à l'altitude des forêts.
+            habitat = (np.ones(len(ech.lat), np.float32) if esp.par_departement else
+                       M.facteur_habitat(esp, ech.essence, ech.ouverte, ech.roche, ech.altitude, ech.pente, ech.lat,
+                                         ph=ech.ph, relief=ech.relief))
         else:
             e_, calc, surf, selections = pres, calcul_pres, km2_pres, par_dep_pres
             habitat = M.facteur_habitat_pre(esp, milieux, pres.altitude, pres.lat)
@@ -604,10 +627,11 @@ def exporter(meteo: Meteo | None = None) -> dict:
                 ecrire_png(SITE_DATA / "apercu" / f"{esp.code}_{k}.png", image)
                 vues[k].ajouter(ind)
                 vues_fines[k].ajouter(ind)
-                if k == 0:   # l'image de partage : la meilleure espèce de chaque pixel, aujourd'hui
+                # Les images de partage et la carte de la une : jamais une espèce jugée par département.
+                if k == 0 and not esp.par_departement:
                     meilleure = image if meilleure is None else np.maximum(meilleure, image)
                     une[esp.code] = verdicts_carres(carres, nx_c, ny_c, km2, ~ech.protege, ind, saison)
-                for f in nommees:
+                for f in ([] if esp.par_departement else nommees):
                     p = f["points"]
                     f.setdefault("especes", {}).setdefault(esp.code, []).append(
                         verdict_foret(esp, jour, f["lat"], ind[p], km2[p]))
@@ -698,6 +722,13 @@ def exporter(meteo: Meteo | None = None) -> dict:
                               dans=pages.dans(d["code"], d["nom"])) for d in departements],
         "legendes": {"essences": ESSENCES, "roches": ROCHES, "orientations": ORIENTATIONS},
         "classement": classement,
+        # Les espèces jugées par département : le verdict de chacun, jour par jour et mois par mois (la
+        # carte les peint département par département, jamais forêt par forêt).
+        "periodes": {e.code: {
+            "jours": [{d["code"]: resumes[d["code"]][e.code][k]["niveau"] for d in departements
+                       if e.code in resumes[d["code"]]} for k in range(JOURS_FUTURS)],
+            "mois": typique.periodes.get(e.code, []) if typique else [],
+        } for e in especes if e.par_departement},
         "fiabilite": fiabilite,
         "habituel": {"seuil": clim["seuil"], "periode": clim["periode"]} if clim else None,
         # La saison typique (saison_typique.py) : la table de la météo moyenne, et par espèce la part

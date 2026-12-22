@@ -224,7 +224,11 @@ p { margin: 0 0 .7em; }
   }
   .case-panneau .case-fenetre { color: var(--texte); }
   .case-panneau h4 { margin: 4px 44px 6px 0; font-size: 1rem; }
-  .onglets { margin: 10px -14px 0; padding: 0 8px; }
+  .note-departement { margin: 10px 0 0; font-size: var(--t-s); }
+.note-departement p, .note-departement ul { margin: 6px 0; }
+.note-departement ul { padding-left: 18px; }
+.note-departement summary { cursor: pointer; color: var(--accent); }
+.onglets { margin: 10px -14px 0; padding: 0 8px; }
   .panneau > nav.pied { order: 95; }
   .panneau > #maj { order: 96; }
   .rang { margin-top: 0; }
@@ -358,6 +362,7 @@ legend { font-weight: 600; font-size: var(--t-s); color: var(--texte-2); padding
 @media (max-width: 820px) { .bandeau-pres { left: 56px; right: 12px; top: calc(var(--hauteur-barre) + 64px); } }
 .bandeau-pres .bandeau-detail { display: block; margin-top: 2px; }
 .bandeau-pres .deplier, .bandeau-pres .etroit { display: none; }
+@media (min-width: 821px) { .bandeau-pres .etroit-seul { display: none; } }
 /* Sur téléphone, une ligne : le titre et le retour au jour ; « ? » déplie l'explication. */
 @media (max-width: 820px) {
   .bandeau-pres { padding: 6px 8px 6px 12px; }

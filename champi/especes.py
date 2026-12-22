@@ -69,6 +69,12 @@ class Espece:
     # L'épisode de pluie (`EPISODE_*`) conditionne la pousse : faux pour une espèce de printemps, dont
     # le sol sort de l'hiver gorgé d'eau (la morille, 2026-12-07 : voir son entrée).
     episode: bool = True
+    # Une espèce que la carte ne sait pas placer (la morille, 2026-12-22 : des observations souvent hors
+    # forêt, un habitat proche du hasard) : jugée par département sur sa seule météo (`redaction`,
+    # `export_france`), jamais forêt par forêt. Le texte dit pourquoi, là où elle s'affiche autrement
+    # que les autres ; vide pour elles. `ou_regarder` : les milieux à visiter, sans les classer.
+    par_departement: str = ""
+    ou_regarder: tuple[str, ...] = ()
 
 
 # --- Paramètres communs à toutes les espèces ---------------------------------------
@@ -313,9 +319,12 @@ ESPECES: list[Espece] = [
         # la pluie et la date des premières morilles). Mesuré par `etude_morille.py` : l'épisode
         # faisait baisser sa vérification météo, son retrait la relève sans rien régler sur les cas.
         episode=False,
-        limites=["Ses milieux de prédilection (frênes, ripisylves, coupes récentes, brûlis) "
-                 "sont mal décrits par la BD Forêt : l'habitat de la morille est le moins "
-                 "fiable de la carte."],
+        par_departement="La morille n'est pas affichée forêt par forêt : environ 4 observations sur 10 sont "
+                        "faites hors forêt, et rien ne nous permet encore de repérer les bons endroits.",
+        ou_regarder=("Au bord de l'eau : frênes et peupliers.",
+                     "Vergers et jardins : au pied des vieux pommiers, avec l'accord du propriétaire.",
+                     "Sols remués : talus, coupes récentes, places à feu.",
+                     "En montagne : plus tard, à la fonte des neiges, en lisière de résineux."),
     ),
     Espece(
         code="chanterelle_tube", nom="Chanterelle en tube", de="de la chanterelle en tube",

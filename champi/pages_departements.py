@@ -18,11 +18,11 @@ from .forets import STATUTS
 from .modele import prochaines_saisons
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
-from .pages import (COIN, JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
+from .pages import (COIN, JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, mot, court, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
                     chemin_espece, cle_departement, lien_carte, renvoi, slug,
                     dans, date_courte, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, surface_bonne, tete)
-from .redaction import NBSP, NIVEAUX, altitude, nombre
+from .redaction import COURTS_PERIODE, NBSP, NIVEAUX, altitude, nombre
 
 DOSSIER = "departements"                  # sous site/, à côté de la carte
 
@@ -37,7 +37,8 @@ def synthese(especes: list[dict], resumes: dict, jours: list[date], forets: list
     leur département), ce qui le devient dans la semaine, ce qui est hors saison toute la semaine."""
     n = len(jours)
     bon = [x for x in especes if _niveau(resumes, x["code"], 0) == 4]
-    endroits = [x for x in especes if _niveau(resumes, x["code"], 0) == 3]
+    endroits = [x for x in especes if _niveau(resumes, x["code"], 0) == 3 and not x.get("par_departement")]
+    periode = [x for x in especes if _niveau(resumes, x["code"], 0) == 3 and x.get("par_departement")]
     phrases = []
     if bon:
         phrases.append(f"Aujourd'hui, bonnes conditions pour {enumerer([article(x['de']) for x in bon])}.")
@@ -51,6 +52,7 @@ def synthese(especes: list[dict], resumes: dict, jours: list[date], forets: list
                        f"{_avec_article(f['nom'])} ({x['nom'].lower()}, {NIVEAUX_COURTS[n_f]}).")
     else:
         phrases.append("Aujourd'hui, aucune espèce n'a de bonnes conditions dans le département.")
+    phrases += [f"C'est la période {x['de']}." for x in periode]
     plus_tard = []
     for x in especes:
         if x in bon:
@@ -70,14 +72,15 @@ def synthese(especes: list[dict], resumes: dict, jours: list[date], forets: list
 def meilleure_espece(especes: list[dict], resumes: dict, k: int = 0) -> dict | None:
     """L'espèce la mieux placée le jour `k` : le niveau, puis la forêt aux bonnes conditions, puis
     l'indice ; l'ordre des règles départage. None sans aucun calcul."""
-    cands = [((r[k]["niveau"], surface_bonne(r[k]), r[k]["indice_moyen"], -i), x)
+    # À niveau égal, une espèce jugée par département passe après : sa « surface » n'est que de la météo.
+    cands = [((r[k]["niveau"], not x.get("par_departement"), surface_bonne(r[k]), r[k]["indice_moyen"], -i), x)
              for i, x in enumerate(especes) if k < len(r := resumes.get(x["code"]) or [])]
     return max(cands, key=lambda c: c[0])[1] if cands else None
 
 
 def meilleur_moment(especes: list[dict], resumes: dict, n_jours: int) -> tuple[dict | None, int]:
     """L'espèce et le jour les mieux placés de la semaine, le plus tôt à égalité."""
-    cands = [((r["niveau"], surface_bonne(r), r["indice_moyen"], -k, -i), x, k)
+    cands = [((r["niveau"], not x.get("par_departement"), surface_bonne(r), r["indice_moyen"], -k, -i), x, k)
              for i, x in enumerate(especes) for k, r in enumerate((resumes.get(x["code"]) or [])[:n_jours])]
     if not cands:
         return None, 0
@@ -111,8 +114,8 @@ def chiffres(especes: list[dict], resumes: dict, jours: list[date],
     n = r0["niveau"]
     sortie = []
     if n >= 2:
-        sortie.append(("Le mieux placé aujourd'hui", x["nom"], NIVEAUX[n]))
-        if r0.get("km2") and "part_bon" in r0:
+        sortie.append(("Le mieux placé aujourd'hui", x["nom"], r0["verdict"] if x.get("par_departement") else NIVEAUX[n]))
+        if r0.get("km2") and "part_bon" in r0 and not x.get("par_departement"):
             lieu = "prés" if x.get("milieu") == "pre" else "forêt"
             sortie.append((f"{_majuscule(lieu)} aux bonnes conditions", pct(r0["part_bon"]),
                            f"des {nombre(r0['km2'])}{NBSP}km² de {lieu}, pour {article(x['de'])}"))
@@ -127,7 +130,7 @@ def chiffres(especes: list[dict], resumes: dict, jours: list[date],
     ny = resumes[y["code"]][k]["niveau"] if y else 0
     if ny >= 2:
         quand = "Aujourd'hui" if k == 0 else _majuscule(date_longue(jours[k]))
-        sortie.append(("Meilleur jour de la semaine", quand, f"{y['nom']} : {NIVEAUX_COURTS[ny]}"))
+        sortie.append(("Meilleur jour de la semaine", quand, f"{y['nom']} : {mot(y, ny)}"))
     h = x if n >= 2 or not y else y
     if h.get("habituel") is not None:
         sortie.append(("D'habitude à cette date", _annees_sur_10(h["habituel"]),
@@ -185,7 +188,9 @@ def description_page(lieu: str, especes: list[dict], resumes: dict, jours: list[
     champignons »), ou les seules bien placées quand le département ne l'est pas. Le plus d'espèces et de
     forêts qui tient en `DESCRIPTION_MAX` caractères."""
     le = f"Le {date_courte(f'{jours[0]:%m-%d}')} {lieu} : "
-    par_niveau = {n: [article(x["de"]) for x in especes if _niveau(resumes, x["code"], 0) == n] for n in (4, 3, 2)}
+    par_niveau = {n: [article(x["de"]) for x in especes
+                      if _niveau(resumes, x["code"], 0) == n and not x.get("par_departement")] for n in (4, 3, 2)}
+    periode = next((x for x in especes if x.get("par_departement") and _niveau(resumes, x["code"], 0) == 3), None)
     niveau = next((n for n in (4, 3, 2) if par_niveau[n]), None)
     devant = forets_devant(forets, especes, resumes) if niveau is None else []
     niveau_devant = devant[0][2] if devant else 0
@@ -202,6 +207,8 @@ def description_page(lieu: str, especes: list[dict], resumes: dict, jours: list[
             return (f"{quoi} dans {len(devant)} forêts publiques"
                     + (f", {dont}celle{plusieurs} {enumerer(cites)}." if cites else "."))
         ou = f" Forêt{plusieurs} {enumerer(cites)}{'…' if len(noms) > n_forets else '.'}" if cites else ""
+        if niveau is None and periode:
+            return f"c'est la période {periode['de']}." + ou
         if niveau is None:
             avenir = [f"{article(x['de'])} {vers_date(d)}" for x, d in prochaines[:n_especes]]
             return "rien de favorable." + (f" Prochaine pleine saison : {enumerer(avenir)}." if avenir else "") + ou
@@ -334,7 +341,7 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
                  + enumerer([f"{_avec_article(f['nom'])} ({z['nom'].lower()}, {NIVEAUX_COURTS[n]})"
                              for f, z, n in bonnes]) + ". " + carte)
     if r0 and r0["niveau"] >= 2:
-        ou = []
+        ou = [x["par_departement"]] if x.get("par_departement") else []
         if r0.get("communes"):
             ou.append(f"Pour {article(x['de'])}, les communes les mieux placées aujourd'hui sont "
                       f"{enumerer([c['nom'] for c in r0['communes'][:4]])}.")
@@ -348,7 +355,7 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
         quand = ""
         if y and resumes[y["code"]][k]["niveau"] >= 2:
             quand = (f" Le meilleur moment de la semaine : {date_longue(jours[k])}, pour {article(y['de'])} "
-                     f"({NIVEAUX_COURTS[resumes[y['code']][k]['niveau']]}).")
+                     f"({mot(y, resumes[y['code']][k]['niveau'])}).")
         rien = ("À l'échelle du département, aucune espèce n'a de bonnes conditions aujourd'hui."
                 if forets_devant(forets, especes, resumes) else f"Aucune espèce n'a de bonnes conditions aujourd'hui {lieu}.")
         sortie.append((f"Où chercher des champignons {lieu} ?", f"{rien}{quand} {carte}"))
@@ -356,9 +363,11 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
     semaine = []
     for z in especes:
         r = (resumes.get(z["code"]) or [])[:len(jours)]
-        if r and max(j["niveau"] for j in r) >= 3:
+        if r and max(j["niveau"] for j in r) >= 3 and not z.get("par_departement"):
             kk = max(range(len(r)), key=lambda i: (r[i]["niveau"], r[i]["indice_moyen"], -i))
             semaine.append(f"{article(z['de'])} ({NIVEAUX_COURTS[r[kk]['niveau']]} {date_longue(jours[kk])})")
+    saison_de = [z["de"] for z in especes if z.get("par_departement")
+                 and any(j["niveau"] == 3 for j in (resumes.get(z["code"]) or [])[:len(jours)])]
     if semaine:
         reponse = f"Cette semaine, les conditions sont bonnes au moins par endroits pour {enumerer(semaine)}."
     elif any(j["niveau"] > 0 for z in especes for j in (resumes.get(z["code"]) or [])[:len(jours)]):
@@ -369,6 +378,8 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
                        f"dans quelques forêts publiques, elles sont meilleures pour {pour}.")
     else:
         reponse = "Toutes les espèces suivies sont hors saison cette semaine."
+    if saison_de:
+        reponse += f" Et c'est la période {enumerer(saison_de)} (jugée par département, pas forêt par forêt)."
     sortie.append((f"Quels champignons chercher {lieu} cette semaine ?", reponse))
 
     if (sx := sosies(especes, resumes)):
@@ -465,10 +476,12 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
         r0 = jours_x[0]
         k = max(range(len(jours_x)), key=lambda k: (jours_x[k]["niveau"], jours_x[k]["indice_moyen"], -k))
         # Le meilleur jour, seulement s'il n'est pas aujourd'hui.
-        mieux = (f" Meilleur jour : {date_longue(jours[k])} ({NIVEAUX_COURTS[jours_x[k]['niveau']]})."
+        mieux = (f" Meilleur jour : {date_longue(jours[k])} ({court(x, jours_x[k])})."
                  if k > 0 and jours_x[k]["niveau"] > r0["niveau"] else "")
         lignes.append(f"  <p><strong>Aujourd'hui : {e(r0['verdict'])}.</strong> {e(' '.join(r0['phrases']))}"
                       f"{e(mieux)}</p>")
+        if x.get("par_departement"):
+            lignes.append(f'  <p class="muet">{e(x["par_departement"])}</p>')
         if r0["niveau"] >= 2 and r0["communes"]:
             lignes.append("  <p>Communes les mieux placées : "
                           f"{e(enumerer([c['nom'] for c in r0['communes'][:4]]))}.</p>")
@@ -520,7 +533,7 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
         for d, r in voisins:
             y = meilleure_espece(especes, r)
             n = r[y["code"]][0]["niveau"] if y else 0
-            etat = f"{NIVEAUX_COURTS[n]} pour {article(y['de'])}" if n >= 2 else "rien de favorable aujourd'hui"
+            etat = f"{mot(y, n)} pour {article(y['de'])}" if n >= 2 else "rien de favorable aujourd'hui"
             lignes.append(f'    <li><a href="../{slug(d["nom"])}/">{e(d["nom"])} ({d["code"]})</a> : {e(etat)}</li>')
         lignes.append("  </ul>")
     lignes.append(f'  <p class="muet sources">{sources(R, bool(grandes))}</p>')
@@ -571,7 +584,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
         chemins = "\n".join(
             f'    <a href="{slug(d["nom"])}/" data-dep="{d["code"]}"><path class="n{niveau(d["code"], defaut["code"], 0)}" '
             f'd="{contours["traces"][d["code"]]}"><title>{e(d["nom"])} : '
-            f'{e(NIVEAUX.get(int(n), "") if (n := niveau(d["code"], defaut["code"], 0)) != "x" else "rien de calculé")}'
+            f'{e((mot(defaut, int(n)) if defaut.get("par_departement") else NIVEAUX.get(int(n), "")) if (n := niveau(d["code"], defaut["code"], 0)) != "x" else "rien de calculé")}'
             f"</title></path></a>"
             for d in par_numero if d["code"] in contours["traces"])
         donnees = {
@@ -580,6 +593,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
             "noms": {d["code"]: d["nom"] for d in par_numero},
             "pages": {d["code"]: f"{slug(d['nom'])}/" for d in par_numero},
             "especes": {x["code"]: {"nom": x["nom"], "de": x["de"],
+                                    **({"mots": COURTS_PERIODE} if x.get("par_departement") else {}),
                                     "niveaux": ["".join(niveau(c, x["code"], k) for c in
                                                         [d["code"] for d in par_numero if d["code"] in contours["traces"]])
                                                 for k in range(len(jours))],
@@ -622,7 +636,8 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
         meilleur = max((_niveau(r, x["code"], 0) or 0 for x in especes), default=0)
         if meilleur >= 2:
             quoi = [x["nom"].lower() for x in especes if _niveau(r, x["code"], 0) == meilleur]
-            etat = f"{NIVEAUX_COURTS[meilleur]} : {enumerer(quoi)}"
+            seule = all(x.get("par_departement") for x in especes if x["nom"].lower() in quoi)
+            etat = f"{COURTS_PERIODE[3] if seule else NIVEAUX_COURTS[meilleur]} : {enumerer(quoi)}"
         else:
             etat = "rien de favorable aujourd'hui"
         lignes.append(f'    <li><a href="{slug(d["nom"])}/">{d["code"]} – {e(d["nom"])}'
@@ -635,7 +650,7 @@ def _classement(x: dict, jour: dict, noms: dict) -> list[str]:
     """Les départements aux bonnes conditions, puis par endroits, ceux qui ont le plus de forêt
     favorable d'abord (`pages.national`) ; la même liste que repeint pages.js."""
     lignes = []
-    for n, quoi in ((4, "Conditions favorables"), (3, "Par endroits")):
+    for n, quoi in ((4, "Conditions favorables"), (3, "C'est la période" if x.get("par_departement") else "Par endroits")):
         if jour[n]:
             lignes.append(f"  <p><strong>{quoi}</strong> ({len(jour[n])}) : "
                           + ", ".join(f'<a href="{slug(noms.get(c, c))}/">{e(noms.get(c, c))}</a>' for c in jour[n]) + ".</p>")

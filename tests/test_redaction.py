@@ -88,3 +88,16 @@ def test_les_pres_ont_leurs_mots():
     pre = {**esp("cepe"), "milieu": "pre"}
     r = R.rediger(pre, _faits(limitant="pluie", pluie_moy=8))
     assert "sur les prés" in r["phrases"][-1] and "forêts" not in " ".join(r["phrases"])
+
+
+def test_une_espece_jugee_par_departement_dit_la_periode_ou_non():
+    x = esp("morille")
+    oui = R.rediger(x, _faits(part_bon=0.4, moment="apres", meilleure_tranche=[800, 1000]))
+    assert (oui["niveau"], oui["court"], oui["verdict"]) == (3, "c'est la période", "C'est la période")
+    assert "800" in oui["phrases"][0]
+    for moment, mots in R.ATTENTE.items():
+        non = R.rediger(x, _faits(part_moyen=0.2, moment=moment))
+        assert (non["niveau"], R.court(x, non)) == (1, mots)
+    hors = R.rediger(x, _faits(saison=0))
+    assert R.court(x, hors) == "hors saison"
+    assert R.mot(x, 3) == "c'est la période" and R.mot(esp("cepe"), 3) == "par endroits"

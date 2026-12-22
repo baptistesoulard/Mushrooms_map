@@ -229,13 +229,13 @@ function carteDepartements(choix) {
     liens.forEach((a, i) => {
       const n = niveaux[i];
       a.querySelector("path").setAttribute("class", `n${n}`);
-      a.querySelector("title").textContent = `${d.noms[a.dataset.dep]} : ${n === "x" ? "rien de calculé" : NIVEAUX[n]}`;
+      a.querySelector("title").textContent = `${d.noms[a.dataset.dep]} : ${n === "x" ? "rien de calculé" : x.mots?.[n] ?? NIVEAUX[n]}`;
     });
     document.getElementById("titre-carte-deps").textContent = `${x.nom}, ${d.jours[jour]}`;
     const [bons, endroits] = x.tete[jour];
     const zone = document.getElementById("classement-deps");
     zone.replaceChildren();
-    for (const [codes, quoi] of [[bons, "Conditions favorables"], [endroits, "Par endroits"]]) {
+    for (const [codes, quoi] of [[bons, "Conditions favorables"], [endroits, x.mots ? "C'est la période" : "Par endroits"]]) {
       if (!codes.length) continue;
       const p = el("p", {}, el("strong", {}, quoi), ` (${codes.length}) : `);
       codes.forEach((c, k) => p.append(k ? ", " : "", lien(c)));

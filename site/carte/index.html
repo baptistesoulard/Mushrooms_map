@@ -83,6 +83,9 @@
       </div>
     </fieldset>
 
+    <!-- Une espèce jugée par département (la morille) : pourquoi, et où regarder (carte.js). -->
+    <div class="note-departement" id="note-departement" hidden></div>
+
     <div class="onglets" role="tablist" aria-label="Le panneau">
       <button type="button" role="tab" id="tab-ici" aria-controls="onglet-ici" aria-selected="true">Ici</button>
       <button type="button" role="tab" id="tab-departement" aria-controls="onglet-departement" aria-selected="false" tabindex="-1">Département</button>
@@ -138,13 +141,13 @@
           <div class="sortie" id="sortie" hidden></div>
         </div>
 
-        <div class="section">
+        <div class="section" id="section-tranches">
           <h3>Par altitude</h3>
           <div class="tranches" id="tranches"></div>
           <p class="muet">Indice moyen par tranche de 200 m.</p>
         </div>
 
-        <div class="section">
+        <div class="section" id="section-communes">
           <h3>Communes les mieux placées</h3>
           <ul class="communes" id="communes"></ul>
           <p class="muet">Un clic centre la carte sur la commune.</p>

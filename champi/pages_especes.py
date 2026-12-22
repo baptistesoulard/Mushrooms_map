@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from .pages import (COIN, MOIS_COURTS, article, formulaire_lettre, NIVEAUX_COURTS, PARTAGER, calendrier_mois, credit_photo, date_courte,
+from .pages import (COIN, MOIS_COURTS, article, formulaire_lettre, NIVEAUX_COURTS, mot, PARTAGER, calendrier_mois, credit_photo, date_courte,
                     departements_de, e, habituel, icone, image_partage, meilleur_niveau,
                     mois_saison, national, ordre_saison, pct, pied, tete, NOM, fil_ariane, page_web,
                     chemin_espece, chemin_mois, lien_carte, renvoi, bandeau)
@@ -255,6 +255,9 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
         "saison : le week-end espèce par espèce et les forêts publiques les mieux placées.",
         departements=departements, espece=x["code"], racine=R)
     lignes += ['  <h2 id="verification">Ce que la carte en sait</h2>'] + ce_que_la_carte_en_sait(x, validation)
+    if x.get("par_departement"):
+        lignes.append(f'  <p><strong>Sur la carte.</strong> {e(x["par_departement"])} La carte dit, département '
+                      "par département, si c'est la période.</p>")
     lignes += [f'  <p class="muet">Limite : {e(lim)}</p>' for lim in x.get("limites") or []]
     lignes.append(f'  <p><a href="{R}validation.html">Le détail de la vérification</a> · '
                   f'<a href="{R}methode.html">Toutes les règles du calcul</a></p>')
@@ -307,7 +310,7 @@ def page_index(especes: list[dict], nat: dict, jours: list[date], noms: dict, ge
     vedette = ordre[0]
     n = meilleur_niveau(nat[vedette["code"]][0])
     if n not in (0, None):
-        t = etat_espece(nat[vedette["code"]], jours, noms, "../")
+        t = etat_espece(nat[vedette["code"]], jours, noms, "../", bool(vedette.get("par_departement")))
         lignes += ['  <section class="vedette">',
                    f"  {figure_photo(vedette, photos.get(vedette['code']), classe='photo vedette-photo', paresseuse=False)}",
                    '  <div class="vedette-texte">',
@@ -326,7 +329,8 @@ def page_index(especes: list[dict], nat: dict, jours: list[date], noms: dict, ge
         j0 = nat[x["code"]][0]
         n = meilleur_niveau(j0)
         etat = ("hors saison" if n in (0, None) else "défavorable partout" if n == 1 else
-                f"{NIVEAUX_COURTS[n]} dans {departements_de(len(j0[n]))}")
+                "pas en ce moment" if x.get("par_departement") and n == 1 else
+                f"{mot(x, n)} dans {departements_de(len(j0[n]))}")
         milieu = "Prés" if x.get("milieu") == "pre" else "Forêt"
         h = habituel(x) if n not in (0, None) else ""
         return (f'    <li data-milieu="{x.get("milieu", "foret")}" data-saison="{"non" if n in (0, None) else "oui"}">'
