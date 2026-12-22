@@ -111,7 +111,7 @@ def test_accueil():
     nat = pages.national(ESPECES, DEPS, r, 8)
     page = A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE)
     assert f'<meta name="robots" content="{ROBOTS}">' in page
-    assert "<h1>Savoir ce matin où ça pousse, près de chez vous</h1>" in page
+    assert "<h1>Savoir ce matin où poussent les champignons, près de chez vous</h1>" in page
     tete, corps = page.split("</head>")
     assert 'l.replace("carte/" + (choix && "#" + choix))' in tete        # anciens liens : vers la carte
     assert '<link rel="manifest" href="manifest.webmanifest">' in tete
@@ -120,7 +120,9 @@ def test_accueil():
 
 
 def test_accueil_vise_ou_trouver_des_champignons():
-    """Titre, description, introduction et liens par région portent la requête ; longueurs sous les limites."""
+    """Titre, description, introduction et liens par région portent la requête ; longueurs sous les limites.
+    Le grand titre dit « champignons » et l'introduction « la météo des champignons », dont le site porte le
+    nom (2026-12-22)."""
     r = resumes({"85": {"cepe": [4] * 8}})
     nat = pages.national(ESPECES, DEPS, r, 8)
     page = A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE)
@@ -129,6 +131,7 @@ def test_accueil_vise_ou_trouver_des_champignons():
     assert "Où trouver des champignons" in titre and len(titre) <= 60
     assert "Où trouver des champignons" in desc and len(desc) <= 155
     assert "La champimétéo du jour · " in page and "où trouver des champignons</p>" in page and "pas une promesse de récolte" in page
+    assert "La météo des champignons : " in page
     assert "<h3>Pays de la Loire</h3>" in page
 
 

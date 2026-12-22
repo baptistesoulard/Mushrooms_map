@@ -410,10 +410,9 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
               '  <section class="une">',
               '  <div class="une-texte">',
               f'  <p class="sur-titre">La champimétéo du jour · {date_longue(jours[0])} · où trouver des champignons</p>',
-              "  <h1>Savoir ce matin où ça pousse, près de chez vous</h1>",
-              '  <p class="chapeau">La carte des forêts de France où les conditions sont réunies pour '
-              "trouver des champignons, aujourd'hui et pour 7 jours. Un indice, pas une promesse de "
-              "récolte.</p>",
+              "  <h1>Savoir ce matin où poussent les champignons, près de chez vous</h1>",
+              '  <p class="chapeau">La météo des champignons : la carte des forêts de France où les conditions '
+              "sont réunies, aujourd'hui et pour 7 jours. Un indice, pas une promesse de récolte.</p>",
               f'  <p class="en-bref">{e(en_bref(especes, nat))}</p>',
               '  <p class="actions"><a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a></p>',
               f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
