@@ -442,8 +442,7 @@ def verdicts_carres(pixel: np.ndarray, nx: int, ny: int, km2: np.ndarray, libre:
 
 def faits(esp: E.Espece, jour: date, sel: np.ndarray, ech: Echantillon, km2: np.ndarray,
           habitat, indice, facteurs, pluie, tsol, noms_communes: list[str]) -> dict:
-    """Les faits d'un département (cases `sel` de l'échantillon) : mêmes clés que
-    `export.faits_du_jour`, que `redaction.rediger` met en phrases."""
+    """Les faits d'un département (cases `sel` de l'échantillon), que `redaction.rediger` met en phrases."""
     libre = sel & ~ech.protege
     poids = habitat[libre]
     total = float(poids.sum()) or 1.0
