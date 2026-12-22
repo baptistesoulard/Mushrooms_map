@@ -69,6 +69,18 @@ def test_stockage_navigateur_declare():
         assert c in mentions
 
 
+def test_gestes_comptes_declares():
+    """Chaque geste envoyé au compteur (`evenement`) est dit dans les mentions, en français."""
+    dits = {"espece-": "l'espèce choisie", "saison-typique": "un mois de la saison typique",
+            "carte-fine-par-lien": "par un lien", "carte-fine-par-mot-de-passe": "par le mot de passe",
+            "lien-acces-envoye": "l'envoi de son lien d'accès", "lettre-inscription": "une inscription à la lettre",
+            "sortie-": "« Panier » ou « Bredouille »"}
+    js = "\n".join(p.read_text(encoding="utf-8") for p in SITE.glob("*.js"))
+    mentions = " ".join((SITE / "a-propos.html").read_text(encoding="utf-8").split())
+    for geste in set(re.findall(r"evenement\([\"`]([a-z-]+)", js)):
+        assert dits[geste] in mentions, geste
+
+
 def test_l_appli_hors_ligne_garde_tous_les_scripts():
     """Un module oublié dans la coquille de sw.js, et la carte ne s'ouvre plus sans réseau."""
     coquille = re.search(r"const COQUILLE = \[(.*?)\];", (SITE / "sw.js").read_text(encoding="utf-8"), re.S).group(1)

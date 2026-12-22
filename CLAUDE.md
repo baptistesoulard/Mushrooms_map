@@ -388,8 +388,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   `site/compteur.js` (une image vers `/count` : page, titre, site d'origine, largeur d'écran), chargé
   par `pages.js`, `carte.js` et les pages écrites à la main qui n'ont pas `pages.js` ; seulement sur
   champimeteo.fr. Événements de la carte : `espece-<code>` (choix au toucher), `saison-typique` (un mois choisi), `carte-fine-par-lien`,
-  `carte-fine-par-mot-de-passe`, `lien-acces-envoye`, `sortie-<panier|bredouille>-<département>` (« Vous êtes allé aux champignons ? », page département et onglet Département : une mesure de satisfaction, jamais une observation, aucune règle ne s'y règle), `lettre-inscription`. Opposition (2026-12-11) : « Ne plus me compter » dans `a-propos.html`, clé `champi-sans-compteur` que `compteur.js` respecte. Le tableau de bord est chez GoatCounter. Toute nouvelle clé `localStorage` se déclare dans
-  `a-propos.html` (test).
+  `carte-fine-par-mot-de-passe`, `lien-acces-envoye`, `sortie-<panier|bredouille>-<département>` (« Vous êtes allé aux champignons ? », page département et onglet Département : une mesure de satisfaction, jamais une observation, aucune règle ne s'y règle), `lettre-inscription`. Opposition (2026-12-11) : « Ne plus me compter » dans `a-propos.html`, clé `champi-sans-compteur` que `compteur.js` respecte. Le tableau de bord est chez GoatCounter. Toute nouvelle clé `localStorage` et tout
+  nouveau geste compté se déclarent dans `a-propos.html` (tests). La lettre y dit aussi son consentement, la durée
+  de garde et que ses envois sont préparés chez GitHub (2026-12-22).
 
 ## Calcul
 
