@@ -112,7 +112,7 @@ def test_section_et_questions_des_forets():
     classees = P.classer_forets(forets, ESPECES)
     assert [f["id"] for f, _, _ in classees] == ["a", "c", "b"]
     html = "\n".join(P.section_forets(forets, ESPECES, JOURS, "en Vendée"))
-    assert "<h2>Où chercher en Vendée : les forêts publiques</h2>" in html
+    assert '<h2 id="forets">Où chercher en Vendée : les forêts publiques</h2>' in html
     assert ('<th scope="row">Forêt domaniale de Mervent<span class="cl">2 548 ha</span></th>'
             "<td>Cèpe : favorable</td><td>dim. 1 : cèpe, favorable</td>") in html
     assert "<td>rien de favorable</td><td>mar. 3 : cèpe, par endroits</td>" in html
@@ -133,6 +133,33 @@ def test_section_et_questions_des_forets():
     assert "météo Open-Meteo, forêts publiques d'après l'ONF. " in page          # les sources, avec ses forêts nommées
     # Les champignons de la semaine d'abord, les forêts publiques ensuite (demande du 2026-11-14).
     assert (page.index("<h2>La semaine, espèce par espèce</h2>") < page.index('<section class="carte-espece">')
-            < page.index("<h2>Où chercher en Vendée : les forêts publiques</h2>")
+            < page.index('<h2 id="forets">Où chercher en Vendée : les forêts publiques</h2>')
             < page.index("<h2>Questions fréquentes</h2>"))
     assert '"mentions":[{"@type":"Place","name":"Forêt domaniale de Mervent"}' in page
+
+
+def test_la_page_ne_se_contredit_pas():
+    """Quand quelques forêts publiques font mieux que leur département, la tête de page, les chiffres, les
+    questions et la description le disent : l'Aude affichait « rien de favorable » au-dessus d'un tableau
+    où une forêt était « favorable » (2026-12-22)."""
+    def resumes(n):
+        return {"cepe": [{"niveau": n, "verdict": "…", "phrases": [], "indice_moyen": 0.1, "communes": []}] * 8,
+                "girolle": [{"niveau": 0, "verdict": "…", "phrases": [], "indice_moyen": 0.0, "communes": []}] * 8}
+    def foret(nom, n, ha=500):
+        return {"id": nom, "nom": nom, "nature": "domaniale", "ha": ha, "especes": {"cepe": jours_foret([n] * 8)}}
+    aude, dep = [foret("Forêt domaniale de la Loubatière", 3), foret("Forêt communale de Saint-Denis", 4, 255),
+                 foret("Forêt domaniale de Nore", 1)], {"code": "11", "nom": "Aude"}
+    assert [f["nom"] for f, _, _ in P.forets_devant(aude, ESPECES, resumes(1))] == \
+        ["Forêt communale de Saint-Denis", "Forêt domaniale de la Loubatière"]
+    page = P.page_departement(dep, ESPECES, resumes(1), JOURS, "2026-11-01T05:20+00:00", forets=aude)
+    assert ("aucune espèce n&#x27;a de bonnes conditions à l&#x27;échelle du département, mais 2 forêts publiques font "
+            'mieux, d&#x27;abord la forêt communale de Saint-Denis (cèpe, favorable). <a href="#forets">Les voir</a>.') in page
+    assert "à l&#x27;échelle du département ; 2 forêts publiques font mieux" in page
+    assert "Le 1er novembre dans l&#x27;Aude : bonnes conditions dans 2 forêts publiques, celles de Saint-Denis et de la Loubatière." in page
+    qr = dict(P.questions(dep, ESPECES, resumes(1), JOURS, "2026-11-01T05:20+00:00", aude))
+    assert qr["Quels champignons chercher dans l'Aude cette semaine ?"].endswith(
+        "dans quelques forêts publiques, elles sont meilleures pour le cèpe.")
+    assert "À l'échelle du département, aucune espèce" in qr["Où chercher des champignons dans l'Aude ?"]
+    # Un département déjà « par endroits » le dit lui-même ; aucune forêt devant, la phrase d'avant.
+    assert P.forets_devant(aude, ESPECES, resumes(3)) == [] and P.forets_devant(aude[2:], ESPECES, resumes(1)) == []
+    assert P.synthese(ESPECES, resumes(1), JOURS, aude[2:])[0].endswith("de bonnes conditions dans le département.")

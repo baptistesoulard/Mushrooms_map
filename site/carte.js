@@ -1639,7 +1639,7 @@ async function demarrer() {
     div.append(el("p", { class: "raison" }, ...(tv ? raisonTypique(r) : raison(e, r, cas, jour))));
     div.append(el("p", { class: `statut ${k.public[f] ? "public" : "prive"}` },
       el("strong", {}, k.public[f] ? "Forêt publique" : "Forêt probablement privée"),
-      k.public[f] ? " : cueillette familiale tolérée en général, dans la limite des arrêtés. "
+      k.public[f] ? " : cueillette permise jusqu'à 5 litres, sauf règle locale plus stricte. "
         : " : les champignons sont au propriétaire, il faut son accord. ",
       el("a", { href: "avant-de-partir.html#proprietaire" }, "Les règles")));
     div.append(liensItineraire(ll.lat, ll.lng));
@@ -1763,13 +1763,13 @@ async function demarrer() {
     const publique = z.drapeaux[zi] & 2;
     div.append(el("p", { class: `statut ${publique ? "public" : "prive"}` },
       el("strong", {}, publique ? "Surtout des forêts publiques" : "Surtout des forêts privées"),
-      publique ? " : cueillette familiale tolérée en général, dans la limite des arrêtés. "
+      publique ? " : cueillette permise jusqu'à 5 litres, sauf règle locale plus stricte. "
         : " : les champignons sont au propriétaire, il faut son accord. ",
       el("a", { href: "avant-de-partir.html#proprietaire" }, "Les règles")));
     div.append(liensItineraire(ll.lat, ll.lng));
     div.append(actionsCase(ll, com));
     const { tuiles, tuile } = fabriqueTuiles();
-    tuile("Habitat", `${Math.round(r.habitat * 100)} /100`, "forêt, sol, altitude et pente : le meilleur de la zone",
+    tuile("Habitat", `${Math.round(r.habitat * 100)} /100`, "forêt, sol, altitude et pente des meilleurs bois de la zone",
       r.habitat);
     tuile("Altitude", `${fr.format(cas.altitude)} m`, "moyenne des forêts de la zone", 1);
     if (tv) tuileTypique(tuile, r); else tuilesMeteo(tuile, e, r, jour, cas.lat);

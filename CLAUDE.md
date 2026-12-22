@@ -140,7 +140,12 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   jamais une forêt privée ; les zones protégées restent hors calcul, et la page rappelle qu'une
   forêt publique peut avoir sa réserve ou son arrêté. Remplace « aucun coin » pour ces seules forêts.
   Les noms de la BD TOPO se lisent en français (`forets.nom_propre` : « de le-Sen » → « du Sen », sans
-  R.T.M. ni numéro de site ; test sur tout le fichier).
+  R.T.M. ni numéro de site ; test sur tout le fichier). Quand quelques-unes font mieux que leur
+  département (`forets_devant`), la tête de page, les chiffres, les questions et la description le disent :
+  la page ne se contredit pas (2026-12-22, test).
+- **Droit de cueillir (2026-12-22)** : en forêt publique, l'autorisation est présumée jusqu'à 5 litres, sauf
+  règle locale plus stricte (article R163-5 du Code forestier) ; mêmes mots sur `avant-de-partir.html`, la
+  carte, les questions fréquentes et les pages des départements. Jamais « autorisé » tout court.
 - **Adresses lisibles (2026-11-07)** : `departements/vendee/` (`pages.chemin_departement`, nom sans
   accents), `especes/pied-de-mouton/` (`pages.chemin_espece`, des tirets). Les anciennes adresses
   (`departements/85.html`, `especes/pied_de_mouton.html`) restent écrites chaque matin en pages de

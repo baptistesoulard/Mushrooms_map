@@ -270,17 +270,17 @@ def faq(especes: list[dict]) -> list[str]:
          f"{pluie}. Un sol trop froid ou trop chaud, ou une gelée, peut tout arrêter."),
         ("A-t-on le droit de cueillir partout ?",
          "Non. Les champignons appartiennent au propriétaire du terrain. En forêt publique (domaniale "
-         "ou communale), une cueillette familiale est en général tolérée dans la limite des règles "
-         "locales ; en forêt privée, et dans un pré, il faut l'accord du propriétaire. Un clic sur une "
-         "case de la carte dit si la forêt est publique."),
+         "ou communale), la cueillette familiale est permise, sauf règle locale contraire ; en forêt "
+         "privée, et dans un pré, il faut l'accord du propriétaire. Un clic sur une case de la carte dit "
+         "si la forêt est publique."),
         ("Combien peut-on ramasser ?",
-         "Cela dépend du département et de la commune : beaucoup de préfectures limitent la cueillette "
-         "par arrêté (quantité par personne et par jour, jours autorisés). Sans autorisation du "
-         "propriétaire, ramasser est une contravention en dessous de 10 litres, un délit au-delà. "
-         "Renseignez-vous en mairie, en préfecture ou auprès de l'ONF."),
+         f"En forêt publique, jusqu'à 5{NBSP}litres (article R163-5 du Code forestier), sauf règle locale plus "
+         "stricte : beaucoup de préfectures limitent la cueillette par arrêté (quantité par personne et par "
+         "jour, jours autorisés). Sans autorisation du propriétaire, ramasser est une contravention en dessous "
+         f"de 10{NBSP}litres, un délit au-delà. Renseignez-vous en mairie, en préfecture ou auprès de l'ONF."),
         ("La carte dit-elle ce qui se mange ?",
          "Non. Elle dit où les conditions sont réunies pour qu'une espèce pousse, jamais ce que vous "
-         "avez trouvé. Toutes les espèces de la carte ont des sosies toxiques : faites contrôler votre "
+         "avez trouvé. Presque toutes les espèces de la carte ont des sosies toxiques : faites contrôler votre "
          "récolte par un pharmacien ou une société mycologique."),
     ]
     return [f"  <details class=\"question\"><summary>{e(q)}</summary><p>{e(r)}</p></details>" for q, r in qr]
@@ -335,14 +335,14 @@ def une_carte(especes: list[dict], nat: dict, departements: list[dict], genere_l
                     niv[c] = max(n, niv.get(c, 0))
             return {"espece": "", "image": image_partage("carte-france", genere_le),
                     "alt": f"Carte de France du jour, toutes espèces : chaque carré de {km} au meilleur verdict "
-                           "de ses espèces, de « hors saison » à « bon »",
+                           "de ses espèces, de « hors saison » à « favorable »",
                     "legende": f"Aujourd'hui, toutes espèces, par carrés de {km}.{clic}",
                     "niveaux": "".join(str(niv[c]) if c in niv else "x" for c in ordre)}
         niv = niveaux_du_jour(nat[x["code"]])
         pre = x.get("milieu") == "pre"
         return {"espece": x["code"], "image": image_partage(f"carte-france-{x['code']}", genere_le),
                 "alt": f"Carte de France du jour pour {article(x['de'])} : chaque carré de {km} au verdict de ses "
-                       f"{'prés' if pre else 'forêts'}, de « hors saison » à « bon »",
+                       f"{'prés' if pre else 'forêts'}, de « hors saison » à « favorable »",
                 "legende": f"Aujourd'hui, {article(x['de'])}, par carrés de {km}.{clic}",
 
                 "niveaux": "".join(str(niv[c]) if c in niv else "x" for c in ordre)}
