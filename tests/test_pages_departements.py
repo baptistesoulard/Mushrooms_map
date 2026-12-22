@@ -258,7 +258,7 @@ def test_prochaines_saisons():
     r["hygrophore_mars"] = [dict(jour(0), tranches=[{"de": 0, "a": 200}]) for _ in range(8)]
     dep = {"code": "85", "nom": "Vendée", "centre": [46.6, -1.3]}
     prochaines = P.prochaines_saisons(dep, especes, r, decembre)
-    assert [x["code"] for x, _ in prochaines] == ["morille", "girolle", "cepe"]
+    assert [x["code"] for x, _ in prochaines] == ["morille", "cepe", "girolle"]
     # Au nord, le plancher descend jusqu'à la plaine : elle ne s'annonce que là où il y a une montagne.
     for lat, haut, promise in ((48.75, 200, False), (50.3, 400, False), (46.0, 600, False), (46.0, 1200, True)):
         r["hygrophore_mars"] = [dict(jour(0), tranches=[{"de": 0, "a": haut}]) for _ in range(8)]

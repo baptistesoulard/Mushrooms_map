@@ -201,7 +201,7 @@ def test_fiches_especes():
     page = fiche("cepe")
     assert "<title>Cèpe : où et quand le chercher en France</title>" in page
     assert "Ces lignes aident à chercher, jamais à identifier." in page
-    assert "pleine du 15 juillet au 20 octobre, possible du 1er juin au 30 novembre" in page
+    assert "pleine du 1er juillet au 20 octobre, possible du 15 mai au 30 novembre" in page
     assert "du 20e au 6e jour avant" in page and "pH de 4 à 6,5 au mieux" in page
     # Où les conditions sont bonnes : la carte le montre, la fiche n'énumère plus les départements.
     assert 'href="../../carte/#espece=cepe"' in page and "departements/vendee/" not in page
