@@ -428,7 +428,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
 - **Saisons corrigées (2026-12-22)**, d'après des fiches mycologiques (citées dans `especes.py`), les mois
   d'observation servant de contrôle : cèpe dès la mi-mai (cèpe d'été), girolle jusqu'à fin novembre, oronge
   ouverte en octobre, coulemelle et rosé des prés jusqu'à début décembre avec un sol plus frais.
-  `data/saison_typique.npz` refait ; validation et climatologie à relancer après la fusion.
+  `data/saison_typique.npz` refait ; validation et climatologie refaites avec ces saisons le même jour.
 - **Validation dans GitHub Actions (2026-12-07)** : `validation.yml`, lancé à la main, fait la
   validation puis la climatologie, commite `data/validation.json` et `data/climatologie.json` sur
   main et relance la carte. Windows bloque désormais la DLL d'omfiles sur le poste, et le cloud de
