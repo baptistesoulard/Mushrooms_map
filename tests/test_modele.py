@@ -211,3 +211,13 @@ def test_episode_de_pluie_retire_pour_la_morille():
     assert not morille.episode and cepe.episode
     assert M.facteurs_meteo(morille, 30.0, 10.0, 0, 0.0)["episode"] == 1.0
     assert M.facteurs_meteo(cepe, 30.0, 12.0, 0, 0.0)["episode"] == 0.0
+
+
+def test_saisons_de_printemps_et_de_fin_d_automne():
+    """Les cinq saisons corrigées le 2026-12-22 restent ouvertes aux mois que donnent les fiches mycologiques."""
+    for code, jour, lat, t_sol in (("coulemelle", date(2026, 11, 10), 48.5, 9.0), 
+                                   ("rose_pres", date(2026, 11, 10), 48.5, 9.0),
+                                   ("girolle", date(2026, 11, 5), 43.5, 12.0), ("oronge", date(2026, 10, 15), 44.0, 14.0),
+                                   ("cepe", date(2026, 6, 15), 46.0, 15.0)):
+        esp = E.PAR_CODE[code]
+        assert M.facteur_saison(esp, jour, lat) * float(M.trapeze(t_sol, *esp.sol)) >= 0.3, code

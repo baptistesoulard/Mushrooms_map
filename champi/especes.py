@@ -121,7 +121,9 @@ HOPKINS_METRES = 122.0  # mètres par degré : plafond plus haut vers le sud
 ESPECES: list[Espece] = [
     Espece(
         code="cepe", nom="Cèpe", de="du cèpe", latin="Boletus edulis et cèpes proches",
-        saison=("06-01", "07-15", "10-20", "11-30"),
+        # Montée dès la mi-mai (2026-12-22, 1er juin avant) : le cèpe d'été (B. reticulatus) sort dès mai et le
+        # cèpe bronzé dès juin (fiches 264 et 265 de Mycocharentes) ; la fiche couvre ces « cèpes proches ».
+        saison=("05-15", "07-01", "10-20", "11-30"),
         essences={0: 0.0, 1: 0.6, 2: 0.9, 3: 0.9, 4: 0.9, 5: 0.3, 6: 0.05, 7: 0.85, 8: 1.0,
                   9: 0.4, 10: 0.8, 11: 0.5, 12: 0.85, 13: 0.1, 14: 0.1},
         roches={0: 0.8, 1: 0.6, 2: 1.0, 3: 0.8},
@@ -134,7 +136,7 @@ ESPECES: list[Espece] = [
                       "épicéas, dont les aiguilles acidifient l'humus.",
         meteo_texte="Une bonne pluie (40 à 50 mm sur deux semaines), puis une dizaine de "
                     "jours de douceur : la pousse suit la pluie d'une à trois semaines. "
-                    "Le froid l'arrête, les premières gelées la terminent.",
+                    "Le cèpe d'été sort dès mai ou juin. Le froid l'arrête, les premières gelées la terminent.",
         description="Chapeau brun clair à brun foncé, de 8 à 25 cm, épais, souvent bordé de "
                     "blanc. Dessous : des tubes (une éponge, pas de lames), blancs puis jaunes "
                     "puis vert olive. Pied ventru, blanchâtre à beige, couvert en haut d'un fin "
@@ -175,7 +177,9 @@ ESPECES: list[Espece] = [
     ),
     Espece(
         code="girolle", nom="Girolle", de="de la girolle", latin="Cantharellus cibarius et proches",
-        saison=("06-01", "07-01", "10-01", "11-10"),
+        # Fin repoussée (2026-12-22, 1er octobre et 10 novembre avant) : « dès juin, puis tout l'automne »
+        # (Mycocharentes, fiche 604).
+        saison=("06-01", "07-01", "10-20", "11-30"),
         essences={0: 0.0, 1: 0.6, 2: 0.9, 3: 0.9, 4: 0.9, 5: 0.3, 6: 0.05, 7: 0.9, 8: 0.9,
                   9: 0.4, 10: 0.7, 11: 0.5, 12: 0.8, 13: 0.1, 14: 0.1},
         roches={0: 0.8, 1: 0.5, 2: 1.0, 3: 0.8},
@@ -343,25 +347,28 @@ ESPECES: list[Espece] = [
     Espece(
         code="oronge", nom="Oronge", de="de l'oronge", feminin=True,
         latin="Amanita caesarea (amanite des Césars)",
-        saison=("07-01", "08-01", "09-30", "10-31"),
+        # Octobre rouvert (2026-12-22 ; saison finie le 31 octobre et sol 13-17-23-27 avant) : les fiches la
+        # donnent de juillet à octobre (Mycocharentes, 211), et le sol du Midi est alors vers 15 °C.
+        saison=("07-01", "08-01", "10-15", "11-15"),
         essences={0: 0.0, 1: 0.5, 2: 0.2, 3: 1.0, 4: 1.0, 5: 0.3, 6: 0.0, 7: 0.6, 8: 0.05,
                   9: 0.05, 10: 0.4, 11: 0.1, 12: 0.2, 13: 0.2, 14: 0.1},
         roches={0: 0.8, 1: 0.6, 2: 1.0, 3: 0.8},
         altitude=(900, 1300),
         pluie_jours=(6, 20), pluie_mm=(20, 50),
-        sol=(13, 17, 23, 27), gel=0.3,
+        sol=(11, 15, 23, 27), gel=0.3,
         ph=(4.0, 5.0, 7.0, 8.0), ph_plancher=0.4,
         habitat_texte="Chênaies et châtaigneraies chaudes et claires, sur sols bien drainés, souvent "
                       "acides ; versants au soleil des plaines et des collines du Sud-Ouest, du Centre "
                       "et du pourtour méditerranéen. Rare au nord de la Loire.",
-        meteo_texte="Il lui faut un été chaud, puis des orages : elle sort après les pluies d'août et de "
-                    "septembre tant que le sol reste chaud ; le premier froid l'arrête.",
+        meteo_texte="Il lui faut un été chaud, puis des orages : elle sort après les pluies d'août à "
+                    "octobre tant que le sol reste doux ; le premier froid l'arrête.",
         description="Chapeau orange vif à rouge orangé, de 8 à 20 cm, lisse, à marge striée. Dessous : "
                     "des lames JAUNE d'or, serrées. Pied jaune, à anneau jaune, sortant d'une grande "
                     "volve blanche en sac. Jeune, elle est enfermée dans un œuf blanc : coupé en deux, "
                     "il montre le chapeau orange et les lames jaunes.",
         confusions="Amanite tue-mouches (Amanita muscaria), toxique : chapeau rouge à flocons blancs "
-                   "(la pluie peut les laver), lames et pied BLANCS, volve en bourrelets. À l'état "
+                   "(la pluie peut les laver), lames et pied BLANCS, volve en bourrelets ; ses lames peuvent être "
+                   "jaunes par accident : la grande volve blanche en sac reste le repère. À l'état "
                    "d'œuf, l'oronge se confond avec les œufs d'amanites MORTELLES (phalloïde, vireuse).",
         avertissement="C'est une amanite, la famille des champignons les plus mortels : ne jamais la "
                       "ramasser sans avoir vu les lames et le pied jaunes et la volve blanche, et jamais "
@@ -439,13 +446,15 @@ ESPECES: list[Espece] = [
         # Clairières et friches (324) à 0,4 seulement : Corine y range aussi les jeunes pins des Landes.
         milieu="pre", prairies={1: 0.8, 2: 1.0, 3: 0.6, 4: 0.7, 5: 0.4},
         essences={}, roches={},
-        saison=("06-15", "08-01", "10-15", "11-20"),
+        # Champignon d'automne (Mycocharentes, fiche 2554) : fin et bas du sol repoussés le 2026-12-22 (15 octobre,
+        # 20 novembre et sol 10-13-21-25 avant), qui l'éteignaient en novembre dans le nord.
+        saison=("06-15", "08-01", "11-05", "12-05"),
         altitude=(1600, 2000),
         pluie_jours=(6, 20), pluie_mm=(15, 40),
-        sol=(10, 13, 21, 25), gel=0.4,
+        sol=(6, 10, 21, 25), gel=0.4,
         habitat_texte="Prés maigres, pelouses, lisières et clairières, bords de chemins et bois clairs ; "
                       "souvent en lignes ou en ronds.",
-        meteo_texte="Après les pluies de fin d'été et du début de l'automne, tant que le sol reste doux ; "
+        meteo_texte="Après les pluies de fin d'été et d'automne, tant que le sol reste doux ; "
                     "les premières gelées l'arrêtent.",
         description="Grande : chapeau de 10 à 30 cm, d'abord en baguette de tambour puis étalé en "
                     "ombrelle, brun clair couvert d'écailles brunes, avec un mamelon central plus foncé. "
@@ -467,14 +476,16 @@ ESPECES: list[Espece] = [
         code="rose_pres", nom="Rosé des prés", de="du rosé des prés", latin="Agaricus campestris",
         milieu="pre", prairies={1: 1.0, 2: 0.5, 3: 0.5, 4: 0.4, 5: 0.0},
         essences={}, roches={},
-        saison=("07-15", "08-20", "10-20", "11-30"),
+        # Surtout à l'automne, parfois jusqu'en janvier (Mycocharentes, fiche 1526) : même correction le 2026-12-22
+        # (20 octobre, 30 novembre et sol 10-14-22-26 avant).
+        saison=("07-15", "08-20", "11-05", "12-10"),
         altitude=(1400, 1800),
         pluie_jours=(6, 20), pluie_mm=(15, 40),
-        sol=(10, 14, 22, 26), gel=0.3,
+        sol=(6, 10, 22, 26), gel=0.3,
         habitat_texte="Pâtures et prés pâturés, fumés par les chevaux, les vaches ou les moutons ; aussi "
                       "les pelouses rases. Jamais en forêt.",
-        meteo_texte="Après une bonne pluie de fin d'été, quand le sol est encore chaud : il sort vite, "
-                    "souvent en ronds, et disparaît au premier froid.",
+        meteo_texte="Après une bonne pluie de fin d'été ou d'automne, tant que le sol reste doux : il sort "
+                    "vite, souvent en ronds, et les gelées l'arrêtent.",
         description="Chapeau blanc, parfois un peu brunâtre, de 4 à 10 cm, soyeux. Dessous : des lames "
                     "libres, ROSES chez le jeune puis brun chocolat à noires, jamais blanches. Pied blanc, "
                     "court, avec un anneau fragile, SANS volve à la base. Chair blanche, à odeur agréable "
