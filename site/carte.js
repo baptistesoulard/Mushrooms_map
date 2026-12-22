@@ -126,6 +126,11 @@ async function demarrer() {
   if (lien.cle !== null) {
     history.replaceState(null, "", location.pathname + location.search + (lien.reste ? `#${lien.reste}` : ""));
   }
+  // Un autre lien ouvert dans le même onglet : seul ce qui suit le « # » change, et le navigateur ne
+  // recharge pas la page de lui-même.
+  window.addEventListener("hashchange", () => {
+    if (/(^#|&)(departement|espece|jour|autour|fine)\b/.test(location.hash)) location.reload();
+  });
   const [carte, regles] = await Promise.all([
     fetch("data/carte.json").then((r) => r.json()),
     fetch("data/especes.json").then((r) => r.json()),
@@ -424,9 +429,10 @@ async function demarrer() {
   });
 
   // --- État ---------------------------------------------------------------------
-  // Un lien d'une page de département (?departement=85&espece=cepe&jour=2026-11-03) l'emporte
-  // sur ce que le navigateur a gardé ; le jour se donne par sa date, pas par son rang.
-  const demande = new URLSearchParams(location.search);
+  // Un lien d'une page du site (#departement=85&espece=cepe&jour=2026-11-03 ; derrière un « ? » avant
+  // le 2026-12-22, toujours lu) l'emporte sur ce que le navigateur a gardé ; le jour se donne par sa
+  // date, pas par son rang.
+  const demande = new URLSearchParams([lien.reste, location.search.slice(1)].filter(Boolean).join("&"));
   const depDemande = deps[demande.get("departement")]?.centre ? demande.get("departement") : null;
   const jourDemande = carte.jours.findIndex((j) => j.date === demande.get("jour"));
   const memoDep = lire(CLE_DEPARTEMENT);
@@ -967,7 +973,7 @@ async function demarrer() {
   // souvient, et le bouton dit comment revenir dessus.
   async function positionOuverture() {
     if (!navigator.geolocation) return;
-    // « Autour de moi » (accueil, carte/?autour) : la carte se centre sur la position, et dit
+    // « Autour de moi » (carte/#autour) : la carte se centre sur la position, et dit
     // pourquoi si elle est refusée.
     if (demande.has("autour")) { activer({ centrer: true, auto: false }); return; }
     try {

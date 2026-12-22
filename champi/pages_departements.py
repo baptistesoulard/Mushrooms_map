@@ -19,7 +19,7 @@ from .modele import dates_saison, plancher_altitude, prochaines_saisons
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
 from .pages import (JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
-                    chemin_espece, cle_departement, renvoi, slug,
+                    chemin_espece, cle_departement, lien_carte, renvoi, slug,
                     dans, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, surface_bonne, tete)
 from .redaction import NBSP, NIVEAUX, altitude, nombre
@@ -314,7 +314,7 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     lieu = dans(code, nom)
     chemin = chemin_departement(code, nom)
     R = "../../"                                   # la page est dans departements/<nom>/
-    carte = f"{R}carte/?departement={code}"
+    carte = lien_carte(R, code)
     titre = f"Où trouver des champignons {lieu} ({code}) cette semaine"
     grandes = sorted(forets or [], key=lambda f: -f["ha"])
     if grandes:     # les plus grandes forêts publiques : ce que l'on tape (« forêt de Mervent champignons »)
@@ -335,7 +335,7 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     rien_aujourdhui = all(_niveau(resumes, x["code"], 0) in (0, 1, None) for x in especes)
     a_venir = []
     if prochaines and rien_aujourdhui:
-        typique = f"{carte}&amp;espece={prochaines[0][0]['code']}"
+        typique = lien_carte(R, code, prochaines[0][0]["code"])
         a_venir = [f'  <p>{e(phrase_prochaines(prochaines))} <a href="{typique}">La saison typique {e(prochaines[0][0]["de"])} sur la carte</a>.</p>']
     lignes = bandeau(
         f"La champimétéo du jour · département {code}", f"Où trouver des champignons {e(lieu)} cette semaine",
@@ -360,10 +360,9 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
             r = jours_x[k] if k < len(jours_x) else None
             n = r["niveau"] if r else None
             texte = f"{x['nom']}, {date_longue(d)} : {r['verdict'].lower() if r else 'rien de calculé ici'}"
-            lien = f"{carte}&amp;espece={x['code']}&amp;jour={d.isoformat()}"
-            # nofollow : ces adresses de la carte changent chaque jour, la carte a une seule adresse canonique.
+            lien = lien_carte(R, code, x["code"], d.isoformat())
             cases.append(f'<td><a class="niveau n{"x" if n is None else n}" href="{lien}" title="{e(texte)}" '
-                         f'aria-label="{e(texte)}" rel="nofollow">{"–" if n == 0 else ""}</a></td>')
+                         f'aria-label="{e(texte)}">{"–" if n == 0 else ""}</a></td>')
         corps.append(f'<tr><th scope="row">{e(x["nom"])}</th>{"".join(cases)}</tr>')
     lignes += ["  <h2>La semaine, espèce par espèce</h2>",
                '  <div class="tableau-semaine"><table class="semaine">',

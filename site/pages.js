@@ -267,7 +267,8 @@ function uneCarte(groupe) {
     const vue = localStorage.getItem("champi-espece");
     if (vue && d.vues[vue]) choix = vue;
   } catch { /* rien de gardé */ }
-  const avec = (base, espece) => espece ? `${base}${base.includes("?") ? "&" : "?"}espece=${espece}` : base;
+  // Les choix passent derrière un « # » (pages.lien_carte) : une seule adresse pour les moteurs.
+  const avec = (base, espece) => espece ? `${base}${base.includes("#") ? "&" : "#"}espece=${espece}` : base;
   function montrer() {
     const v = d.vues[choix];
     img.src = v.image;
@@ -277,7 +278,7 @@ function uneCarte(groupe) {
     for (const [a, base] of liens) a.href = avec(base, v.espece);
     contours.forEach((a, i) => {
       const n = v.niveaux[i];
-      a.setAttribute("href", avec(`carte/?departement=${a.dataset.dep}`, v.espece));
+      a.setAttribute("href", avec(`carte/#departement=${a.dataset.dep}`, v.espece));
       a.querySelector("title").textContent = `${d.noms[a.dataset.dep]} : ${n === "x" ? "rien de calculé" : NIVEAUX[n]}`;
     });
     for (const b of boutons) b.setAttribute("aria-pressed", String(b.dataset.une === choix));

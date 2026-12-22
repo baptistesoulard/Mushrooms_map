@@ -113,7 +113,7 @@ def test_accueil():
     assert f'<meta name="robots" content="{ROBOTS}">' in page
     assert "<h1>Savoir ce matin où ça pousse, près de chez vous</h1>" in page
     tete, corps = page.split("</head>")
-    assert "l.replace(\"carte/\" + l.search + l.hash)" in tete           # anciens liens : vers la carte
+    assert 'l.replace("carte/" + (choix && "#" + choix))' in tete        # anciens liens : vers la carte
     assert '<link rel="manifest" href="manifest.webmanifest">' in tete
     assert '<a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a>' in corps
     assert re.findall(r'data-departement="(\w+)"', corps) == ["01", "2A", "85"]   # par numéro
@@ -154,9 +154,9 @@ def test_carte_de_la_une():
     assert re.findall(r'data-une="(\w+)" aria-pressed="(\w+)"', une) == [
         ("cepe", "true"), ("girolle", "false"), ("toutes", "false")]
     assert "data-une-especes hidden" in une
-    assert re.search(r'<a class="une-fond" href="carte/\?espece=cepe"><img src="data/partage/carte-france-cepe\.png\?v=\d+"',
+    assert re.search(r'<a class="une-fond" href="carte/#espece=cepe"><img src="data/partage/carte-france-cepe\.png\?v=\d+"',
                      une)
-    assert re.findall(r'<a href="carte/\?departement=(\w+)&amp;espece=cepe" data-dep', une) == ["01", "2A", "85"]
+    assert re.findall(r'<a href="carte/#departement=(\w+)&amp;espece=cepe" data-dep', une) == ["01", "2A", "85"]
     assert "<title>Vendée : conditions favorables</title>" in une and "<title>Corse-du-Sud : hors saison</title>" in une
     box = carte_departements.cadre_une(contours)[0]
     assert f'height="{round(partage.LARGEUR_UNE * box[3] / box[2])}"' in une
@@ -201,7 +201,7 @@ def test_fiches_especes():
     assert "pleine du 15 juillet au 20 octobre, possible du 1er juin au 30 novembre" in page
     assert "du 20e au 6e jour avant" in page and "pH de 4 à 6,5 au mieux" in page
     # Où les conditions sont bonnes : la carte le montre, la fiche n'énumère plus les départements.
-    assert 'href="../../carte/?espece=cepe"' in page and "departements/vendee/" not in page
+    assert 'href="../../carte/#espece=cepe"' in page and "departements/vendee/" not in page
     assert "Bonnes conditions" not in page and "Calculé le" not in page
     assert '<h2 id="ou">Où il pousse</h2>' in page and '<h2 id="astuces">Astuces pour le trouver</h2>' in page
     page = fiche("trompette")
@@ -280,7 +280,7 @@ def test_fiche_d_une_espece_des_pres():
     nat = pages.national(ESPECES, DEPS, r, 8)
     rose = next(x for x in ESPECES if x["code"] == "rose_pres")
     page = pages_especes.page_espece(rose, LEGENDES, JOURS, None, GENERE_LE)
-    assert "../carte/?espece=rose_pres" not in page and "Forêts favorables" not in page
+    assert "espece=rose_pres" not in page and "Forêts favorables" not in page
     assert "Milieux favorables : prairies." in page and "Pas de carte des prés" in page
     assert "demandez son accord" in page
     assert '<a class="bouton principal" href="../../en-ce-moment.html#rose_pres">' in page
@@ -318,6 +318,9 @@ def test_pages_generees_completes_et_liens_valides(tmp_path):
             continue
         assert f'<meta name="robots" content="{ROBOTS}">' in html, page
         assert not re.search(r'<script[^>]+src="https?://', html)
+        # Un choix de la carte est derrière un « # » (pages.lien_carte) : en « ? », chaque lien daté
+        # serait une adresse de plus pour les moteurs (dix mille par nuit avant le 2026-12-22).
+        assert "carte/?" not in html, page
         image = re.search(rf'<meta property="og:image" content="{re.escape(pages.ADRESSE)}([^"?]+)\?v=\d+">', html)
         assert image and (tmp_path / image.group(1)).exists(), page
         for cible in re.findall(r'(?:href|src)="([^"#:?]+)["#?]', html):

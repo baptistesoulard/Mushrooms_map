@@ -322,6 +322,8 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     # Un bloc par département : les espèces en vignettes, la frise, où chercher, le bouton.
     for d, lignes in blocs:
         page = adresse + d.get("page", "")
+        # En « ? », que la carte lit toujours : un e-mail n'est pas exploré par les moteurs, et son lien
+        # passe par la redirection de Brevo (sur le site : `pages.lien_carte`).
         carte_url = f'{adresse}carte/?departement={d["code"]}'
         m = max(max(n) for _, n in lignes)
         # Un titre de rubrique une seule fois, au-dessus du premier département.

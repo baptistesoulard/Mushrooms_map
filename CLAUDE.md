@@ -114,8 +114,10 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   (`INDEXER`, vrai depuis le 2026-11-06 : il ouvre les pages, écrit `sitemap.xml` et
   `robots.txt` ; les pages écrites à la main suivent, test).
 - **Référencement (2026-11-07)** : chaque page a une adresse canonique (pages écrites à la main
-  comprises : la carte en a UNE, sans paramètres ; ses liens datés depuis les tableaux sont
-  `nofollow`) et ses données structurées JSON-LD (`pages.donnees_structurees` : `WebSite` sur
+  comprises : la carte en a UNE, sans paramètres ; un choix y va derrière un « # »,
+  `carte/#departement=85&espece=cepe&jour=…`, toujours par `pages.lien_carte` : en « ? », avant le
+  2026-12-22, les pages du matin publiaient dix mille adresses datées par nuit, que Google visitait à
+  la place des vraies pages ; `robots.txt` ferme les anciennes, test) et ses données structurées JSON-LD (`pages.donnees_structurees` : `WebSite` sur
   l'accueil, fil d'Ariane, `WebPage` daté, `FAQPage` des départements). Le plan du site date les
   pages du matin (`lastmod`) et liste les pages écrites à la main, jamais `404.html` (servie par
   GitHub Pages à toute adresse inconnue, `<base href="/">`, `noindex, follow`). Une page
@@ -190,7 +192,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   avant, figée sur la racine sur iPhone) sont renvoyés à la carte par le script de tête de
   l'accueil (`pages_accueil.RENVOI`). Le manifeste démarre sur `carte/` et garde l'identité
   d'avant (`"id": "/Mushrooms_map/"`) pour que les applis installées se mettent à jour. La
-  carte lit `?departement=&espece=&jour=` (une date) et `?autour` (centrer sur la position).
+  carte lit `#departement=&espece=&jour=` (une date) et `#autour` (centrer sur la position), et
+  toujours les mêmes en « ? » (liens d'avant le 2026-12-22) ; un autre lien ouvert dans le même
+  onglet la recharge (`hashchange`).
 - **Espèces des prés** (`Espece.milieu == "pre"` : coulemelle, rosé des prés) : jamais de carte
   case par case, les prés sont presque tous privés (décision du 2026-11-01). Calculées chaque
   matin sur l'échantillon des prés (`prairies.py` → `data/prairies.npz`, versionné : un point

@@ -15,7 +15,7 @@ from pathlib import Path
 from . import especes as E
 from .modele import dates_saison
 from .pages import (NOM, article, bandeau, chemin_espece, chemin_mois, date_courte, de_mois, e, enumerer,
-                    fil_ariane, image_partage, mois_saison, page_web, pied, tete)
+                    fil_ariane, image_partage, lien_carte, mois_saison, page_web, pied, tete)
 from .pages_especes import CENTRE, SUD, figure_photo, note_saveur, tableau_saisons
 from .photos import charger as charger_photos
 from .portraits import PORTRAITS
@@ -53,7 +53,7 @@ def _noms(liste: list[dict]) -> str:
 
 
 def _carte(x: dict, R: str) -> str:
-    return f"{R}carte/" if x.get("milieu") == "pre" else f"{R}carte/?espece={x['code']}"
+    return lien_carte(R, espece="" if x.get("milieu") == "pre" else x["code"])
 
 
 def page_mois(m: int, especes: list[dict], jours: list[date], genere_le: str, photos: dict) -> str:

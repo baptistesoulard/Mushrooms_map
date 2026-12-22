@@ -110,7 +110,7 @@ def test_indexation_suit_indexer(page):
 
 def test_plan_du_site(tmp_path):
     """Le plan du site : les pages du matin datées du jour, les pages écrites à la main sans date,
-    jamais la 404 ; robots.txt écarte les couches d'habitat."""
+    jamais la 404 ; robots.txt écarte les couches d'habitat et les adresses de la carte en « ? »."""
     from datetime import date
     from champi import pages as P
     if not P.INDEXER:
@@ -120,7 +120,20 @@ def test_plan_du_site(tmp_path):
     assert f"<url><loc>{P.ADRESSE}departements/85.html</loc><lastmod>2026-11-07</lastmod></url>" in plan
     assert f"<url><loc>{P.ADRESSE}carte/</loc></url>" in plan and f"{P.ADRESSE}methode.html" in plan
     assert "404" not in plan and plan.count("<url>") == 2 + len(P.STATIQUES) - 1
-    assert "Disallow: /habitat/" in (tmp_path / "robots.txt").read_text(encoding="utf-8")
+    robots = (tmp_path / "robots.txt").read_text(encoding="utf-8").splitlines()
+    assert robots[:3] == ["User-agent: *", "Disallow: /habitat/", "Disallow: /carte/?"]
+
+
+def test_liens_vers_la_carte():
+    """Les choix d'un lien vers la carte sont derrière un « # », et la carte les lit, comme les anciens
+    en « ? » (liens déjà partagés) ; `pages.js` fabrique les mêmes."""
+    from champi import pages as P
+    assert P.lien_carte() == "carte/" and P.lien_carte("../", espece="cepe") == "../carte/#espece=cepe"
+    assert P.lien_carte("../../", "2A", "cepe", "2026-12-24") == \
+        "../../carte/#departement=2A&amp;espece=cepe&amp;jour=2026-12-24"
+    carte = (SITE / "carte.js").read_text(encoding="utf-8")
+    assert "new URLSearchParams([lien.reste, location.search.slice(1)]" in carte and '"hashchange"' in carte
+    assert not re.search(r"carte/\?\w", "".join(p.read_text(encoding="utf-8") for p in SITE.glob("*.js")))
 
 
 def test_classes_de_couleur_alignees_sur_le_modele():
