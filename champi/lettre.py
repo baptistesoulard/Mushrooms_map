@@ -11,6 +11,10 @@ pour dire que rien ne pousse.
     python3 -m champi.lettre quand      # écrit a_faire=oui|non, essai=oui|non, semaine=AAAA-Sss
     python3 -m champi.lettre envoyer    # l'envoi du jeudi (ou l'essai : à l'adresse du compte Brevo)
 
+Un service muet n'annule pas la lettre (2026-12-22) : chaque appel réessaie (`ATTENTES`), et ce qui est
+parti est retenu aussitôt (`SERVIS`, les identifiants Brevo). Le départ suivant du workflow, vendredi
+compris, ne reprend que les autres ; quand tout est parti (`ENVOYEE`), il n'y a plus rien à faire.
+
 Secret `BREVO_CLE` (créé par l'utilisateur, jamais dans git) ; variables `LETTRE_LISTE` (numéro de
 la liste), `LETTRE_DESINSCRIPTION` (page de désinscription Brevo), `LETTRE_EXPEDITEUR`. Sans clé ou
 sans liste, rien ne part. Le journal ne montre jamais une adresse : le dépôt est public.
@@ -19,14 +23,17 @@ Bibliothèque standard seulement.
 from __future__ import annotations
 
 import html
+import http.client
 import json
 import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 from datetime import date
+from pathlib import Path
 
 from . import especes as E
 from .config import ADRESSE, USER_AGENT
@@ -36,6 +43,12 @@ from .publication import jour_de_la_carte
 API = "https://api.brevo.com/v3/"
 SEUIL = 3                     # « par endroits » : le verdict à partir duquel on écrit
 PAR_ENVOI = 1000              # destinataires par appel (limite de Brevo)
+JOURS_ENVOI = (3, 4)          # le jeudi ; le vendredi, seulement ce que le jeudi a laissé en plan
+ATTENTES = (5, 30, 120, 300)  # secondes avant chaque nouvel essai, quand un service ne répond pas
+# Ce qui est déjà parti : des identifiants Brevo, gardés par le cache d'Actions, jamais dans git.
+SERVIS = Path(".lettre/servis.txt")             # les abonnés servis cette semaine
+ENVOYEE = Path(".lettre/envoyee")               # la lettre de la semaine est partie à tous
+ACCUEILLIS = Path(".bienvenue/accueillis.txt")  # les abonnés qui ont eu leur lettre de bienvenue
 NIVEAUX = ["hors saison", "défavorable", "possible", "par endroits", "favorable"]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 NOM = "Champimétéo"
@@ -584,14 +597,42 @@ def nouveaux(contacts: list[dict], deja: set[str], maintenant, jours: int = BIEN
 
 # --- Brevo et le site -----------------------------------------------------------------------------
 
+def passagere(err: Exception) -> bool:
+    """Une panne qui passe (réseau coupé, trop d'appels, service en erreur), et non un refus."""
+    if isinstance(err, urllib.error.HTTPError):
+        return err.code == 429 or err.code >= 500
+    return isinstance(err, (OSError, http.client.HTTPException))
+
+
+def _ouvrir(req: urllib.request.Request) -> bytes:
+    """La réponse à une requête, en réessayant tant que la panne peut passer."""
+    for attente in (*ATTENTES, None):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except Exception as err:
+            if attente is None or not passagere(err):
+                raise
+            print(f"Pas de réponse ({motif(err)}) : nouvel essai dans {attente} s.")
+            time.sleep(attente)
+
+
+def motif(err: Exception) -> str:
+    """Une erreur en deux mots pour le journal, sans son texte, qui peut citer une adresse."""
+    return f"{type(err).__name__} {getattr(err, 'code', '')}".strip()
+
+
 def _appel(chemin: str, cle: str, corps: dict | None = None) -> dict:
     req = urllib.request.Request(
         API + chemin, data=None if corps is None else json.dumps(corps).encode(),
         headers={"api-key": cle, "accept": "application/json", "content-type": "application/json",
                  "User-Agent": USER_AGENT}, method="GET" if corps is None else "POST")
-    with urllib.request.urlopen(req, timeout=60) as r:
-        texte = r.read().decode() or "{}"
-    return json.loads(texte)
+    return json.loads(_ouvrir(req).decode() or "{}")
+
+
+def adresse_du_compte(cle: str) -> str:
+    """L'adresse du compte Brevo : celle des essais et de la veille (`champi.veille`)."""
+    return _appel("account", cle)["email"]
 
 
 def abonnes(cle: str, liste: str) -> list[dict]:
@@ -608,21 +649,108 @@ def abonnes(cle: str, liste: str) -> list[dict]:
 
 def lire_site(chemin: str, adresse: str = ADRESSE):
     url = f"{adresse}{chemin}?lettre={int(time.time())}"
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=60) as r:
-        return json.load(r)
+    return json.loads(_ouvrir(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})))
+
+
+def carte_du_jour(jour: date) -> dict | None:
+    """La carte en ligne si c'est celle de `jour` : une publication toute fraîche met parfois quelques
+    minutes à paraître partout."""
+    for attente in (*ATTENTES, None):
+        carte = lire_site("data/carte.json")
+        en_ligne = carte["jours"][0]["date"]
+        if en_ligne == jour.isoformat():
+            return carte
+        print(f"La carte en ligne est du {en_ligne}, pas du {jour}.")
+        if attente:
+            time.sleep(attente)
+    return None
+
+
+def lire_resumes(codes) -> dict[str, dict]:
+    """Les résumés de ces départements. Un code inconnu (404) est sauté ; une panne arrête tout : la lettre
+    ne part pas avec un département manquant, le départ suivant la reprendra."""
+    resumes = {}
+    for c in sorted(codes):
+        try:
+            resumes[c] = lire_site(f"data/resumes/{c}.json")
+        except urllib.error.HTTPError as err:
+            if err.code != 404:
+                raise
+            print(f"Pas de résumé pour le département {c}, ignoré.")
+    return resumes
 
 
 def envoyer(cle: str, expediteur: str, courriel: dict, destinataires: list[str], desinscription: str) -> None:
-    for k in range(0, len(destinataires), PAR_ENVOI):
-        corps = {"sender": {"name": NOM, "email": expediteur}, "subject": courriel["sujet"],
-                 "htmlContent": courriel["html"], "textContent": courriel["texte"], "tags": ["lettre"],
-                 "messageVersions": [{"to": [{"email": a}]} for a in destinataires[k:k + PAR_ENVOI]]}
-        # Un identifiant neuf à chaque envoi : Gmail ne range pas deux lettres dans le même fil, où il
-        # replierait (« ••• ») tout ce qui ressemble à la lettre d'avant, mise en page perdue.
-        corps["headers"] = {"X-Entity-Ref-ID": uuid.uuid4().hex}
-        if desinscription:
-            corps["headers"]["List-Unsubscribe"] = f"<{desinscription}>"
+    """Le même courriel à chacun de ces destinataires (`PAR_ENVOI` au plus), qui ne se voient pas."""
+    corps = {"sender": {"name": NOM, "email": expediteur}, "subject": courriel["sujet"],
+             "htmlContent": courriel["html"], "textContent": courriel["texte"], "tags": ["lettre"],
+             "messageVersions": [{"to": [{"email": a}]} for a in destinataires]}
+    # Un identifiant neuf à chaque envoi : Gmail ne range pas deux lettres dans le même fil, où il
+    # replierait (« ••• ») tout ce qui ressemble à la lettre d'avant, mise en page perdue. Et une clé que
+    # Brevo retient une demi-heure : un nouvel essai après une coupure n'écrit pas deux fois.
+    corps["headers"] = {"X-Entity-Ref-ID": uuid.uuid4().hex, "idempotencyKey": str(uuid.uuid4())}
+    if desinscription:
+        corps["headers"]["List-Unsubscribe"] = f"<{desinscription}>"
+    try:
         _appel("smtp/email", cle, corps)
+    except urllib.error.HTTPError as err:
+        if not _deja_recu(err):
+            raise
+
+
+def _deja_recu(err: urllib.error.HTTPError) -> bool:
+    """Brevo refuse le doublon : l'essai d'avant était passé, seule sa réponse s'était perdue."""
+    try:
+        return json.loads(err.read()).get("code") == "duplicate_parameter"
+    except Exception:
+        return False
+
+
+def grouper(contacts: list[dict]) -> dict[tuple, list[dict]]:
+    """Les abonnés réunis par choix (départements, espèce) : un même e-mail pour chaque groupe."""
+    groupes: dict[tuple, list[dict]] = {}
+    for c in contacts:
+        choix = choix_abonne(c.get("attributes", {}))
+        if choix[0]:
+            groupes.setdefault(choix, []).append(c)
+    return groupes
+
+
+def retenus(chemin: Path) -> set[str]:
+    return set(chemin.read_text(encoding="utf-8").split()) if chemin.exists() else set()
+
+
+def distribuer(groupes: dict[tuple, list[dict]], ecrire, cle: str, expediteur: str, desinscription: str,
+               retenir: Path | None) -> tuple[int, int]:
+    """Envoie à chaque groupe le courriel que donne `ecrire(départements, espèce)` (None : rien à lui dire).
+    Rend le nombre d'abonnés servis et celui des envois en échec.
+
+    Chaque paquet parti est retenu aussitôt dans `retenir` : si la suite casse, personne ne recevra deux fois
+    la même lettre. Un refus de Brevo ne prive que son groupe ; un service muet arrête l'envoi."""
+    servis = echecs = 0
+    muet = False
+    for choix, contacts in groupes.items():
+        courriel = ecrire(*choix)
+        if not courriel:
+            continue
+        for k in range(0, len(contacts), PAR_ENVOI):
+            paquet = contacts[k:k + PAR_ENVOI]
+            if muet:
+                echecs += len(paquet)
+                continue
+            try:
+                envoyer(cle, expediteur, courriel, [c["email"] for c in paquet], desinscription)
+            except Exception as err:
+                print(f"Un envoi à {len(paquet)} abonné(s) a échoué ({motif(err)}).")
+                muet = passagere(err)
+                echecs += len(paquet)
+                continue
+            servis += len(paquet)
+            if retenir:
+                retenir.parent.mkdir(parents=True, exist_ok=True)
+                with open(retenir, "a", encoding="utf-8") as f:
+                    f.write("".join(f"{c['id']}\n" for c in paquet))
+    return servis, echecs
 
 
 def _sortie(**valeurs: str) -> None:
@@ -643,7 +771,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["quand"]:
         pret = bool(cle and liste)
         a, s, _ = jour.isocalendar()
-        _sortie(a_faire="oui" if pret and (essai or jour.weekday() == 3) else "non",
+        _sortie(a_faire="oui" if pret and (essai or jour.weekday() in JOURS_ENVOI) else "non",
                 essai="oui" if essai else "non", semaine=f"{a}-S{s:02d}")
         if not pret:
             print("Lettre : secret BREVO_CLE ou variable LETTRE_LISTE absents, rien n'est envoyé.")
@@ -653,88 +781,63 @@ def main(argv: list[str]) -> int:
         return 0
     if argv[:1] == ["bienvenue"]:
         return accueillir(cle, liste, essai, desinscription, expediteur)
-    carte = lire_site("data/carte.json")
-    if carte["jours"][0]["date"] != jour.isoformat():
-        print(f"Lettre : la carte en ligne est du {carte['jours'][0]['date']}, pas du {jour} : rien n'est envoyé.")
+    if not essai and ENVOYEE.exists():
+        print("Lettre : déjà envoyée cette semaine.")
+        return 0
+    carte = carte_du_jour(jour)
+    if carte is None:
+        print("Lettre : la carte du jour n'est pas en ligne, rien n'est envoyé.")
         return 1
-    if essai:
-        groupes = {}
-        moi = _appel("account", cle).get("email")
-        tous = abonnes(cle, liste)
-        deps = sorted({c for a in tous for c in choix_abonne(a.get("attributes", {}))[0]}) or ["74"]
-        groupes[(tuple(deps), "")] = [moi]
-    else:
-        groupes: dict[tuple, list[str]] = {}
-        for a in abonnes(cle, liste):
-            choix = choix_abonne(a.get("attributes", {}))
-            if choix[0]:
-                groupes.setdefault(choix, []).append(a["email"])
-    resumes: dict[str, dict] = {}
+    deja = retenus(SERVIS)
+    groupes = pour_l_essai(cle, liste) if essai else grouper(
+        [c for c in abonnes(cle, liste) if str(c["id"]) not in deja])
     voulus = {c for deps, _ in groupes for c in deps}
     if BAROMETRE:                 # le baromètre national lit tous les départements
         voulus |= {d["code"] for d in carte["departements"]}
-    for c in sorted(voulus):
-        try:
-            resumes[c] = lire_site(f"data/resumes/{c}.json")
-        except Exception:
-            print(f"Lettre : résumé du département {c} illisible, ignoré.")
-    envoyes = 0
-    for (deps, espece), destinataires in groupes.items():
+    resumes = lire_resumes(voulus)
+
+    def ecrire(deps, espece):
         courriel = composer(deps, espece, carte, resumes, desinscription, tous=resumes)
-        if courriel is None and essai:
-            courriel = exemple(deps, carte, resumes, desinscription)
-        if courriel:
-            envoyer(cle, expediteur, courriel, destinataires, desinscription)
-            envoyes += len(destinataires)
-    print(f"Lettre : {envoyes} e-mail(s) envoyé(s) sur {sum(map(len, groupes.values()))} abonné(s)"
-          f"{' (essai, à l’adresse du compte Brevo)' if essai else ''}.")
-    return 0
+        return courriel or (exemple(deps, carte, resumes, desinscription) if essai else None)
+
+    servis, echecs = distribuer(groupes, ecrire, cle, expediteur, desinscription, None if essai else SERVIS)
+    print(f"Lettre : {servis} e-mail(s) envoyé(s) sur {sum(map(len, groupes.values()))} abonné(s)"
+          f"{' (essai, à l’adresse du compte Brevo)' if essai else ''}"
+          f"{f', {echecs} en échec : le départ suivant les reprendra' if echecs else ''}.")
+    if not essai and not echecs:
+        ENVOYEE.parent.mkdir(parents=True, exist_ok=True)
+        ENVOYEE.write_text(f"{jour}\n", encoding="utf-8")
+    return 1 if echecs else 0
 
 
-
-DEJA = ".bienvenue/accueillis.txt"   # les identifiants Brevo déjà accueillis (cache d'Actions, jamais dans git)
+def pour_l_essai(cle: str, liste: str) -> dict[tuple, list[dict]]:
+    """Un seul groupe : l'adresse du compte Brevo, avec tous les départements des abonnés."""
+    deps = sorted({c for a in abonnes(cle, liste) for c in choix_abonne(a.get("attributes", {}))[0]}) or ["74"]
+    return {(tuple(deps), ""): [{"email": adresse_du_compte(cle)}]}
 
 
 def accueillir(cle: str, liste: str, essai: bool, desinscription: str, expediteur: str) -> int:
     """La lettre de bienvenue aux contacts de la liste arrivés depuis le dernier envoi (au plus
     `BIENVENUE_JOURS` jours). En essai : une seule, à l'adresse du compte Brevo, rien de retenu."""
     from datetime import datetime, timezone
+    groupes = pour_l_essai(cle, liste) if essai else grouper(
+        nouveaux(abonnes(cle, liste), retenus(ACCUEILLIS), datetime.now(timezone.utc)))
+    if not groupes:
+        print("Bienvenue : pas de nouvel abonné.")
+        return 0
     carte = lire_site("data/carte.json")
-    contacts = abonnes(cle, liste)
-    if essai:
-        deps = tuple(sorted({c for a in contacts for c in choix_abonne(a.get("attributes", {}))[0]}) or ["74"])
-        groupes = {(deps, ""): [_appel("account", cle).get("email")]}
-        a_retenir: list[str] = []
-    else:
-        deja = set(open(DEJA).read().split()) if os.path.exists(DEJA) else set()
-        arrives = nouveaux(contacts, deja, datetime.now(timezone.utc))
-        groupes = {}
-        for c in arrives:
-            choix = choix_abonne(c.get("attributes", {}))
-            if choix[0]:
-                groupes.setdefault(choix, []).append(c["email"])
-        a_retenir = [str(c["id"]) for c in arrives]
-    resumes: dict[str, dict] = {}
-    for code in sorted({c for deps, _ in groupes for c in deps}):
-        try:
-            resumes[code] = lire_site(f"data/resumes/{code}.json")
-        except Exception:
-            print(f"Bienvenue : résumé du département {code} illisible, ignoré.")
-    envoyes = 0
-    for (deps, espece), destinataires in groupes.items():
+    resumes = lire_resumes({c for deps, _ in groupes for c in deps})
+
+    def ecrire(deps, espece):
         courriel = bienvenue(deps, espece, carte, resumes, desinscription)
-        if courriel:
-            if essai:
-                courriel["sujet"] = "[Essai] " + courriel["sujet"]
-            envoyer(cle, expediteur, courriel, destinataires, desinscription)
-            envoyes += len(destinataires)
-    if a_retenir:
-        os.makedirs(os.path.dirname(DEJA), exist_ok=True)
-        with open(DEJA, "a") as f:
-            f.write("".join(i + "\n" for i in a_retenir))
-    print(f"Bienvenue : {envoyes} e-mail(s) envoyé(s)"
-          f"{' (essai, à l’adresse du compte Brevo)' if essai else f' à {len(a_retenir)} nouvel(s) abonné(s)'}.")
-    return 0
+        return dict(courriel, sujet="[Essai] " + courriel["sujet"]) if courriel and essai else courriel
+
+    servis, echecs = distribuer(groupes, ecrire, cle, expediteur, desinscription, None if essai else ACCUEILLIS)
+    print(f"Bienvenue : {servis} e-mail(s) envoyé(s)"
+          f"{' (essai, à l’adresse du compte Brevo)' if essai else ''}"
+          f"{f', {echecs} en échec : le départ suivant les reprendra' if echecs else ''}.")
+    return 1 if echecs else 0
+
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
