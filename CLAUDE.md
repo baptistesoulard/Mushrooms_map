@@ -382,7 +382,8 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   une recette VÉGÉTARIENNE (ni viande ni poisson, le parmesan admis, accompagnements
   compris ; test), toujours APRÈS l'avertissement « Avant de cuisiner » (`pages_especes.AVANT_DE_CUISINER` :
   récolte contrôlée, exemplaires sains, jamais cru, pas pour les jeunes enfants, photo avant cuisson)
-  et le geste propre à l'espèce (morille : 20 minutes de cuisson au moins). Ni note ni recette pour
+  et le geste propre à l'espèce. Durées de cuisson de l'Anses dans toutes les recettes (2026-12-22, test) : 20 à
+  30 minutes à la poêle ou 15 à l'eau bouillante, eau jetée ; morille : jamais l'eau de trempage, même filtrée. Ni note ni recette pour
   l'oronge : une amanite, on n'y pousse pas un débutant (test). Avertissement d'identification sur
   chaque page utile ; les huit centres antipoison (`avant-de-partir.html`, `carte.js` pour le plus
   proche), vérifiés sur centres-antipoison.net.

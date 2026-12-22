@@ -231,6 +231,28 @@ def test_saveur_et_recette_apres_l_avertissement():
     assert index.count('<span class="saveur">') == len(ESPECES) - 1
 
 
+def test_cuisson_des_recettes():
+    """Les durées de l'Anses (Vigil'Anses n° 30, décembre 2026) : 20 minutes au moins à la poêle, ou 15 à l'eau
+    bouillante, eau jetée ; pour la morille, ni l'eau de trempage ni l'eau de cuisson ne se gardent."""
+    import re
+    from champi.portraits import PORTRAITS
+    for code, p in PORTRAITS.items():
+        if p.recette is None:
+            continue
+        minutes = 0
+        for etape in p.recette.etapes:
+            if "réhydratez" in etape:                 # un trempage n'est pas une cuisson
+                continue
+            for m in re.finditer(r"(\d+)(?: à \d+)?\s+minutes( de chaque côté)?", etape):
+                if "dernières" not in etape[m.end() - 25:m.end()]:
+                    minutes += int(m[1]) * (2 if m[2] else 1)
+            minutes += 20 * ("une vingtaine de minutes" in etape) + 10 * ("une dizaine de minutes" in etape)
+        assert minutes >= 20, (code, minutes)
+    morille = PORTRAITS["morille"]
+    texte = " ".join([morille.cuisine, *morille.recette.etapes])
+    assert "jetez" in texte.lower() and "gardez" not in texte and "filtrez" not in texte
+
+
 def test_portraits_complets():
     """Chaque espèce a son portrait (où, astuces, cuisine) ; une note de saveur va avec une recette,
     sauf pour l'oronge, qui n'a ni l'une ni l'autre. Jamais « probabilité » ni « chance de trouver »."""

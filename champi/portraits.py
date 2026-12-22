@@ -63,9 +63,9 @@ PORTRAITS: dict[str, Portrait] = {
             etapes=(
                 "Brossez et essuyez les cèpes. Séparez les pieds des chapeaux ; coupez les chapeaux en "
                 "tranches épaisses, hachez les pieds.",
-                "Faites dorer les chapeaux dans l'huile bien chaude, à feu vif, une dizaine de minutes, "
-                "en les retournant.",
-                "Ajoutez les pieds hachés, l'ail et le persil, et poursuivez 5 minutes à feu moyen.",
+                "Faites dorer les chapeaux et les pieds dans l'huile bien chaude, à feu vif, une dizaine de "
+                "minutes, en les retournant.",
+                "Poursuivez 10 à 15 minutes à feu moyen ; ajoutez l'ail et le persil les 5 dernières minutes.",
                 "Salez, poivrez, servez aussitôt, avec des pommes de terre sautées ou une omelette.",
             )),
     ),
@@ -91,8 +91,8 @@ PORTRAITS: dict[str, Portrait] = {
                          "quelques brins de persil", "sel, poivre"),
             etapes=(
                 "Brossez les bolets et coupez-les en lamelles.",
-                "Faites-les revenir dans le beurre, à feu vif, 10 à 15 minutes, jusqu'à ce que leur eau "
-                "soit évaporée et qu'ils dorent ; ajoutez l'échalote hachée les 3 dernières minutes.",
+                "Faites-les revenir dans le beurre, 20 à 25 minutes, à feu vif puis moyen, jusqu'à ce que leur "
+                "eau soit évaporée et qu'ils dorent ; ajoutez l'échalote hachée les 3 dernières minutes.",
                 "Battez les œufs avec le persil, le sel et le poivre, versez-les sur les bolets et faites "
                 "cuire l'omelette à feu moyen, encore baveuse au centre.",
             )),
@@ -120,7 +120,7 @@ PORTRAITS: dict[str, Portrait] = {
                 "Brossez les girolles ; coupez les plus grosses en deux.",
                 "Mettez-les dans une poêle chaude, sans matière grasse, 5 minutes, puis égouttez l'eau "
                 "qu'elles ont rendue.",
-                "Ajoutez le beurre et les échalotes hachées, et poursuivez 10 minutes à feu moyen, jusqu'à "
+                "Ajoutez le beurre et les échalotes hachées, et poursuivez 15 à 20 minutes à feu moyen, jusqu'à "
                 "ce qu'elles dorent.",
                 "Salez, poivrez, parsemez de persil ; c'est parfait avec des œufs brouillés ou une polenta.",
             )),
@@ -147,7 +147,7 @@ PORTRAITS: dict[str, Portrait] = {
                          f"20{U}cl de crème", "parmesan, sel, poivre"),
             etapes=(
                 "Fendez, rincez et égouttez les trompettes ; coupez les plus grandes en lanières.",
-                "Faites suer l'échalote hachée dans le beurre, ajoutez les trompettes et laissez cuire 10 "
+                "Faites suer l'échalote hachée dans le beurre, ajoutez les trompettes et laissez cuire 20 "
                 "minutes à feu moyen, jusqu'à ce que leur eau soit évaporée.",
                 "Versez la crème, salez, poivrez, laissez réduire 5 minutes.",
                 "Mêlez aux tagliatelles cuites et égouttées, servez avec du parmesan râpé.",
@@ -180,10 +180,10 @@ PORTRAITS: dict[str, Portrait] = {
                          "graines de moutarde"),
             etapes=(
                 "Brossez les pieds-de-mouton, retirez les aiguillons des plus grands et coupez-les en "
-                "bouchées.",
+                "bouchées. Faites-les cuire 15 minutes à l'eau bouillante, égouttez et jetez l'eau.",
                 "Ébouillantez le bocal et son couvercle, laissez-les sécher à l'air.",
                 "Portez à ébullition le vinaigre, l'eau, le sel, le sucre, l'échalote émincée, l'ail et les "
-                "aromates. Ajoutez les champignons et laissez frémir 10 minutes.",
+                "aromates. Ajoutez les champignons cuits et laissez frémir 10 minutes.",
                 "Remplissez le bocal de champignons et d'aromates, couvrez de liquide bouillant jusqu'en "
                 "haut et fermez.",
                 "Laissez refroidir, puis gardez au réfrigérateur : prêts après 2 ou 3 jours, à manger dans "
@@ -213,8 +213,8 @@ PORTRAITS: dict[str, Portrait] = {
                 "Retirez les pieds, essuyez les chapeaux.",
                 "Mélangez l'huile, l'ail et le persil hachés, et le sel.",
                 "Faites griller les chapeaux à la plancha ou au gril, lames vers le haut, en les "
-                "badigeonnant du mélange, 10 à 12 minutes en tout, en les retournant à mi-cuisson, "
-                "jusqu'à ce que la chair soit tendre.",
+                "badigeonnant du mélange, 20 à 25 minutes en tout à chaleur moyenne, en les retournant à "
+                "mi-cuisson, jusqu'à ce que la chair soit tendre.",
             )),
     ),
     "morille": Portrait(
@@ -232,7 +232,9 @@ PORTRAITS: dict[str, Portrait] = {
             "montagne à la fonte des neiges.",
         ),
         saveur=5, saveur_texte="le grand champignon du printemps, très parfumé",
-        cuisine="Toxique crue ou mal cuite : au moins 20 minutes de cuisson, et en quantité raisonnable. "
+        cuisine="Toxique crue ou mal cuite, fraîche comme séchée : 15 minutes à l'eau bouillante, ou 20 à 30 "
+                "minutes à la poêle (Anses). Jetez l'eau de trempage et l'eau de cuisson, même filtrées. Jamais en "
+                "grande quantité, ni à plusieurs repas de suite. "
                 "Fendez-la en deux pour en chasser terre et insectes, et rincez-la à plusieurs eaux.",
         recette=Recette(
             titre="Morilles à la crème", pour="4 personnes",
@@ -240,9 +242,10 @@ PORTRAITS: dict[str, Portrait] = {
                          f"20{U}g de beurre", f"25{U}cl de crème", "sel, poivre"),
             etapes=(
                 "Morilles fraîches : fendez-les en deux, rincez-les à plusieurs eaux, égouttez. Séchées : "
-                "réhydratez-les 30 minutes dans l'eau tiède, filtrez et gardez cette eau.",
-                "Faites suer l'échalote hachée dans le beurre, ajoutez les morilles (et un peu de leur eau "
-                "filtrée) et laissez cuire 15 minutes à couvert, à feu doux.",
+                "réhydratez-les 30 minutes dans l'eau tiède, égouttez et jetez cette eau.",
+                "Plongez-les 15 minutes dans l'eau bouillante, égouttez et jetez l'eau.",
+                "Faites suer l'échalote hachée dans le beurre, ajoutez les morilles et laissez-les dorer 5 "
+                "minutes à feu moyen.",
                 "Versez la crème, salez, poivrez et laissez réduire encore 10 minutes, à découvert.",
                 "Servez avec des pâtes fraîches ou du riz.",
             )),
@@ -272,7 +275,7 @@ PORTRAITS: dict[str, Portrait] = {
                 "Mettez-les dans une poêle chaude, sans matière grasse, 5 minutes, puis égouttez l'eau "
                 "qu'elles ont rendue.",
                 "Faites dorer les noisettes concassées dans le beurre, ajoutez l'échalote hachée et les "
-                "chanterelles, et poursuivez 10 minutes à feu moyen.",
+                "chanterelles, et poursuivez 15 à 20 minutes à feu moyen.",
                 "Salez, poivrez et parsemez de persil. Avec une polenta crémeuse ou des œufs au plat.",
             )),
     ),
@@ -313,7 +316,7 @@ PORTRAITS: dict[str, Portrait] = {
                          "sel, poivre"),
             etapes=(
                 "Brossez les hygrophores et coupez-les en lamelles.",
-                "Faites-les revenir dans le beurre, 10 à 15 minutes à feu moyen, jusqu'à ce qu'ils dorent.",
+                "Faites-les revenir dans le beurre, 20 à 25 minutes à feu moyen, jusqu'à ce qu'ils dorent.",
                 "Battez les œufs avec la ciboulette ciselée, le sel et le poivre, versez sur les "
                 "champignons et faites cuire l'omelette.",
             )),
@@ -344,7 +347,7 @@ PORTRAITS: dict[str, Portrait] = {
                 "Détaillez le sparassis en petits bouquets, rincez-les à grande eau et égouttez-les.",
                 "Plongez-les 3 minutes dans l'eau bouillante salée : ils finissent de se nettoyer et "
                 "s'attendrissent. Égouttez.",
-                "Faites-les dorer dans le beurre et l'huile, à feu moyen, 10 à 12 minutes, en les "
+                "Faites-les dorer dans le beurre et l'huile, à feu moyen, 20 minutes, en les "
                 "retournant.",
                 "Ajoutez l'ail et le persil hachés 2 minutes avant la fin, salez, poivrez, finissez d'un "
                 "trait de citron. Avec des pâtes fraîches ou une polenta.",
@@ -374,7 +377,7 @@ PORTRAITS: dict[str, Portrait] = {
                 "Retirez les pieds, essuyez les chapeaux sans les laver.",
                 "Passez chaque chapeau dans la farine, puis dans les œufs battus salés et poivrés, puis dans "
                 "la chapelure.",
-                "Faites-les dorer dans le beurre et l'huile, 5 minutes de chaque côté au moins, à feu moyen, "
+                "Faites-les dorer dans le beurre et l'huile, 10 à 12 minutes de chaque côté, à feu doux, "
                 "jusqu'à ce que la chair soit tendre. Avec une salade verte.",
             )),
     ),
@@ -398,7 +401,7 @@ PORTRAITS: dict[str, Portrait] = {
                          f"20{U}g de beurre", f"10{U}cl de crème", "quelques brins de persil", "sel, poivre"),
             etapes=(
                 "Essuyez les rosés et émincez-les.",
-                "Faites-les revenir dans le beurre, à feu vif, une dizaine de minutes, jusqu'à évaporation "
+                "Faites-les revenir dans le beurre, à feu moyen, une vingtaine de minutes, jusqu'à évaporation "
                 "de leur eau.",
                 "Ajoutez la moitié de l'ail haché, le persil et la crème, salez, poivrez, laissez épaissir "
                 "3 minutes.",

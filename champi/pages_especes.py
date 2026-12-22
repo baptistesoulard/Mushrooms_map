@@ -35,7 +35,8 @@ AVANT_DE_CUISINER = (
     "Seulement une récolte identifiée avec certitude, contrôlée par un pharmacien ou une société "
     "mycologique.",
     "Des exemplaires jeunes, fermes et sains : jamais ceux qui sont abîmés, véreux ou détrempés.",
-    "Toujours bien cuits, jamais crus, en quantité raisonnable ; jamais pour les jeunes enfants.",
+    "Toujours bien cuits, jamais crus : 20 à 30 minutes à la poêle, ou 15 à l'eau bouillante, eau jetée "
+    "(recommandation de l'Anses). En quantité raisonnable ; jamais pour les jeunes enfants.",
     "Une photo de la récolte avant de la cuire : elle aide le centre antipoison en cas de malaise.",
 )
 
