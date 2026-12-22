@@ -79,8 +79,10 @@ def plancher_altitude(esp: E.Espece, lat):
 def prochaines_saisons(dep: dict, especes: list[dict], resumes: dict, jours: list[date]) -> list[tuple[dict, date]]:
     """Les espèces hors saison toute la semaine (pages des départements, lettre de bienvenue), avec le
     début de leur prochaine pleine saison à la latitude du département (`dates_saison`, la règle du
-    calcul : rien d'écrit à la main), la plus proche d'abord. Sans les espèces qui n'ont rien de calculé ici, ni celles de montagne dont
-    le plancher passe au-dessus des plus hautes forêts du département."""
+    calcul : rien d'écrit à la main), la plus proche d'abord. Sans les espèces qui n'ont rien de calculé
+    ici, ni celles de montagne là où il n'y en a pas : les plus hautes forêts du département doivent
+    dépasser l'altitude où l'espèce vient pleinement (`plancher`, à 46° N) et son plancher à cette latitude.
+    Vers le nord ce plancher descend jusqu'à la plaine : l'hygrophore de mars s'annonçait à Paris."""
     if not jours or "centre" not in dep:
         return []
     lat, aujourdhui = dep["centre"][0], jours[0].toordinal()
@@ -94,7 +96,7 @@ def prochaines_saisons(dep: dict, especes: list[dict], resumes: dict, jours: lis
             continue
         if esp.plancher[1] > 0:
             haut = max((t["a"] for t in r[0].get("tranches") or []), default=0)
-            if haut <= float(plancher_altitude(esp, lat)[0]):
+            if haut <= max(esp.plancher[1], float(plancher_altitude(esp, lat)[0])):
                 continue
         debuts = [dates_saison(esp, a, lat)[1] for a in (jours[0].year, jours[0].year + 1)]
         debut = min((d for d in debuts if d > aujourdhui), default=None)

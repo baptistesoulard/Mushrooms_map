@@ -38,12 +38,35 @@ EMPRISE = (-600_000, 5_050_000, 1_100_000, 6_650_000)
 POINTS_MIN = 8            # moins de cases d'échantillon (hors zones protégées) : pas de verdict
 
 
+STATUTS = "domaniale|départementale|communale|sectionale|indivise|régionale|intercommunale|syndicale"
+# Les sigles de la BD TOPO devant le nom du lieu : restauration des terrains en montagne, groupement
+# syndical forestier, espace naturel sensible. Le nom que l'on connaît est celui du lieu.
+SIGLES = r"(?:R\.T\.M\.|Rtm|G\.S\.F\.|Ens)"
+
+
 def nom_propre(toponyme: str) -> str:
-    """« Forêt Domaniale de Mervent » → « Forêt domaniale de Mervent » : les mots du statut en
-    minuscules, le nom propre tel quel."""
+    """Le nom de la BD TOPO, tel qu'on le dit : « Forêt Domaniale de Mervent » → « Forêt domaniale de
+    Mervent », « Forêt communale de le-Sen » → « … du Sen », « Forêt Domaniale R.T.M. la-Haute-Fillière » →
+    « … de la Haute-Fillière ». Les mots du statut en minuscules, le nom du lieu tel quel. Peut se
+    redire sans rien changer : appliqué à la construction du fichier et chaque nuit (`affecter`)."""
     t = re.sub(r"\s+", " ", toponyme or "").strip()
-    return re.sub(r"^(Forêt|Bois) (Domaniale|Départementale|Communale|Sectionale|Indivise|Régionale|"
-                  r"Intercommunale|Syndicale)\b", lambda m: f"{m.group(1)} {m.group(2).lower()}", t)
+    t = re.sub(r" - Sites? [\d -]+$", "", t)                               # « … la Côte Bleue - Site 13-062 »
+    t = re.sub(r"---Série-(\d+)$", r" (série \1)", t).rstrip("-")
+    m = re.match(rf"^(Forêt|Bois)((?: (?:{STATUTS})\b)*) (.+)$", t, re.I)
+    if not m:
+        return t
+    genre, lieu = m.group(1), m.group(3)
+    statut = "".join(f" {s}" for s in dict.fromkeys(m.group(2).lower().split()))       # « Départementale » dit deux fois
+    lieu = re.sub(rf"^(?:de |du )?{SIGLES} ", "", lieu)
+    lieu = re.sub(r"^de (?=l[ea]s?[ -]|l')", "", lieu)                      # « de le-Sen », « de la-Viergette »
+    lieu = re.sub(r"^au-", "au ", lieu)                                     # « Forêt domaniale au-Duc »
+    if not re.match(r"(?:d[eu]|des|au|aux) |d'|Verte\b", lieu):             # sans préposition : « Biscarrosse »
+        if (a := re.match(r"(les|le|la)[ -]", lieu)):
+            lieu = {"les": "des ", "le": "du ", "la": "de la "}[a.group(1)] + lieu[a.end():]
+        else:
+            lieu = ("du " if lieu.startswith("Domaine") else "de ") + lieu
+    lieu = re.sub(r"^de (?=[AEIOUÉÈÊÎÔ])", "d'", lieu)
+    return f"{genre}{statut} {lieu}"
 
 
 def _lat_moyenne(anneaux: list[np.ndarray]) -> tuple[float, float]:
@@ -177,7 +200,7 @@ def affecter(forets: list[dict], lat: np.ndarray, lon: np.ndarray, departement: 
         if len(pts) < POINTS_MIN:
             continue
         dep = int(np.bincount(departement[pts]).argmax())
-        sortie.append({"id": f["id"], "nom": f["nom"], "nature": f["nature"], "ha": f["ha"],
+        sortie.append({"id": f["id"], "nom": nom_propre(f["nom"]), "nature": f["nature"], "ha": f["ha"],
                        "departement": dep, "points": pts})
     return sortie
 

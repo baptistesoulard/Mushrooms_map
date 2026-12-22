@@ -14,13 +14,13 @@ from pathlib import Path
 import json
 import re
 
-from . import especes as E
-from .modele import dates_saison, plancher_altitude, prochaines_saisons
+from .forets import STATUTS
+from .modele import prochaines_saisons
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
 from .pages import (JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
                     chemin_espece, cle_departement, lien_carte, renvoi, slug,
-                    dans, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
+                    dans, date_courte, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, surface_bonne, tete)
 from .redaction import NBSP, NIVEAUX, altitude, nombre
 
@@ -134,8 +134,8 @@ def _avec_article(nom: str) -> str:
     """« Forêt domaniale de Mervent » au milieu d'une phrase : « la forêt domaniale de Mervent »."""
     if nom.startswith("Forêt"):
         return "la f" + nom[1:]
-    if nom.startswith("Bois "):
-        return "le b" + nom[1:]
+    if nom.startswith(("Bois ", "Domaine ", "Massif ")):
+        return "le " + nom[0].lower() + nom[1:]
     return nom
 
 
@@ -147,11 +147,54 @@ def _statut(f: dict) -> str:
     return "" if re.search(r"communale|départementale|sectionale|indivise|régionale|syndicale", nom) else "publique"
 
 
-def nom_court(nom: str) -> str:
-    """« Forêt domaniale des Pays de Monts » → « des Pays de Monts » (pour « les forêts de Mervent,
-    des Pays de Monts… ») ; un nom sans « Forêt … de » reste entier."""
-    m = re.match(r"^(?:Forêt|Bois)(?: [a-zéèê]+)? ((?:de la |de l'|des |du |de |d')\S.*)$", nom)
-    return m.group(1) if m else nom
+def nom_court(nom: str) -> str | None:
+    """« Forêt domaniale des Pays de Monts » → « des Pays de Monts » (pour « Forêts de Mervent, des Pays
+    de Monts… »), sans numéro de partie (« de Hanau 3 ») ; None sans « Forêt … de » (« Domaine de Chambord »)."""
+    m = re.match(rf"^(?:Forêt|Bois)(?: (?:{STATUTS}))* ((?:de |du |des |d').+?)(?: ?\d+)?$", nom)
+    return m.group(1) if m else None
+
+
+# --- Ce que Google affiche : le titre et la description ------------------------------------
+
+TITRE_MAX, DESCRIPTION_MAX = 60, 160      # caractères ; au-delà, il coupe
+
+
+def titre_page(code: str, nom: str) -> str:
+    """La recherche telle qu'on la tape, « cette semaine » si la place y est ; pour les plus longs noms,
+    sans préposition."""
+    lieu = dans(code, nom)
+    variantes = [f"Où trouver des champignons {lieu} ({code}) cette semaine",
+                 f"Où trouver des champignons {lieu} ({code})", f"Où trouver des champignons : {nom} ({code})"]
+    return next((t for t in variantes if len(t) <= TITRE_MAX), variantes[-1])
+
+
+def description_page(lieu: str, especes: list[dict], resumes: dict, jours: list[date], forets: list[dict],
+                     prochaines: list[tuple[dict, date]]) -> str:
+    """La réponse du jour, DATÉE (Google garde parfois une description des semaines : sans date, elle
+    mentirait), puis les plus grandes forêts publiques, ce que l'on tape aussi (« forêt de Mervent
+    champignons »). Le plus d'espèces et de forêts qui tient en `DESCRIPTION_MAX` caractères."""
+    le = f"Le {date_courte(f'{jours[0]:%m-%d}')} {lieu} : "
+    par_niveau = {n: [article(x["de"]) for x in especes if _niveau(resumes, x["code"], 0) == n] for n in (4, 3, 2)}
+    niveau = next((n for n in (4, 3, 2) if par_niveau[n]), None)
+    noms = list(dict.fromkeys(c for f in sorted(forets, key=lambda f: -f["ha"]) if (c := nom_court(f["nom"]))))
+
+    def reponse(n: int) -> str:
+        if niveau is None:
+            avenir = [f"{article(x['de'])} {vers_date(d)}" for x, d in prochaines[:n]]
+            return f"{le}rien de favorable." + (f" Prochaine pleine saison : {enumerer(avenir)}." if avenir else "")
+        liste, reste = par_niveau[niveau][:n], len(par_niveau[niveau]) - n
+        if reste > 0:
+            liste.append(f"{reste} autre{'s' if reste > 1 else ''} espèce{'s' if reste > 1 else ''}")
+        quoi = {4: "conditions favorables pour", 3: "conditions favorables par endroits pour", 2: "pousse possible pour"}
+        return f"{le}{quoi[niveau]} {enumerer(liste)}."
+
+    for n_especes, n_forets in ((3, 3), (2, 3), (3, 2), (2, 2), (1, 3), (1, 2), (2, 1), (1, 1), (2, 0), (1, 0)):
+        cites = noms[:n_forets]
+        ou = f" Forêt{'s' if len(cites) > 1 else ''} {enumerer(cites)}{'…' if len(noms) > n_forets else '.'}" if cites else ""
+        texte = f"{reponse(n_especes)}{ou} Mis à jour chaque matin."
+        if len(texte) <= DESCRIPTION_MAX:
+            break
+    return texte
 
 
 def classer_forets(forets: list[dict], especes: list[dict]) -> list[tuple[dict, dict | None, int]]:
@@ -315,15 +358,10 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     chemin = chemin_departement(code, nom)
     R = "../../"                                   # la page est dans departements/<nom>/
     carte = lien_carte(R, code)
-    titre = f"Où trouver des champignons {lieu} ({code}) cette semaine"
+    titre = titre_page(code, nom)
     grandes = sorted(forets or [], key=lambda f: -f["ha"])
-    if grandes:     # les plus grandes forêts publiques : ce que l'on tape (« forêt de Mervent champignons »)
-        quoi = "les forêts " + enumerer([nom_court(f["nom"]) for f in grandes[:3]]) + ("…" if len(grandes) > 3 else "")
-        description = (f"Où chercher les champignons {lieu} : {quoi}, jour par jour, d'après la pluie, "
-                       "le sol et la saison. Mis à jour chaque matin.")
-    else:
-        description = (f"Où chercher les champignons {lieu} : jour par jour, les communes les mieux placées, "
-                       "d'après la pluie, le sol et la saison. Mis à jour chaque matin.")
+    prochaines = prochaines_saisons(dep, especes, resumes, jours)
+    description = description_page(lieu, especes, resumes, jours, grandes, prochaines)
     qr = questions(dep, especes, resumes, jours, genere_le, forets)
     web = page_web(titre, chemin, genere_le, description)
     if grandes:
@@ -331,7 +369,6 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     haut = tete(titre, description, R, chemin, image=image_partage(code, genere_le),
                 ld=[web, fil_ariane([("./", NOM), (f"{DOSSIER}/", "Départements"), (chemin, nom)]), faq(qr)])
     phrases = synthese(especes, resumes, jours)
-    prochaines = prochaines_saisons(dep, especes, resumes, jours)
     rien_aujourdhui = all(_niveau(resumes, x["code"], 0) in (0, 1, None) for x in especes)
     a_venir = []
     if prochaines and rien_aujourdhui:
