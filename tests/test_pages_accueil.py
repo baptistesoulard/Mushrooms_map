@@ -221,7 +221,7 @@ def test_saveur_et_recette_apres_l_avertissement():
     assert "jamais crus" in page and "contrôlée par un pharmacien" in page
     assert page.index("Ce que la carte en sait") < page.index('id="cuisine"')
     assert "sa saveur et une recette." in page
-    assert "Au moins 20 minutes de cuisson".lower() in fiche("morille").lower()
+    assert "20 à 30 minutes à la poêle (Anses)" in fiche("morille")
     oronge = fiche("oronge")
     assert "Pas de note ni de recette" in oronge and "recette" not in oronge.split('id="cuisine"')[1].replace(
         "Pas de note ni de recette", "")
