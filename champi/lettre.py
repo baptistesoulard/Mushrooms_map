@@ -32,18 +32,19 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import especes as E
 from .config import ADRESSE, USER_AGENT
 from .portraits import PORTRAITS
-from .publication import jour_de_la_carte
+from .publication import PARIS, jour_de_la_carte
 
 API = "https://api.brevo.com/v3/"
 SEUIL = 3                     # « par endroits » : le verdict à partir duquel on écrit
 PAR_ENVOI = 1000              # destinataires par appel (limite de Brevo)
 JOURS_ENVOI = (3, 4)          # le jeudi ; le vendredi, seulement ce que le jeudi a laissé en plan
+DE_JOUR = range(7, 22)        # les heures (Paris) où l'on écrit : la carte sort souvent la nuit, pas la lettre
 ATTENTES = (5, 30, 120, 300)  # secondes avant chaque nouvel essai, quand un service ne répond pas
 # Ce qui est déjà parti : des identifiants Brevo, gardés par le cache d'Actions, jamais dans git.
 SERVIS = Path(".lettre/servis.txt")             # les abonnés servis cette semaine
@@ -583,7 +584,6 @@ def bienvenue(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str
 def nouveaux(contacts: list[dict], deja: set[str], maintenant, jours: int = BIENVENUE_JOURS) -> list[dict]:
     """Les contacts pas encore accueillis et créés depuis moins de `jours` jours (le premier envoi
     n'accueille donc pas des abonnés de longue date)."""
-    from datetime import datetime, timedelta
     sortie = []
     for c in contacts:
         try:
@@ -753,6 +753,10 @@ def distribuer(groupes: dict[tuple, list[dict]], ecrire, cle: str, expediteur: s
     return servis, echecs
 
 
+def heure_de_paris() -> int:
+    return datetime.now(PARIS).hour
+
+
 def _sortie(**valeurs: str) -> None:
     lignes = "".join(f"{k}={v}\n" for k, v in valeurs.items())
     print(lignes, end="")
@@ -771,7 +775,8 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["quand"]:
         pret = bool(cle and liste)
         a, s, _ = jour.isocalendar()
-        _sortie(a_faire="oui" if pret and (essai or jour.weekday() in JOURS_ENVOI) else "non",
+        voulu = essai or (jour.weekday() in JOURS_ENVOI and heure_de_paris() in DE_JOUR)
+        _sortie(a_faire="oui" if pret and voulu else "non",
                 essai="oui" if essai else "non", semaine=f"{a}-S{s:02d}")
         if not pret:
             print("Lettre : secret BREVO_CLE ou variable LETTRE_LISTE absents, rien n'est envoyé.")
@@ -780,6 +785,9 @@ def main(argv: list[str]) -> int:
         print("Lettre : secret BREVO_CLE ou variable LETTRE_LISTE absents, rien n'est envoyé.")
         return 0
     if argv[:1] == ["bienvenue"]:
+        if not essai and heure_de_paris() not in DE_JOUR:
+            print("Bienvenue : pas la nuit, au prochain passage.")
+            return 0
         return accueillir(cle, liste, essai, desinscription, expediteur)
     if not essai and ENVOYEE.exists():
         print("Lettre : déjà envoyée cette semaine.")
@@ -819,7 +827,6 @@ def pour_l_essai(cle: str, liste: str) -> dict[tuple, list[dict]]:
 def accueillir(cle: str, liste: str, essai: bool, desinscription: str, expediteur: str) -> int:
     """La lettre de bienvenue aux contacts de la liste arrivés depuis le dernier envoi (au plus
     `BIENVENUE_JOURS` jours). En essai : une seule, à l'adresse du compte Brevo, rien de retenu."""
-    from datetime import datetime, timezone
     groupes = pour_l_essai(cle, liste) if essai else grouper(
         nouveaux(abonnes(cle, liste), retenus(ACCUEILLIS), datetime.now(timezone.utc)))
     if not groupes:

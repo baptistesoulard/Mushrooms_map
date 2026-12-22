@@ -243,6 +243,7 @@ def jeudi(monkeypatch, tmp_path, sans_attente):
     monkeypatch.setenv("LETTRE_LISTE", "3")
     monkeypatch.delenv("LETTRE_ESSAI", raising=False)
     monkeypatch.setattr(L, "jour_de_la_carte", lambda: date(2026, 12, 24))
+    monkeypatch.setattr(L, "heure_de_paris", lambda: 8)
     monkeypatch.setattr(L, "abonnes", lambda cle, liste: ABONNES)
     monkeypatch.setattr(L, "lire_site", lambda chemin: CARTE if chemin == "data/carte.json"
                         else RESUMES[chemin.split("/")[-1].removesuffix(".json")])
@@ -302,6 +303,18 @@ def test_jeudi_et_vendredi_en_rattrapage(monkeypatch, jeudi, capsys, jour, atten
     L.main(["quand"])
     sortie = capsys.readouterr().out
     assert f"a_faire={attendu}\n" in sortie and "semaine=2026-S52" in sortie
+
+
+@pytest.mark.parametrize("heure, attendu", [(1, "non"), (6, "non"), (7, "oui"), (21, "oui"), (22, "non")])
+def test_jamais_la_nuit(monkeypatch, jeudi, capsys, heure, attendu):
+    """La carte sort souvent entre minuit et 5 h : la lettre attend le matin, un passage suivant l'envoie."""
+    monkeypatch.setattr(L, "heure_de_paris", lambda: heure)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    L.main(["quand"])
+    assert f"a_faire={attendu}\n" in capsys.readouterr().out
+    if attendu == "non":
+        monkeypatch.setattr(L, "abonnes", lambda *a: pytest.fail("aucune lettre de bienvenue la nuit"))
+        assert L.main(["bienvenue"]) == 0
 
 
 def test_bienvenue_retenue_groupe_par_groupe(monkeypatch, jeudi):
