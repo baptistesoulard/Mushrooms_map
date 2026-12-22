@@ -78,7 +78,7 @@ def lieux(esp: dict) -> str:
 
 
 def rediger(esp: dict, faits: dict) -> dict:
-    """`esp` : règles de l'espèce (dict) ; `faits` : sortie de `export.faits_du_jour`."""
+    """`esp` : règles de l'espèce (dict) ; `faits` : sortie de `export_france.faits`."""
     n = niveau(faits)
     phrases: list[str] = []
 

@@ -198,6 +198,17 @@ def lien(racine: str, chemin: str) -> str:
     return racine + chemin if chemin != "./" else racine or "./"
 
 
+def lien_carte(racine: str = "", departement: str = "", espece: str = "", jour: str = "") -> str:
+    """La carte ouverte sur un choix, telle qu'on l'écrit dans un `href` :
+    « carte/#departement=85&amp;espece=cepe ». Le choix est derrière un « # » : pour les moteurs, la
+    carte n'a alors qu'une adresse. En « ? » (avant le 2026-12-22), les pages du matin en publiaient
+    dix mille de plus, datées, neuves chaque nuit, que Google visitait à la place des vraies pages.
+    `carte.js` lit les deux : les liens déjà partagés marchent toujours."""
+    choix = "&amp;".join(f"{nom}={valeur}" for nom, valeur in
+                         (("departement", departement), ("espece", espece), ("jour", jour)) if valeur)
+    return f"{racine}carte/{'#' if choix else ''}{choix}"
+
+
 # --- Données structurées (schema.org, JSON-LD) : ce que lisent les moteurs et leurs résumés ---
 
 def donnees_structurees(*objets: dict) -> str:
@@ -264,19 +275,23 @@ def tete(titre: str, description: str, racine: str, chemin: str, image: str | No
 </head>
 <body>
 {barre(racine, chemin)}
-<div class="page">
+<main class="page" id="contenu">
 """
 
 
 def barre(racine: str, chemin: str) -> str:
     """La barre du haut : le nom du site vers l'accueil, les rubriques (la rubrique de `chemin`
-    marquée), et sur écran étroit un menu qui s'ouvre sans JavaScript."""
+    marquée), et sur écran étroit un menu qui s'ouvre sans JavaScript. D'abord un lien qui la saute, visible
+    au clavier seulement : vers le contenu, ou le panneau de la carte (l'ancre part alors de `<base>`) ; pas
+    sur la page 404, servie à toute adresse."""
     def liens(liste, retrait):
         return "\n".join(
             f'{retrait}<a href="{lien(racine, c)}"'
             f'{" aria-current=\"page\"" if chemin == c or (c.endswith("/") and chemin.startswith(c)) else ""}>{t}</a>'
             for c, t in liste)
-    return f"""{DEBUT_BARRE}
+    ancre = {"carte/index.html": "carte/#panneau", INTROUVABLE: None}.get(chemin, "#contenu")
+    saut = f'\n<a class="evitement" href="{ancre}">Aller au contenu</a>' if ancre else ""
+    return f"""{DEBUT_BARRE}{saut}
 <header class="barre">
   <a class="marque" href="{lien(racine, "./")}" aria-label="{NOM}, l'accueil">{svg_marque(30)}<span class="marque-nom">Champi<span>météo</span></span></a>
   <nav class="barre-liens" aria-label="Rubriques">
@@ -433,13 +448,16 @@ def pied(racine: str) -> str:
     return f"""  <p class="alerte">Ne consommez jamais un champignon sans identification certaine : faites
   contrôler votre récolte par un pharmacien ou une société mycologique.
   <a href="{racine}avant-de-partir.html">Avant de partir</a>.</p>
-</div>
+</main>
 {pied_site(racine)}
 <script type="module" src="{racine}pages.js"></script>
 </body>
 </html>
 """
 
+
+# Le coin d'un tableau dont chaque ligne est une espèce : vide à l'œil, nommé pour un lecteur d'écran.
+COIN = '<th scope="col"><span class="lecteur">Espèce</span></th>'
 
 LEGENDE = """  <div class="legende-semaine">
     <span><span class="pastille n4"></span>favorable</span>
@@ -501,7 +519,8 @@ def chemins_statiques() -> list[str]:
 
 def ecrire_plan(site: Path, chemins: list[str], jour: date | None = None) -> None:
     """`sitemap.xml` et `robots.txt` quand le site est indexé ; sinon, ni plan ni robots.txt (les
-    anciens s'effacent) : les balises `noindex` suffisent. Les couches d'habitat ne s'explorent pas.
+    anciens s'effacent) : les balises `noindex` suffisent. Les couches d'habitat ne s'explorent pas,
+    ni les anciennes adresses datées de la carte (`carte/?departement=…&jour=…`, voir `lien_carte`).
     Les pages du matin (`chemins`) portent le `jour` de leur calcul ; les pages écrites à la main
     suivent, sans date (elles changent rarement)."""
     plan, robots = site / "sitemap.xml", site / "robots.txt"
@@ -513,7 +532,8 @@ def ecrire_plan(site: Path, chemins: list[str], jour: date | None = None) -> Non
                         + "".join(f"  <url><loc>{ADRESSE}{c}</loc></url>\n"
                                   for c in chemins_statiques() if c not in chemins)
                         + "</urlset>\n", encoding="utf-8")
-        robots.write_text(f"User-agent: *\nDisallow: /habitat/\n\nSitemap: {ADRESSE}sitemap.xml\n", encoding="utf-8")
+        robots.write_text("User-agent: *\nDisallow: /habitat/\nDisallow: /carte/?\n\n"
+                          f"Sitemap: {ADRESSE}sitemap.xml\n", encoding="utf-8")
     else:
         for f in (plan, robots):
             if f.exists():

@@ -1,5 +1,7 @@
-numpy>=1.26
-requests>=2.31
-pillow>=10
-omfiles>=1.2
-cryptography>=42       # carte fine : couches de 50 m chiffrées (champi/chiffre.py)
+# Versions figées le 2026-12-22, celles qui calculaient la carte cette nuit-là : une bibliothèque qui change ne
+# doit pas arrêter une nuit. À avancer ensemble, de temps en temps, par une PR (tests.yml les essaie).
+numpy==2.5.5
+requests==2.34.2
+pillow==13.0.0
+omfiles==1.2.0
+cryptography==51.0.1       # carte fine : couches de 50 m chiffrées (champi/chiffre.py)

@@ -442,8 +442,7 @@ def verdicts_carres(pixel: np.ndarray, nx: int, ny: int, km2: np.ndarray, libre:
 
 def faits(esp: E.Espece, jour: date, sel: np.ndarray, ech: Echantillon, km2: np.ndarray,
           habitat, indice, facteurs, pluie, tsol, noms_communes: list[str]) -> dict:
-    """Les faits d'un département (cases `sel` de l'échantillon) : mêmes clés que
-    `export.faits_du_jour`, que `redaction.rediger` met en phrases."""
+    """Les faits d'un département (cases `sel` de l'échantillon), que `redaction.rediger` met en phrases."""
     libre = sel & ~ech.protege
     poids = habitat[libre]
     total = float(poids.sum()) or 1.0
@@ -693,8 +692,10 @@ def exporter(meteo: Meteo | None = None) -> dict:
         "meteo": {"lat0": float(meteo.lats[0]), "lon0": float(meteo.lons[0]),
                   "pas": float(meteo.lats[1] - meteo.lats[0]), "champs": ordre, "premier_gel": PREMIER_GEL,
                   "modeles": modeles},
-        # Chaque département avec l'adresse de sa page (carte.js : « La semaine … sur une page à part »).
-        "departements": [dict(d, page=pages.chemin_departement(d["code"], d["nom"])) for d in departements],
+        # Chaque département avec l'adresse de sa page et sa préposition (carte.js : « La semaine dans les
+        # Landes, sur une page à part »).
+        "departements": [dict(d, page=pages.chemin_departement(d["code"], d["nom"]),
+                              dans=pages.dans(d["code"], d["nom"])) for d in departements],
         "legendes": {"essences": ESSENCES, "roches": ROCHES, "orientations": ORIENTATIONS},
         "classement": classement,
         "fiabilite": fiabilite,

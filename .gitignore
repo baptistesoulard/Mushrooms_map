@@ -1,4 +1,6 @@
 cache/
+.lettre/
+.bienvenue/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -14,3 +16,5 @@ site/en-ce-moment.html
 site/sitemap.xml
 site/robots.txt
 .cles/
+# La Haute-Savoie à 50 m en clair, si on relance `python -m champi.habitat` : retirée du dépôt public le 2026-12-22.
+data/habitat_74.*

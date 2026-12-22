@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from .pages import JOURS_COURTS, NOM, date_longue
+from .pages import JOURS_COURTS, NOM, dans, date_longue
 
 LARGEUR, HAUTEUR = 1200, 630
 CARTE = (560, 430)                           # la place de la carte, à gauche, sous le titre
@@ -222,12 +222,12 @@ def ecrire(dossier: Path, departements: list[dict], rang: dict, especes: list[di
     image(NOM, sous_titre, france, "Aujourd'hui, toutes espèces : la meilleure de chaque forêt",
           en_saison(lignes), jours).save(dossier / "france.png", optimize=True)
     for dep in departements:
-        dans = (pixel_dep == rang[dep["code"]]).reshape(cl.shape)
-        if not dans.any():
+        chez_lui = (pixel_dep == rang[dep["code"]]).reshape(cl.shape)
+        if not chez_lui.any():
             continue
         r = resumes.get(dep["code"]) or {}
         lignes = [(x["nom"], [(r.get(x["code"]) or [])[k]["niveau"] if k < len(r.get(x["code"]) or []) else None
                               for k in range(len(jours))], None) for x in especes]
-        image(f"Champignons en {dep['nom']} ({dep['code']})", sous_titre, carte_departement(cl, dans),
+        image(f"Champignons {dans(dep['code'], dep['nom'])} ({dep['code']})", sous_titre, carte_departement(cl, chez_lui),
               "Aujourd'hui, toutes espèces : la meilleure de chaque forêt", en_saison(lignes), jours
               ).save(dossier / f"{dep['code']}.png", optimize=True)

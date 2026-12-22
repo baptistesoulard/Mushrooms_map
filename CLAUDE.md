@@ -114,14 +114,18 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   (`INDEXER`, vrai depuis le 2026-11-06 : il ouvre les pages, écrit `sitemap.xml` et
   `robots.txt` ; les pages écrites à la main suivent, test).
 - **Référencement (2026-11-07)** : chaque page a une adresse canonique (pages écrites à la main
-  comprises : la carte en a UNE, sans paramètres ; ses liens datés depuis les tableaux sont
-  `nofollow`) et ses données structurées JSON-LD (`pages.donnees_structurees` : `WebSite` sur
+  comprises : la carte en a UNE, sans paramètres ; un choix y va derrière un « # »,
+  `carte/#departement=85&espece=cepe&jour=…`, toujours par `pages.lien_carte` : en « ? », avant le
+  2026-12-22, les pages du matin publiaient dix mille adresses datées par nuit, que Google visitait à
+  la place des vraies pages ; `robots.txt` ferme les anciennes, test) et ses données structurées JSON-LD (`pages.donnees_structurees` : `WebSite` sur
   l'accueil, fil d'Ariane, `WebPage` daté, `FAQPage` des départements). Le plan du site date les
   pages du matin (`lastmod`) et liste les pages écrites à la main, jamais `404.html` (servie par
   GitHub Pages à toute adresse inconnue, `<base href="/">`, `noindex, follow`). Une page
   département répond à la recherche qu'on tape : « Où trouver des champignons en Vendée (85) cette
   semaine » (titre sans date depuis le 2026-12-13, le H1 le reprend ; la date est dans la page et le JSON-LD ;
-  titres de 60 caractères au plus, descriptions de 160 au plus, test ; préposition de chaque département : `pages.dans`), chiffres de tête,
+  titres de 60 caractères au plus et descriptions de 160 au plus pour les 96 départements, test : `titre_page`
+  laisse « cette semaine » quand la place manque, `description_page` donne la réponse du jour DATÉE, Google la
+  gardant parfois des semaines, puis les plus grandes forêts, 2026-12-22 ; préposition de chaque département : `pages.dans`), chiffres de tête,
   questions fréquentes répondues avec les chiffres du jour (le texte du JSON-LD est celui de la
   page, test), départements voisins (`carte_departements.voisins`, tirés des contours versionnés) et une
   phrase de sources en bas (`pages_departements.sources` : IGN, BRGM, Open-Meteo, ONF avec des forêts nommées ;
@@ -135,6 +139,13 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   description. Toujours la forêt entière, jamais une parcelle ;
   jamais une forêt privée ; les zones protégées restent hors calcul, et la page rappelle qu'une
   forêt publique peut avoir sa réserve ou son arrêté. Remplace « aucun coin » pour ces seules forêts.
+  Les noms de la BD TOPO se lisent en français (`forets.nom_propre` : « de le-Sen » → « du Sen », sans
+  R.T.M. ni numéro de site ; test sur tout le fichier). Quand quelques-unes font mieux que leur
+  département (`forets_devant`), la tête de page, les chiffres, les questions et la description le disent :
+  la page ne se contredit pas (2026-12-22, test).
+- **Droit de cueillir (2026-12-22)** : en forêt publique, l'autorisation est présumée jusqu'à 5 litres, sauf
+  règle locale plus stricte (article R163-5 du Code forestier) ; mêmes mots sur `avant-de-partir.html`, la
+  carte, les questions fréquentes et les pages des départements. Jamais « autorisé » tout court.
 - **Adresses lisibles (2026-11-07)** : `departements/vendee/` (`pages.chemin_departement`, nom sans
   accents), `especes/pied-de-mouton/` (`pages.chemin_espece`, des tirets). Les anciennes adresses
   (`departements/85.html`, `especes/pied_de_mouton.html`) restent écrites chaque matin en pages de
@@ -162,7 +173,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   Console dira lesquels ajouter). Forêts, espèces, où chercher, bon à savoir, à l'échelle des massifs et
   des grandes forêts publiques ; une ligne commune renvoie aux arrêtés et à la mairie, rien de
   réglementaire au cas par cas. Après les champignons de la semaine, avant les forêts publiques (test).
-- **Revenir et être prévenu (2026-12-20)** : la **lettre de la pousse** (`pages.formulaire_lettre`) : e-mail et département (l'espèce sur les fiches ; sur l'accueil, sous la une, depuis le 2026-12-20) ; hors d'une page département, plusieurs départements ou une région entière (liste groupée par région, étiquettes de `pages.js`, codes joints par des virgules dans `DEPARTEMENT`, 15 au plus), postés au formulaire Brevo (`config.LETTRE`, variable du dépôt `LETTRE_FORMULAIRE`), qui garde la liste, confirme l'adresse et désinscrit ; sans elle, aucun formulaire n'est écrit. Champs nommés comme Brevo (`EMAIL`, `DEPARTEMENT`, `ESPECE`, piège `email_address_check`) ; déclarée dans `a-propos.html`. Sur l'accueil, à côté du formulaire, un avant-goût (2026-12-21) : l'en-tête et un département d'une lettre en image (`img/lettre-exemple.jpg`, verdicts inventés d'octobre, à refaire si la mise en page de la lettre change ; test). « Prévenez-moi quand ça repousse » quand rien ne pousse, « le week-end, chaque jeudi » sinon. Hors saison, une page département dit la **prochaine pleine saison** de ses espèces (`prochaines_saisons` : `modele.dates_saison` à sa latitude, sans les espèces de montagne trop hautes pour ses forêts) et renvoie à la saison typique. Samedi et dimanche marqués dans les semaines (`pages.classe_jour`, `we`). **L'envoi du jeudi** (`lettre.py`, job `lettre` de `carte.yml`, après la publication) : le jeudi de la carte, lit la carte EN LIGNE et les contacts de la liste Brevo (`LETTRE_LISTE`), un e-mail par groupe d'abonnés aux mêmes choix (API transactionnelle, secret `BREVO_CLE` créé par l'utilisateur), seulement si un de leurs départements a une espèce « par endroits » ou mieux samedi ou dimanche ; une fois par semaine (cache `lettre-<semaine>`) ; lien et en-tête de désinscription (`LETTRE_DESINSCRIPTION`), expéditeur `LETTRE_EXPEDITEUR` (défaut lettre@champimeteo.fr). « Votre champimétéo du week-end » (titre et objet), et sous chaque département la frise des 7 jours de ses espèces annoncées, en cellules de tableau au format du tableau `.semaine` du site (cases arrondies bordées de `--trait`, « – » hors saison, dates, week-end souligné à l'accent) aux couleurs des verdicts (`lettre.frise`, `lettre.FRISE` la retire, couleurs = `partage.NIVEAUX_COULEURS`, test). Mise en page de messagerie (tableaux, styles en ligne, 600 px, blocs qui passent l'un sous l'autre sur téléphone) : aplat vert avec l'accroche, par département les espèces en vignettes (les dessins du site en PNG, `img/especes/<code>-dessin.png`, rendus depuis les SVG par un navigateur : Gmail n'affiche pas le SVG, et un dessin n'a aucun crédit à afficher ; à refaire si un dessin change, test) avec leurs verdicts du week-end, la frise, « Où chercher » (altitude et trois communes des résumés, comme le panneau) ; un ⚠ à côté de chaque espèce qui a un vrai sosie, et les sosies en encart « Sosies à connaître » juste avant l'avertissement d'identification, une ligne par espèce (première phrase des `confusions` de la fiche ; rien quand elle dit « Peu de sosies », `sosie_a_connaitre` ; 2026-12-21, ils prenaient trop de place sous chaque espèce) ; puis l'astuce de la semaine (une ligne : les astuces de `portraits.py` des espèces annoncées, tour à tour selon la semaine, `astuce_de_la_semaine` ; jamais l'oronge, `JAMAIS_A_LA_UNE`) et le baromètre national (`lettre.barometre` : départements « par endroits » ou mieux par espèce, `BAROMETRE` le retire ; l'envoi lit alors tous les résumés) avec la carte de France du jour. Lisibilité (2026-12-21) : « Vos départements ce week-end » une fois en tête (plus de « Votre département » sur chaque bloc), la légende de la frise une seule fois, des blocs séparés par un filet épais de papier ; un en-tête `X-Entity-Ref-ID` neuf à chaque envoi, sinon Gmail range la lettre dans le fil de la précédente et replie (« ••• ») ce qui se répète, mise en page perdue. **La lettre de bienvenue (2026-12-21)**, même hors saison (`lettre.bienvenue`, `python -m champi.lettre bienvenue`, job `lettre` de chaque nuit) : l'inscription confirmée, puis UN tableau (une ligne par espèce, huit au plus, une colonne par département, quatre au plus, les autres en une phrase ; 2026-12-21, une liste par département se répétait) : le verdict des espèces qui poussent déjà, « en saison » en gris quand c'est leur période mais que rien ne pousse (une phrase l'explique ; jamais « en saison · défavorable »), sinon leur prochaine pleine saison (`modele.prochaines_saisons`, déplacée des pages départements : la règle du calcul, rien d'écrit à la main ; `redaction.vers_date`), et trois renvois au site. Aux contacts de la liste arrivés depuis moins de trois jours (`nouveaux`, `createdAt` de Brevo) et pas encore accueillis : leurs identifiants Brevo vivent dans le cache d'Actions `bienvenue-…`, jamais dans git ; le job installe numpy pour elle. Essai à la main (`lettre_essai`) : à l'adresse du compte Brevo seulement, avec aussi une lettre de bienvenue (objet « [Essai] ») ; quand rien ne pousse, la même mise en page sur des verdicts inventés (`lettre.exemple`, objet « [Essai, verdicts inventés] », bandeau en tête). Aucune adresse dans le journal (dépôt public). Test.
+- **Revenir et être prévenu (2026-12-20)** : la **lettre de la pousse** (`pages.formulaire_lettre`) : e-mail et département (l'espèce sur les fiches ; sur l'accueil, sous la une, depuis le 2026-12-20) ; hors d'une page département, plusieurs départements ou une région entière (liste groupée par région, étiquettes de `pages.js`, codes joints par des virgules dans `DEPARTEMENT`, 15 au plus), postés au formulaire Brevo (`config.LETTRE`, variable du dépôt `LETTRE_FORMULAIRE`), qui garde la liste, confirme l'adresse et désinscrit ; sans elle, aucun formulaire n'est écrit. Champs nommés comme Brevo (`EMAIL`, `DEPARTEMENT`, `ESPECE`, piège `email_address_check`) ; déclarée dans `a-propos.html`. Sur l'accueil, à côté du formulaire, un avant-goût (2026-12-21) : l'en-tête et un département d'une lettre en image (`img/lettre-exemple.jpg`, verdicts inventés d'octobre, à refaire si la mise en page de la lettre change ; test). « Prévenez-moi quand ça repousse » quand rien ne pousse, « le week-end, chaque jeudi » sinon. Hors saison, une page département dit la **prochaine pleine saison** de ses espèces (`prochaines_saisons` : `modele.dates_saison` à sa latitude, sans les espèces de montagne là où il n'y en a pas : l'hygrophore de mars seulement si ses forêts dépassent 600 m, 2026-12-22) et renvoie à la saison typique. Samedi et dimanche marqués dans les semaines (`pages.classe_jour`, `we`). **L'envoi du jeudi** (`lettre.py`, job `lettre` de `carte.yml`, après la publication) : le jeudi de la carte, lit la carte EN LIGNE et les contacts de la liste Brevo (`LETTRE_LISTE`), un e-mail par groupe d'abonnés aux mêmes choix (API transactionnelle, secret `BREVO_CLE` créé par l'utilisateur), seulement si un de leurs départements a une espèce « par endroits » ou mieux samedi ou dimanche ; une fois par semaine, et sans seconde fois pour personne (2026-12-22) : chaque appel réessaie quand un service ne répond pas (`lettre.ATTENTES`, une clé évite le doublon), chaque paquet parti est retenu aussitôt (identifiants Brevo, cache `lettre-<semaine>-…`), et le départ suivant du workflow, vendredi compris, ne reprend que les autres ; de jour seulement (`lettre.DE_JOUR`, 7 h à 22 h à Paris : la carte sort souvent la nuit), comme la lettre de bienvenue ; lien et en-tête de désinscription (`LETTRE_DESINSCRIPTION`), expéditeur `LETTRE_EXPEDITEUR` (défaut lettre@champimeteo.fr). « Votre champimétéo du week-end » (titre et objet), et sous chaque département la frise des 7 jours de ses espèces annoncées, en cellules de tableau au format du tableau `.semaine` du site (cases arrondies bordées de `--trait`, « – » hors saison, dates, week-end souligné à l'accent) aux couleurs des verdicts (`lettre.frise`, `lettre.FRISE` la retire, couleurs = `partage.NIVEAUX_COULEURS`, test). Mise en page de messagerie (tableaux, styles en ligne, 600 px, blocs qui passent l'un sous l'autre sur téléphone) : aplat vert avec l'accroche, par département les espèces en vignettes (les dessins du site en PNG, `img/especes/<code>-dessin.png`, rendus depuis les SVG par un navigateur : Gmail n'affiche pas le SVG, et un dessin n'a aucun crédit à afficher ; à refaire si un dessin change, test) avec leurs verdicts du week-end, la frise, « Où chercher » (altitude et trois communes des résumés, comme le panneau) ; un ⚠ à côté de chaque espèce qui a un vrai sosie, et les sosies en encart « Sosies à connaître » juste avant l'avertissement d'identification, une ligne par espèce (première phrase des `confusions` de la fiche ; rien quand elle dit « Peu de sosies », `sosie_a_connaitre` ; 2026-12-21, ils prenaient trop de place sous chaque espèce) ; puis l'astuce de la semaine (une ligne : les astuces de `portraits.py` des espèces annoncées, tour à tour selon la semaine, `astuce_de_la_semaine` ; jamais l'oronge, `JAMAIS_A_LA_UNE`) et le baromètre national (`lettre.barometre` : départements « par endroits » ou mieux par espèce, `BAROMETRE` le retire ; l'envoi lit alors tous les résumés) avec la carte de France du jour. Lisibilité (2026-12-21) : « Vos départements ce week-end » une fois en tête (plus de « Votre département » sur chaque bloc), la légende de la frise une seule fois, des blocs séparés par un filet épais de papier ; un en-tête `X-Entity-Ref-ID` neuf à chaque envoi, sinon Gmail range la lettre dans le fil de la précédente et replie (« ••• ») ce qui se répète, mise en page perdue. **La lettre de bienvenue (2026-12-21)**, même hors saison (`lettre.bienvenue`, `python -m champi.lettre bienvenue`, job `lettre` de chaque nuit) : l'inscription confirmée, puis UN tableau (une ligne par espèce, huit au plus, une colonne par département, quatre au plus, les autres en une phrase ; 2026-12-21, une liste par département se répétait) : le verdict des espèces qui poussent déjà, « en saison » en gris quand c'est leur période mais que rien ne pousse (une phrase l'explique ; jamais « en saison · défavorable »), sinon leur prochaine pleine saison (`modele.prochaines_saisons`, déplacée des pages départements : la règle du calcul, rien d'écrit à la main ; `redaction.vers_date`), et trois renvois au site. Aux contacts de la liste arrivés depuis moins de trois jours (`nouveaux`, `createdAt` de Brevo) et pas encore accueillis : leurs identifiants Brevo vivent dans le cache d'Actions `bienvenue-…`, jamais dans git ; le job installe numpy pour elle. Essai à la main (`lettre_essai`) : à l'adresse du compte Brevo seulement, avec aussi une lettre de bienvenue (objet « [Essai] ») ; quand rien ne pousse, la même mise en page sur des verdicts inventés (`lettre.exemple`, objet « [Essai, verdicts inventés] », bandeau en tête). Aucune adresse dans le journal (dépôt public). Test.
 - **Sosies sur les pages départements (2026-12-12)** : « Attention aux sosies » (après les champignons de
   la semaine) et une question fréquente reprennent, pour les seules espèces détaillées de la page, les
   `confusions` et l'`avertissement` de leurs fiches (`pages_departements.sosies`), avec le rappel de faire
@@ -190,7 +201,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   avant, figée sur la racine sur iPhone) sont renvoyés à la carte par le script de tête de
   l'accueil (`pages_accueil.RENVOI`). Le manifeste démarre sur `carte/` et garde l'identité
   d'avant (`"id": "/Mushrooms_map/"`) pour que les applis installées se mettent à jour. La
-  carte lit `?departement=&espece=&jour=` (une date) et `?autour` (centrer sur la position).
+  carte lit `#departement=&espece=&jour=` (une date) et `#autour` (centrer sur la position), et
+  toujours les mêmes en « ? » (liens d'avant le 2026-12-22) ; un autre lien ouvert dans le même
+  onglet la recharge (`hashchange`).
 - **Espèces des prés** (`Espece.milieu == "pre"` : coulemelle, rosé des prés) : jamais de carte
   case par case, les prés sont presque tous privés (décision du 2026-11-01). Calculées chaque
   matin sur l'échantillon des prés (`prairies.py` → `data/prairies.npz`, versionné : un point
@@ -233,7 +246,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   hors de ces jetons. Une seule largeur de page (`--largeur-page`, 1180 px, pied compris) depuis le
   2026-12-07 : le bandeau ne saute plus d'une page à l'autre ; le texte courant reste à 75 caractères.
   Contrastes AA : `--texte-3` à #6f6a5f ; texte foncé sur la classe 3. Verdicts
-  sans couleur d'indice : hors saison presque blanc (#f3f1ec), défavorable gris (#dcd6cb), mêmes
+  sans couleur d'indice : hors saison presque blanc (`--niveau-0`), défavorable gris (`--niveau-1`), mêmes
   valeurs dans `partage.NIVEAUX_COULEURS` (test). Légende compacte sur la carte (`legende-carte`,
   ordinateur seulement). Mode sombre : le plan gris inversé, l'indice posé sans mode produit
   (il disparaîtrait sur le sombre). Sur la une, un seul choix de département (la liste).
@@ -257,7 +270,8 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
 - **Barre du haut, sur toutes les pages** (`pages.barre`, rubriques `pages.BARRE`) : les pages du
   matin l'écrivent ; celles écrites à la main (`pages.STATIQUES`, la carte comprise) la portent
   entre `<!-- barre -->` et `<!-- /barre -->`, réécrite par `python -m champi.pages barre` (test).
-  Sur écran étroit, un menu qui s'ouvre sans JavaScript.
+  Sur écran étroit, un menu qui s'ouvre sans JavaScript. Devant elle, « Aller au contenu », visible au clavier
+  seulement ; le contenu de chaque page est un `<main>` (tests, 2026-12-22).
 - **Dessins et photos des espèces** : un dessin SVG par espèce (`site/img/especes/<code>.svg`, fait
   main : liste de la carte, pages) ; une photo de Wikimedia Commons, l'image de l'article de
   Wikipédia (`python -m champi.photos` → `<code>.jpg` et `data/photos.json`), licences libres
@@ -301,6 +315,11 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
 - **Le panneau de la carte** : l'espèce (bouton illustré, liste en boîte de dialogue, en saison
   d'abord), le jour, puis quatre onglets — Ici (que chercher ici, légende), Département (verdict,
   semaine, altitude, communes, France), L'espèce (fiche), Mes outils (carte fine, exploration).
+  **Jamais un département par défaut (2026-12-22)** : sans lien, choix gardé ni position, aucun n'est
+  posé (`etat.departement` nul) ; le bouton de l'espèce nomme le jour et le département de son verdict,
+  la liste des espèces dit la zone affichée, l'onglet Département demande de choisir. Une panne se dit
+  sur la carte (`bandeau(true)`, classe `en-panne`), jamais les couleurs du choix d'avant sous un autre
+  nom. Une liste refaite rend le focus du clavier (`refaire`, `data-cle`).
   Fonds : plan IGN grisé par défaut (l'indice ressort), relief (estompage IGN), photos ; le choix
   est gardé (`champi-fond`). L'indice a son calque (« indice ») en mode produit sur le plan et le relief
   (pas sur les photos) ; par-dessus, les contours des départements (calque « contours »,
@@ -315,15 +334,24 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   simplifiés à ~2 km, ils s'écarteraient des vraies limites de plus près), puis les marques
   (position). Les noms de lieux de l'IGN (`GEOGRAPHICALNAMES.NAMES`) ont été essayés
   par-dessus le 2026-11-07, puis retirés : doublés par ceux du plan, peu satisfaisants.
-- **GitHub part en retard, ou pas du tout** : ses départs programmés sont « au mieux » (6 et 7 h
-  de retard les 31 octobre et 1er novembre 2026, rien à 7 h 15 le 2 novembre). `carte.yml` prend
-  donc trois rendez-vous par nuit, tous après 23 h UTC (avant, `publication.jour_de_la_carte`
-  donnerait encore la veille, que la garde trouverait en ligne), et le job `verifier`
-  (`champi/publication.py`, bibliothèque standard seulement) arrête en quelques secondes ceux qui
-  trouvent la carte du jour déjà publiée. La concurrence se règle par job, pas par workflow : un
-  départ qui s'arrête n'annule jamais un calcul en attente. Si le retard dépasse encore la nuit,
-  le remède est un déclencheur extérieur (`workflow_dispatch` appelé par un service de cron, avec
-  un jeton que l'utilisateur crée lui-même).
+- **GitHub part en retard, ou pas du tout** : ses départs programmés sont « au mieux ». Mesuré de la
+  mi-novembre à la mi-décembre 2026, celui de 23 h 20 UTC part 3 à 7 h en retard, jusqu'à 19 h les mauvais
+  jours (la carte entre 11 h et 18 h, du 10 au 15 décembre). `carte.yml` prend donc un rendez-vous toutes les
+  deux heures, dès 13 h 20 UTC la veille (2026-12-22 ; trois par nuit avant) : à l'heure, le job `verifier`
+  (`champi/publication.py`, bibliothèque standard seulement) trouve la carte du jour en ligne et l'arrête en
+  quelques secondes (avant 23 h UTC, `publication.jour_de_la_carte` donne encore la veille) ; en retard, il
+  tombe dans la nuit et publie. Ceux d'après 23 h UTC publient même à l'heure ; le dernier, à 6 h 20 UTC, est
+  pour la lettre, qui ne part pas la nuit. La concurrence se règle par job, pas par workflow : un départ qui
+  s'arrête n'annule jamais un calcul en attente. Si le retard dépasse encore la nuit, le remède est un
+  déclencheur extérieur (`workflow_dispatch` appelé par un service de cron, avec un jeton que l'utilisateur
+  crée lui-même).
+- **Veille (2026-12-22)** (`champi/veille.py`, job `prevenir`) : un e-mail à l'adresse du compte Brevo quand un
+  travail de `carte.yml` échoue, ou quand un départ programmé trouve la carte encore absente après 7 h
+  (`publication.RETARD`). Tout nouveau travail de `carte.yml` s'ajoute à ses `needs` et à `veille.ECHECS` (test).
+  Elle ne voit pas une journée où GitHub ne lance rien.
+- **Entretien (2026-12-22)** (`entretien.yml`) : GitHub coupe les départs programmés d'un dépôt public resté
+  60 jours sans activité ; deux fois par mois, un commit vide sur main si le dernier a plus de 30 jours.
+  Les bibliothèques ont des versions figées (`requirements*.txt`) : les avancer ensemble, par une PR.
 - **Domaine `champimeteo.fr` (2026-11-06)**, servi par GitHub Pages (domaine déclaré dans les
   réglages Pages, pas de fichier CNAME : le déploiement passe par Actions ; DNS chez OVH). L'ancienne
   adresse `baptistesoulard.github.io/Mushrooms_map/` y renvoie ; le bandeau de déménagement est
@@ -370,8 +398,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   `site/compteur.js` (une image vers `/count` : page, titre, site d'origine, largeur d'écran), chargé
   par `pages.js`, `carte.js` et les pages écrites à la main qui n'ont pas `pages.js` ; seulement sur
   champimeteo.fr. Événements de la carte : `espece-<code>` (choix au toucher), `saison-typique` (un mois choisi), `carte-fine-par-lien`,
-  `carte-fine-par-mot-de-passe`, `lien-acces-envoye`, `sortie-<panier|bredouille>-<département>` (« Vous êtes allé aux champignons ? », page département et onglet Département : une mesure de satisfaction, jamais une observation, aucune règle ne s'y règle), `lettre-inscription`. Opposition (2026-12-11) : « Ne plus me compter » dans `a-propos.html`, clé `champi-sans-compteur` que `compteur.js` respecte. Le tableau de bord est chez GoatCounter. Toute nouvelle clé `localStorage` se déclare dans
-  `a-propos.html` (test).
+  `carte-fine-par-mot-de-passe`, `lien-acces-envoye`, `sortie-<panier|bredouille>-<département>` (« Vous êtes allé aux champignons ? », page département et onglet Département : une mesure de satisfaction, jamais une observation, aucune règle ne s'y règle), `lettre-inscription`. Opposition (2026-12-11) : « Ne plus me compter » dans `a-propos.html`, clé `champi-sans-compteur` que `compteur.js` respecte. Le tableau de bord est chez GoatCounter. Toute nouvelle clé `localStorage` et tout
+  nouveau geste compté se déclarent dans `a-propos.html` (tests). La lettre y dit aussi son consentement, la durée
+  de garde et que ses envois sont préparés chez GitHub (2026-12-22).
 
 ## Calcul
 
@@ -505,4 +534,5 @@ python -m http.server 8765 --directory site   # la carte : /carte/ ; les pages d
 
 ## Branches
 
-Une seule branche, `main`, poussée directement. Chaque poussée redéploie le site.
+`main` est le site en ligne : chaque fusion le redéploie. On passe par une PR, où `tests.yml` lance les tests
+et la minification (2026-12-22) ; la publication les relance.

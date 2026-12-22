@@ -1,9 +1,15 @@
 """Pages par département : phrases, tableau et garde-fous, sur des résumés fabriqués."""
+import json
 import re
 from datetime import date, timedelta
 
+from champi import especes as E
 from champi import pages
 from champi import pages_departements as P
+from champi.config import DATA
+from champi.forets import charger as charger_forets, nom_propre
+
+DEPARTEMENTS = json.loads((DATA / "departements.json").read_text(encoding="utf-8"))
 
 JOURS = [date(2026, 11, 1) + timedelta(days=k) for k in range(8)]
 ESPECES = [
@@ -59,7 +65,7 @@ def test_page_departement():
     assert '<p class="muet sources">Sources : BD Forêt (IGN), lithologie (BRGM), météo Open-Meteo. ' in page
     assert 'href="../../a-propos.html">Licences</a>' in page and 'href="../../methode.html">Méthode</a>' in page
     assert "ONF" not in re.search(r'<p class="muet sources">.*?</p>', page).group(0)
-    assert 'href="../../carte/?departement=85&amp;espece=cepe&amp;jour=2026-11-03"' in page   # sous /carte/
+    assert 'href="../../carte/#departement=85&amp;espece=cepe&amp;jour=2026-11-03"' in page   # sous /carte/
     assert "Saint-&lt;Mesmin&gt;" in page and "<Mesmin>" not in page        # échappé
     # Un bloc pour l'espèce favorable ; les autres en une phrase (le tableau les montre toutes).
     assert '<h3><a href="../../especes/cepe/">Cèpe</a>' in page             # chaque espèce mène à sa fiche
@@ -67,6 +73,47 @@ def test_page_departement():
     assert ('<p class="muet">Aucun jour favorable cette semaine : '
             '<a href="../../especes/girolle/">la girolle</a>.</p>') in page
     assert '<p class="muet">Hors saison toute la semaine : <a href="../../especes/morille/">la morille</a>.</p>' in page
+
+
+def test_titres_et_descriptions_tiennent_dans_google():
+    """Pour les 96 départements, quelles que soient la saison et les forêts : un titre de 60 caractères
+    au plus, une description de 160 au plus qui donne la réponse du jour et sa date. Un seul département
+    était testé : 94 descriptions sur 96 étaient coupées (2026-12-22)."""
+    especes = E.en_json()["especes"]
+    noms = sorted({nom_propre(f["nom"]) for f in charger_forets()["forets"]}, key=len)
+    longues = [{"nom": n, "ha": 1000 + k} for k, n in enumerate(noms[-3:])]
+    courtes = [{"nom": n, "ha": 1000 + k} for k, n in enumerate(noms[:4])]
+    jours = [date(2026, 9, 22) + timedelta(days=k) for k in range(8)]
+    titres = set()
+    for code, nom in DEPARTEMENTS.items():
+        titre = P.titre_page(code, nom)
+        titres.add(titre)
+        assert len(titre) <= 60 and nom in titre and f"({code})" in titre, titre
+        lieu = pages.dans(code, nom)
+        for n in range(5):
+            r = {x["code"]: [jour(n)] * 8 for x in especes}
+            prochaines = P.prochaines_saisons({"code": code, "centre": [46.0, 2.0]}, especes, r, jours)
+            for forets in ([], courtes, longues):
+                d = P.description_page(lieu, especes, r, jours, forets, prochaines)
+                assert len(d) <= 160 and d.startswith(f"Le 22 septembre {lieu} : ") and d.endswith("."), d
+    assert len(titres) == 96
+    assert P.titre_page("85", "Vendée") == "Où trouver des champignons en Vendée (85) cette semaine"
+    assert P.titre_page("04", "Alpes-de-Haute-Provence") == "Où trouver des champignons : Alpes-de-Haute-Provence (04)"
+
+
+def test_description_du_jour():
+    """Le verdict le plus haut d'abord ; quand rien ne pousse, ce qui revient."""
+    forets = [{"nom": "Forêt domaniale de Mervent", "ha": 2548}, {"nom": "Domaine de Chambord", "ha": 5057}]
+    tous = {x["code"]: x for x in ESPECES}
+    def d(cepe, girolle, morille, prochaines=()):
+        return P.description_page("en Vendée", ESPECES, resumes([cepe] * 8, [girolle] * 8, [morille] * 8), JOURS,
+                                  forets, list(prochaines))
+    assert d(4, 4, 3) == ("Le 1er novembre en Vendée : conditions favorables pour le cèpe et la girolle. "
+                          "Forêt de Mervent. Mis à jour chaque matin.")
+    assert "conditions favorables par endroits pour le cèpe." in d(3, 2, 0)
+    assert "pousse possible pour la girolle." in d(1, 2, 0)
+    assert d(1, 0, 0, [(tous["morille"], date(2027, 3, 28))]).startswith(
+        "Le 1er novembre en Vendée : rien de favorable. Prochaine pleine saison : la morille fin mars. ")
 
 
 def test_donnees_structurees_du_departement():
@@ -212,11 +259,17 @@ def test_prochaines_saisons():
     dep = {"code": "85", "nom": "Vendée", "centre": [46.6, -1.3]}
     prochaines = P.prochaines_saisons(dep, especes, r, decembre)
     assert [x["code"] for x, _ in prochaines] == ["morille", "girolle", "cepe"]
+    # Au nord, le plancher descend jusqu'à la plaine : elle ne s'annonce que là où il y a une montagne.
+    for lat, haut, promise in ((48.75, 200, False), (50.3, 400, False), (46.0, 600, False), (46.0, 1200, True)):
+        r["hygrophore_mars"] = [dict(jour(0), tranches=[{"de": 0, "a": haut}]) for _ in range(8)]
+        codes = [x["code"] for x, _ in P.prochaines_saisons({"code": "00", "centre": [lat, 2.0]}, especes, r, decembre)]
+        assert ("hygrophore_mars" in codes) is promise, (lat, haut)
+    r["hygrophore_mars"] = [dict(jour(0), tranches=[{"de": 0, "a": 200}]) for _ in range(8)]
     assert all(d > decembre[0] for _, d in prochaines)
     assert P.phrase_prochaines(prochaines).startswith("Prochaine pleine saison ici : la morille ")
     page = P.page_departement(dep, especes, r, decembre, "2026-12-20T05:20+00:00")
     assert "Prochaine pleine saison ici : la morille" in re.search(r'<header class="bandeau">.*?</header>', page, re.S).group(0)
-    assert 'href="../../carte/?departement=85&amp;espece=morille">La saison typique de la morille sur la carte</a>' in page
+    assert 'href="../../carte/#departement=85&amp;espece=morille">La saison typique de la morille sur la carte</a>' in page
     # En saison, la phrase descend en bas de page, avec les espèces hors saison.
     page = P.page_departement(dep, ESPECES, resumes([4] * 8, [1] * 8, [0] * 8), JOURS, "2026-11-01T05:20+00:00")
     assert '<p class="muet">Prochaine pleine saison ici : la morille ' in page

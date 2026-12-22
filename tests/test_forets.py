@@ -1,5 +1,6 @@
 """Forêts publiques nommées : noms, contours, cases de l'échantillon, verdict, et leur place sur la
 page d'un département — sur des forêts fabriquées (le fichier national vient du réseau)."""
+import re
 from datetime import date, timedelta
 
 import numpy as np
@@ -19,7 +20,36 @@ def test_noms_propres_et_courts():
     assert F.nom_propre("Forêt du Hâvre du Payré") == "Forêt du Hâvre du Payré"
     assert P.nom_court("Forêt domaniale des Pays de Monts") == "des Pays de Monts"
     assert P.nom_court("Forêt domaniale d'Olonne") == "d'Olonne"
-    assert P.nom_court("Massif de la Chartreuse") == "Massif de la Chartreuse"
+    assert P.nom_court("Forêt communale indivise de Filosorma") == "de Filosorma"
+    assert P.nom_court("Forêt domaniale de Hanau 3") == "de Hanau"
+    assert P.nom_court("Domaine de Chambord") is None and P.nom_court("Forêt domaniale Verte") is None
+    assert P._avec_article("Domaine de Chambord") == "le domaine de Chambord"
+
+
+def test_noms_de_la_bd_topo_dits_en_francais():
+    """La BD TOPO écrit « de le-Sen », « R.T.M. la-Haute-Fillière » ou « Biscarrosse » sans préposition :
+    ces noms sont lus tels quels dans les pages et dans Google (2026-12-22)."""
+    for brut, dit in {
+        "Forêt communale de le-Sen": "Forêt communale du Sen",
+        "Forêt communale de le Poizat-Lalleyriat": "Forêt communale du Poizat-Lalleyriat",
+        "Forêt domaniale de les-Hares": "Forêt domaniale des Hares",
+        "Forêt Domaniale de la-Grande-Chartreuse": "Forêt domaniale de la Grande-Chartreuse",
+        "Forêt domaniale R.T.M. la-Haute-Fillière": "Forêt domaniale de la Haute-Fillière",
+        "Forêt domaniale R.T.M. Oisans": "Forêt domaniale d'Oisans",
+        "Forêt domaniale R.T.M. l'Hospitalet": "Forêt domaniale de l'Hospitalet",
+        "Forêt du G.S.F. de Châteauvert": "Forêt de Châteauvert",
+        "Forêt communale Biscarrosse": "Forêt communale de Biscarrosse",
+        "Forêt communale de Asco": "Forêt communale d'Asco",
+        "Forêt domaniale Indivise d'Eu": "Forêt domaniale indivise d'Eu",
+        "Forêt de la Côte Bleue - Site 13-062": "Forêt de la Côte Bleue",
+        "Forêt domaniale Verte": "Forêt domaniale Verte", "Domaine de Chambord": "Domaine de Chambord",
+        "Forêt domaniale au-Duc": "Forêt domaniale au Duc",
+    }.items():
+        assert F.nom_propre(brut) == dit
+    for f in F.charger()["forets"]:                       # les 8 000 du fichier versionné
+        nom = F.nom_propre(f["nom"])
+        assert F.nom_propre(nom) == nom, nom
+        assert not re.search(r"\b(?:de (?:les?|des?|du)\b|du d[eu]\b|des d[eu]s?\b|de [AEIOUÉ])|R\.T\.M|G\.S\.F| - Site", nom), nom
 
 
 def test_contours_encodes_et_points_dedans():
@@ -82,7 +112,7 @@ def test_section_et_questions_des_forets():
     classees = P.classer_forets(forets, ESPECES)
     assert [f["id"] for f, _, _ in classees] == ["a", "c", "b"]
     html = "\n".join(P.section_forets(forets, ESPECES, JOURS, "en Vendée"))
-    assert "<h2>Où chercher en Vendée : les forêts publiques</h2>" in html
+    assert '<h2 id="forets">Où chercher en Vendée : les forêts publiques</h2>' in html
     assert ('<th scope="row">Forêt domaniale de Mervent<span class="cl">2 548 ha</span></th>'
             "<td>Cèpe : favorable</td><td>dim. 1 : cèpe, favorable</td>") in html
     assert "<td>rien de favorable</td><td>mar. 3 : cèpe, par endroits</td>" in html
@@ -97,10 +127,39 @@ def test_section_et_questions_des_forets():
             "(cèpe, favorable) et la forêt domaniale des Pays de Monts (cèpe, par endroits).") in qr["Où chercher des champignons en Vendée ?"]
     page = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00",
                               forets=forets)
-    assert "les forêts de Mervent, des Pays de Monts et d&#x27;Aizenay" in page     # la description
+    # La description, ce que Google affiche : la réponse du jour, datée, et les plus grandes forêts.
+    assert ("Le 1er novembre en Vendée : conditions favorables pour le cèpe. Forêts de Mervent, des Pays de Monts "
+            "et d&#x27;Aizenay. Mis à jour chaque matin.") in page
     assert "météo Open-Meteo, forêts publiques d'après l'ONF. " in page          # les sources, avec ses forêts nommées
     # Les champignons de la semaine d'abord, les forêts publiques ensuite (demande du 2026-11-14).
     assert (page.index("<h2>La semaine, espèce par espèce</h2>") < page.index('<section class="carte-espece">')
-            < page.index("<h2>Où chercher en Vendée : les forêts publiques</h2>")
+            < page.index('<h2 id="forets">Où chercher en Vendée : les forêts publiques</h2>')
             < page.index("<h2>Questions fréquentes</h2>"))
     assert '"mentions":[{"@type":"Place","name":"Forêt domaniale de Mervent"}' in page
+
+
+def test_la_page_ne_se_contredit_pas():
+    """Quand quelques forêts publiques font mieux que leur département, la tête de page, les chiffres, les
+    questions et la description le disent : l'Aude affichait « rien de favorable » au-dessus d'un tableau
+    où une forêt était « favorable » (2026-12-22)."""
+    def resumes(n):
+        return {"cepe": [{"niveau": n, "verdict": "…", "phrases": [], "indice_moyen": 0.1, "communes": []}] * 8,
+                "girolle": [{"niveau": 0, "verdict": "…", "phrases": [], "indice_moyen": 0.0, "communes": []}] * 8}
+    def foret(nom, n, ha=500):
+        return {"id": nom, "nom": nom, "nature": "domaniale", "ha": ha, "especes": {"cepe": jours_foret([n] * 8)}}
+    aude, dep = [foret("Forêt domaniale de la Loubatière", 3), foret("Forêt communale de Saint-Denis", 4, 255),
+                 foret("Forêt domaniale de Nore", 1)], {"code": "11", "nom": "Aude"}
+    assert [f["nom"] for f, _, _ in P.forets_devant(aude, ESPECES, resumes(1))] == \
+        ["Forêt communale de Saint-Denis", "Forêt domaniale de la Loubatière"]
+    page = P.page_departement(dep, ESPECES, resumes(1), JOURS, "2026-11-01T05:20+00:00", forets=aude)
+    assert ("aucune espèce n&#x27;a de bonnes conditions à l&#x27;échelle du département, mais 2 forêts publiques font "
+            'mieux, d&#x27;abord la forêt communale de Saint-Denis (cèpe, favorable). <a href="#forets">Les voir</a>.') in page
+    assert "à l&#x27;échelle du département ; 2 forêts publiques font mieux" in page
+    assert "Le 1er novembre dans l&#x27;Aude : bonnes conditions dans 2 forêts publiques, celles de Saint-Denis et de la Loubatière." in page
+    qr = dict(P.questions(dep, ESPECES, resumes(1), JOURS, "2026-11-01T05:20+00:00", aude))
+    assert qr["Quels champignons chercher dans l'Aude cette semaine ?"].endswith(
+        "dans quelques forêts publiques, elles sont meilleures pour le cèpe.")
+    assert "À l'échelle du département, aucune espèce" in qr["Où chercher des champignons dans l'Aude ?"]
+    # Un département déjà « par endroits » le dit lui-même ; aucune forêt devant, la phrase d'avant.
+    assert P.forets_devant(aude, ESPECES, resumes(3)) == [] and P.forets_devant(aude[2:], ESPECES, resumes(1)) == []
+    assert P.synthese(ESPECES, resumes(1), JOURS, aude[2:])[0].endswith("de bonnes conditions dans le département.")

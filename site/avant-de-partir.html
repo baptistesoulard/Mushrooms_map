@@ -14,6 +14,7 @@
 </head>
 <body>
 <!-- barre -->
+<a class="evitement" href="#contenu">Aller au contenu</a>
 <header class="barre">
   <a class="marque" href="./" aria-label="Champimétéo, l'accueil"><svg class="marque-logo" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path class="marque-goutte" d="M32 2.5C25 13 11 26 11 40.5C11 52 20.5 61.5 32 61.5C43.5 61.5 53 52 53 40.5C53 26 39 13 32 2.5Z"/><path class="marque-chapeau" d="M15.5 38C15.5 29.5 23 24 32 24C41 24 48.5 29.5 48.5 38C48.5 39.6 47.5 40.4 46 40.4L18 40.4C16.5 40.4 15.5 39.6 15.5 38Z"/><path class="marque-pied" d="M27.2 42.4C24 46.2 22.6 51.6 25.4 55.4C27.4 58.1 36.6 58.1 38.6 55.4C41.4 51.6 40 46.2 36.8 42.4Z"/></svg><span class="marque-nom">Champi<span>météo</span></span></a>
   <nav class="barre-liens" aria-label="Rubriques">
@@ -40,7 +41,7 @@
   </details>
 </header>
 <!-- /barre -->
-<div class="page">
+<main class="page" id="contenu">
   <header class="bandeau">
   <p class="sur-titre">Sécurité et règles</p>
   <h1>Avant de partir</h1>
@@ -50,8 +51,8 @@
 
   <h2>Identifier, toujours</h2>
   <ul>
-    <li>Ne consommez <strong>jamais</strong> un champignon sans identification certaine. Les
-    espèces de la carte ont toutes des sosies toxiques ; la morille est elle-même toxique crue
+    <li>Ne consommez <strong>jamais</strong> un champignon sans identification certaine. Presque
+    toutes les espèces de la carte ont des sosies toxiques ; la morille est elle-même toxique crue
     ou mal cuite, et sa confusion avec la gyromitre peut être mortelle.</li>
     <li>Faites contrôler votre récolte par un pharmacien ou une société mycologique. Une
     application de reconnaissance par photo ne suffit pas.</li>
@@ -81,10 +82,10 @@
   <h2 id="proprietaire">À qui sont les champignons</h2>
   <ul>
     <li>Les champignons appartiennent au propriétaire du terrain, public ou privé. En forêt
-    publique (domaniale ou communale), une cueillette familiale est en général tolérée, dans la
-    limite des règles locales. En forêt privée, il faut l'accord du propriétaire.</li>
-    <li>Ramasser sans autorisation est une contravention en dessous de 10 litres (article
-    R163-5 du Code forestier), un délit au-delà (article L163-11).</li>
+    publique (domaniale ou communale), l'autorisation est présumée jusqu'à 5 litres, sauf règle
+    locale plus stricte. En forêt privée, il faut l'accord du propriétaire.</li>
+    <li>Ramasser sans autorisation est une contravention en dessous de 10 litres, un délit au-delà
+    (articles R163-5 et L163-11 du Code forestier).</li>
     <li>Beaucoup de préfectures limitent la cueillette par un arrêté (quantité par personne et
     par jour, jours autorisés), et des communes ou des propriétaires fixent leurs propres
     règles. Elles changent d'un département à l'autre : renseignez-vous en préfecture, en
@@ -116,7 +117,7 @@
     <li>Coupez ou dévissez sans retourner la litière : le mycélium est l'organisme, le
     champignon n'est que son fruit.</li>
   </ul>
-</div>
+</main>
 <!-- pied -->
 <footer class="pied-site">
   <div class="pied-contenu">

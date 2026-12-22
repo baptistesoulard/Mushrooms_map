@@ -1,4 +1,12 @@
-"""La lettre du jeudi : contenu sur une carte fabriquée, sans réseau."""
+"""La lettre du jeudi : contenu sur une carte fabriquée, envoi sur un service fabriqué, sans réseau."""
+import io
+import json
+import urllib.error
+import uuid
+from datetime import date, datetime, timezone
+
+import pytest
+
 from champi import lettre as L
 
 # Jeudi 24 décembre 2026 : samedi = rang 2, dimanche = rang 3.
@@ -166,10 +174,162 @@ def test_bienvenue_en_saison_mais_calme():
 
 def test_nouveaux():
     """Seulement les contacts pas encore accueillis et arrivés depuis moins de trois jours."""
-    from datetime import datetime, timezone
     maintenant = datetime(2026, 12, 21, 23, 30, tzinfo=timezone.utc)
     contacts = [{"id": 1, "createdAt": "2026-12-21T10:00:00.000+01:00"},
                 {"id": 2, "createdAt": "2026-12-20T10:00:00.000+01:00"},
                 {"id": 3, "createdAt": "2026-11-01T10:00:00.000+01:00"},     # abonné de longue date
                 {"id": 4, "createdAt": "pas une date"}]
     assert [c["id"] for c in L.nouveaux(contacts, {"2"}, maintenant)] == [1]
+
+
+# --- L'envoi : réessayer, retenir, reprendre (2026-12-22) -----------------------------------------
+
+def erreur(code, corps=b"{}"):
+    return urllib.error.HTTPError("https://exemple.invalid", code, "non", {}, io.BytesIO(corps))
+
+
+@pytest.fixture
+def sans_attente(monkeypatch):
+    pauses = []
+    monkeypatch.setattr(L.time, "sleep", pauses.append)
+    return pauses
+
+
+def service(monkeypatch, *reponses):
+    """`urlopen` qui rend ces réponses à tour de rôle (une exception : levée) ; les requêtes reçues."""
+    recues, suite = [], list(reponses)
+
+    def urlopen(req, timeout=None):
+        recues.append(req)
+        r = suite.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return io.BytesIO(json.dumps(r).encode())
+    monkeypatch.setattr(L.urllib.request, "urlopen", urlopen)
+    return recues
+
+
+def test_un_service_muet_est_reessaye(monkeypatch, sans_attente, capsys):
+    """Une panne qui passe se réessaie, à la même adresse et avec le même corps ; un refus, jamais."""
+    recues = service(monkeypatch, erreur(503), TimeoutError(), {"messageId": "1"})
+    L.envoyer("cle", "a@b.fr", {"sujet": "s", "html": "h", "texte": "t"}, ["x@y.fr"], "")
+    assert len(recues) == 3 and len({r.data for r in recues}) == 1
+    assert sans_attente == list(L.ATTENTES[:2])
+    assert uuid.UUID(json.loads(recues[0].data)["headers"]["idempotencyKey"])
+    recues = service(monkeypatch, erreur(400))
+    with pytest.raises(urllib.error.HTTPError):
+        L._appel("smtp/email", "cle", {})
+    assert len(recues) == 1
+    assert "@" not in capsys.readouterr().out                # le journal est public
+
+
+def test_un_doublon_refuse_veut_dire_deja_parti(monkeypatch, sans_attente):
+    """La réponse s'est perdue, l'e-mail non : Brevo reconnaît la clé, et l'envoi compte pour fait."""
+    service(monkeypatch, TimeoutError(), erreur(400, b'{"code": "duplicate_parameter"}'))
+    L.envoyer("cle", "a@b.fr", {"sujet": "s", "html": "h", "texte": "t"}, ["x@y.fr"], "")
+
+
+ABONNES = [{"id": 1, "email": "un@exemple.invalid", "attributes": {"DEPARTEMENT": "74"}},
+           {"id": 2, "email": "deux@exemple.invalid", "attributes": {"DEPARTEMENT": "74", "ESPECE": "cepe"}},
+           {"id": 3, "email": "trois@exemple.invalid", "attributes": {"DEPARTEMENT": "85"}},       # rien ce week-end
+           {"id": 4, "email": "quatre@exemple.invalid", "attributes": {}}]
+
+
+@pytest.fixture
+def jeudi(monkeypatch, tmp_path, sans_attente):
+    """Un jeudi d'envoi dans un dossier vide ; rend la liste des (destinataires, sujet) partis."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("BREVO_CLE", "cle")
+    monkeypatch.setenv("LETTRE_LISTE", "3")
+    monkeypatch.delenv("LETTRE_ESSAI", raising=False)
+    monkeypatch.setattr(L, "jour_de_la_carte", lambda: date(2026, 12, 24))
+    monkeypatch.setattr(L, "heure_de_paris", lambda: 8)
+    monkeypatch.setattr(L, "abonnes", lambda cle, liste: ABONNES)
+    monkeypatch.setattr(L, "lire_site", lambda chemin: CARTE if chemin == "data/carte.json"
+                        else RESUMES[chemin.split("/")[-1].removesuffix(".json")])
+    return []
+
+
+def test_envoi_repris_la_ou_il_s_est_arrete(monkeypatch, jeudi, capsys):
+    """L'envoi casse au deuxième groupe : le premier est retenu, et le départ suivant n'écrit qu'aux autres."""
+    def envoyer(cle, expediteur, courriel, destinataires, desinscription):
+        if panne and destinataires == ["deux@exemple.invalid"]:
+            raise erreur(503)
+        jeudi.append(destinataires)
+    monkeypatch.setattr(L, "envoyer", envoyer)
+    panne = True
+    assert L.main(["envoyer"]) == 1                          # le travail échoue : on le saura
+    assert jeudi == [["un@exemple.invalid"]] and L.retenus(L.SERVIS) == {"1"} and not L.ENVOYEE.exists()
+    panne = False
+    assert L.main(["envoyer"]) == 0
+    assert jeudi == [["un@exemple.invalid"], ["deux@exemple.invalid"]] and L.ENVOYEE.exists()
+    assert L.main(["envoyer"]) == 0                          # tout est parti : plus rien, même vendredi
+    assert len(jeudi) == 2
+    assert "@" not in capsys.readouterr().out
+
+
+def test_un_refus_ne_prive_que_son_groupe(monkeypatch, jeudi):
+    def envoyer(cle, expediteur, courriel, destinataires, desinscription):
+        if destinataires == ["un@exemple.invalid"]:
+            raise erreur(400)
+        jeudi.append(destinataires)
+    monkeypatch.setattr(L, "envoyer", envoyer)
+    assert L.main(["envoyer"]) == 1
+    assert jeudi == [["deux@exemple.invalid"]] and L.retenus(L.SERVIS) == {"2"}
+
+
+def test_rien_ne_part_sans_la_carte_du_jour(monkeypatch, jeudi, sans_attente):
+    """La carte d'hier encore en ligne : on attend un peu, puis le travail échoue sans rien envoyer."""
+    monkeypatch.setattr(L, "jour_de_la_carte", lambda: date(2026, 12, 25))
+    monkeypatch.setattr(L, "envoyer", lambda *a: jeudi.append(a))
+    assert L.main(["envoyer"]) == 1
+    assert not jeudi and sans_attente == list(L.ATTENTES)
+
+
+def test_un_departement_illisible_arrete_l_envoi(monkeypatch, sans_attente):
+    """Un code inconnu est sauté ; une panne ne fait pas partir une lettre à trous."""
+    def lire(chemin):
+        raise erreur(404 if "99" in chemin else 500)
+    monkeypatch.setattr(L, "lire_site", lire)
+    assert L.lire_resumes({"99"}) == {}
+    with pytest.raises(urllib.error.HTTPError):
+        L.lire_resumes({"74"})
+
+
+@pytest.mark.parametrize("jour, attendu", [(23, "non"), (24, "oui"), (25, "oui"), (26, "non")])
+def test_jeudi_et_vendredi_en_rattrapage(monkeypatch, jeudi, capsys, jour, attendu):
+    monkeypatch.setattr(L, "jour_de_la_carte", lambda: date(2026, 12, jour))
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    L.main(["quand"])
+    sortie = capsys.readouterr().out
+    assert f"a_faire={attendu}\n" in sortie and "semaine=2026-S52" in sortie
+
+
+@pytest.mark.parametrize("heure, attendu", [(1, "non"), (6, "non"), (7, "oui"), (21, "oui"), (22, "non")])
+def test_jamais_la_nuit(monkeypatch, jeudi, capsys, heure, attendu):
+    """La carte sort souvent entre minuit et 5 h : la lettre attend le matin, un passage suivant l'envoie."""
+    monkeypatch.setattr(L, "heure_de_paris", lambda: heure)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    L.main(["quand"])
+    assert f"a_faire={attendu}\n" in capsys.readouterr().out
+    if attendu == "non":
+        monkeypatch.setattr(L, "abonnes", lambda *a: pytest.fail("aucune lettre de bienvenue la nuit"))
+        assert L.main(["bienvenue"]) == 0
+
+
+def test_bienvenue_retenue_groupe_par_groupe(monkeypatch, jeudi):
+    """Les nouveaux abonnés servis sont retenus un groupe après l'autre : la nuit suivante ne reprend que les autres."""
+    maintenant = datetime.now(timezone.utc).isoformat()
+    monkeypatch.setattr(L, "abonnes", lambda cle, liste: [dict(a, createdAt=maintenant) for a in ABONNES])
+    monkeypatch.setattr(L, "bienvenue", lambda deps, espece, *a: {"sujet": "s", "html": "h", "texte": "t"})
+
+    def envoyer(cle, expediteur, courriel, destinataires, desinscription):
+        if panne and destinataires == ["trois@exemple.invalid"]:
+            raise erreur(503)
+        jeudi.extend(destinataires)
+    monkeypatch.setattr(L, "envoyer", envoyer)
+    panne = True
+    assert L.main(["bienvenue"]) == 1 and L.retenus(L.ACCUEILLIS) == {"1", "2"}
+    panne = False
+    assert L.main(["bienvenue"]) == 0 and L.retenus(L.ACCUEILLIS) == {"1", "2", "3"}
+    assert jeudi == ["un@exemple.invalid", "deux@exemple.invalid", "trois@exemple.invalid"]

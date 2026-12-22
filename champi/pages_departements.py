@@ -14,13 +14,13 @@ from pathlib import Path
 import json
 import re
 
-from . import especes as E
-from .modele import dates_saison, plancher_altitude, prochaines_saisons
+from .forets import STATUTS
+from .modele import prochaines_saisons
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
-from .pages import (JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
-                    chemin_espece, cle_departement, renvoi, slug,
-                    dans, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
+from .pages import (COIN, JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
+                    chemin_espece, cle_departement, lien_carte, renvoi, slug,
+                    dans, date_courte, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, surface_bonne, tete)
 from .redaction import NBSP, NIVEAUX, altitude, nombre
 
@@ -32,9 +32,9 @@ def _niveau(resumes: dict, code: str, k: int) -> int | None:
     return jours[k]["niveau"] if k < len(jours) else None
 
 
-def synthese(especes: list[dict], resumes: dict, jours: list[date]) -> list[str]:
-    """Les phrases de tête : ce qui est bon aujourd'hui, ce qui le devient dans la semaine, ce
-    qui est hors saison toute la semaine."""
+def synthese(especes: list[dict], resumes: dict, jours: list[date], forets: list[dict] | None = None) -> list[str]:
+    """Les phrases de tête : ce qui est bon aujourd'hui (à défaut, les forêts publiques mieux placées que
+    leur département), ce qui le devient dans la semaine, ce qui est hors saison toute la semaine."""
     n = len(jours)
     bon = [x for x in especes if _niveau(resumes, x["code"], 0) == 4]
     endroits = [x for x in especes if _niveau(resumes, x["code"], 0) == 3]
@@ -44,6 +44,11 @@ def synthese(especes: list[dict], resumes: dict, jours: list[date]) -> list[str]
     elif endroits:
         phrases.append("Aujourd'hui, bonnes conditions par endroits pour "
                        f"{enumerer([article(x['de']) for x in endroits])}.")
+    elif (devant := forets_devant(forets, especes, resumes)):
+        f, x, n_f = devant[0]
+        qui = f"{len(devant)} forêts publiques font mieux, d'abord" if len(devant) > 1 else "une forêt publique fait mieux :"
+        phrases.append(f"Aujourd'hui, aucune espèce n'a de bonnes conditions à l'échelle du département, mais {qui} "
+                       f"{_avec_article(f['nom'])} ({x['nom'].lower()}, {NIVEAUX_COURTS[n_f]}).")
     else:
         phrases.append("Aujourd'hui, aucune espèce n'a de bonnes conditions dans le département.")
     plus_tard = []
@@ -94,7 +99,8 @@ def _majuscule(t: str) -> str:
     return t[:1].upper() + t[1:]
 
 
-def chiffres(especes: list[dict], resumes: dict, jours: list[date]) -> list[tuple[str, str, str]]:
+def chiffres(especes: list[dict], resumes: dict, jours: list[date],
+             forets: list[dict] | None = None) -> list[tuple[str, str, str]]:
     """Les chiffres de tête, (titre, valeur, précision) : l'espèce la mieux placée aujourd'hui, la
     part de forêt aux bonnes conditions, le meilleur jour de la semaine, et ce qui est habituel à
     cette date (en France, `climatologie`)."""
@@ -110,9 +116,13 @@ def chiffres(especes: list[dict], resumes: dict, jours: list[date]) -> list[tupl
             lieu = "prés" if x.get("milieu") == "pre" else "forêt"
             sortie.append((f"{_majuscule(lieu)} aux bonnes conditions", pct(r0["part_bon"]),
                            f"des {nombre(r0['km2'])}{NBSP}km² de {lieu}, pour {article(x['de'])}"))
+    elif n == 0:
+        sortie.append(("Aujourd'hui", "Hors saison", "pour toutes les espèces suivies"))
     else:
-        sortie.append(("Aujourd'hui", "Hors saison" if n == 0 else "Rien de favorable",
-                       "pour toutes les espèces suivies" if n == 0 else "aucune espèce au-dessus de « défavorable »"))
+        d = len(forets_devant(forets, especes, resumes))
+        sortie.append(("Aujourd'hui", "Rien de favorable",
+                       f"à l'échelle du département ; {f'{d} forêts publiques font' if d > 1 else 'une forêt publique fait'} mieux"
+                       if d else "aucune espèce au-dessus de « défavorable »"))
     y, k = meilleur_moment(especes, resumes, len(jours))
     ny = resumes[y["code"]][k]["niveau"] if y else 0
     if ny >= 2:
@@ -134,8 +144,8 @@ def _avec_article(nom: str) -> str:
     """« Forêt domaniale de Mervent » au milieu d'une phrase : « la forêt domaniale de Mervent »."""
     if nom.startswith("Forêt"):
         return "la f" + nom[1:]
-    if nom.startswith("Bois "):
-        return "le b" + nom[1:]
+    if nom.startswith(("Bois ", "Domaine ", "Massif ")):
+        return "le " + nom[0].lower() + nom[1:]
     return nom
 
 
@@ -147,11 +157,65 @@ def _statut(f: dict) -> str:
     return "" if re.search(r"communale|départementale|sectionale|indivise|régionale|syndicale", nom) else "publique"
 
 
-def nom_court(nom: str) -> str:
-    """« Forêt domaniale des Pays de Monts » → « des Pays de Monts » (pour « les forêts de Mervent,
-    des Pays de Monts… ») ; un nom sans « Forêt … de » reste entier."""
-    m = re.match(r"^(?:Forêt|Bois)(?: [a-zéèê]+)? ((?:de la |de l'|des |du |de |d')\S.*)$", nom)
-    return m.group(1) if m else nom
+def nom_court(nom: str) -> str | None:
+    """« Forêt domaniale des Pays de Monts » → « des Pays de Monts » (pour « Forêts de Mervent, des Pays
+    de Monts… »), sans numéro de partie (« de Hanau 3 ») ; None sans « Forêt … de » (« Domaine de Chambord »)."""
+    m = re.match(rf"^(?:Forêt|Bois)(?: (?:{STATUTS}))* ((?:de |du |des |d').+?)(?: ?\d+)?$", nom)
+    return m.group(1) if m else None
+
+
+# --- Ce que Google affiche : le titre et la description ------------------------------------
+
+TITRE_MAX, DESCRIPTION_MAX = 60, 160      # caractères ; au-delà, il coupe
+
+
+def titre_page(code: str, nom: str) -> str:
+    """La recherche telle qu'on la tape, « cette semaine » si la place y est ; pour les plus longs noms,
+    sans préposition."""
+    lieu = dans(code, nom)
+    variantes = [f"Où trouver des champignons {lieu} ({code}) cette semaine",
+                 f"Où trouver des champignons {lieu} ({code})", f"Où trouver des champignons : {nom} ({code})"]
+    return next((t for t in variantes if len(t) <= TITRE_MAX), variantes[-1])
+
+
+def description_page(lieu: str, especes: list[dict], resumes: dict, jours: list[date], forets: list[dict],
+                     prochaines: list[tuple[dict, date]]) -> str:
+    """La réponse du jour, DATÉE (Google garde parfois une description des semaines : sans date, elle
+    mentirait), puis les plus grandes forêts publiques, ce que l'on tape aussi (« forêt de Mervent
+    champignons »), ou les seules bien placées quand le département ne l'est pas. Le plus d'espèces et de
+    forêts qui tient en `DESCRIPTION_MAX` caractères."""
+    le = f"Le {date_courte(f'{jours[0]:%m-%d}')} {lieu} : "
+    par_niveau = {n: [article(x["de"]) for x in especes if _niveau(resumes, x["code"], 0) == n] for n in (4, 3, 2)}
+    niveau = next((n for n in (4, 3, 2) if par_niveau[n]), None)
+    devant = forets_devant(forets, especes, resumes) if niveau is None else []
+    niveau_devant = devant[0][2] if devant else 0
+    devant = [f for f, _, n in devant if n >= min(3, niveau_devant)]
+    noms = list(dict.fromkeys(c for f in devant or sorted(forets, key=lambda f: -f["ha"]) if (c := nom_court(f["nom"]))))
+
+    def reponse(n_especes: int, n_forets: int) -> str:
+        cites, plusieurs = noms[:n_forets], "s" if len(noms[:n_forets]) > 1 else ""
+        if devant:
+            quoi = "bonnes conditions" if niveau_devant >= 3 else "pousse possible"
+            if len(devant) == 1:
+                return f"{quoi} dans {f'la forêt {cites[0]}' if cites else 'une forêt publique'}."
+            dont = "dont " if len(cites) < len(devant) else ""
+            return (f"{quoi} dans {len(devant)} forêts publiques"
+                    + (f", {dont}celle{plusieurs} {enumerer(cites)}." if cites else "."))
+        ou = f" Forêt{plusieurs} {enumerer(cites)}{'…' if len(noms) > n_forets else '.'}" if cites else ""
+        if niveau is None:
+            avenir = [f"{article(x['de'])} {vers_date(d)}" for x, d in prochaines[:n_especes]]
+            return "rien de favorable." + (f" Prochaine pleine saison : {enumerer(avenir)}." if avenir else "") + ou
+        liste, reste = par_niveau[niveau][:n_especes], len(par_niveau[niveau]) - n_especes
+        if reste > 0:
+            liste.append(f"{reste} autre{'s' if reste > 1 else ''} espèce{'s' if reste > 1 else ''}")
+        quoi = {4: "conditions favorables pour", 3: "conditions favorables par endroits pour", 2: "pousse possible pour"}
+        return f"{quoi[niveau]} {enumerer(liste)}." + ou
+
+    for combien in ((3, 3), (2, 3), (3, 2), (2, 2), (1, 3), (1, 2), (2, 1), (1, 1), (2, 0), (1, 0)):
+        texte = f"{le}{reponse(*combien)} Mis à jour chaque matin."
+        if len(texte) <= DESCRIPTION_MAX:
+            break
+    return texte
 
 
 def classer_forets(forets: list[dict], especes: list[dict]) -> list[tuple[dict, dict | None, int]]:
@@ -170,17 +234,27 @@ def classer_forets(forets: list[dict], especes: list[dict]) -> list[tuple[dict, 
     return sortie
 
 
+def forets_devant(forets: list[dict] | None, especes: list[dict], resumes: dict) -> list[tuple[dict, dict, int]]:
+    """Les forêts publiques mieux placées que leur département, quand il n'a pas de bonnes conditions : un
+    verdict d'ensemble dilue quelques forêts bien arrosées. Sans elles, la page disait « rien de
+    favorable » en tête et « favorable » plus bas (l'Aude, 2026-12-22)."""
+    ensemble = max((_niveau(resumes, x["code"], 0) or 0 for x in especes), default=0)
+    if ensemble >= 3:
+        return []
+    return [(f, x, n) for f, x, n in classer_forets(forets or [], especes) if x and n >= max(2, ensemble + 1)]
+
+
 def section_forets(forets: list[dict], especes: list[dict], jours: list[date], lieu: str) -> list[str]:
     """« Où chercher : les forêts publiques » : un tableau des plus grandes forêts publiques du
     département, chacune avec son espèce la mieux placée aujourd'hui et son meilleur jour."""
     classees = classer_forets(forets, especes)[:FORETS_MAX]
     if not classees:
         return []
-    lignes = [f"  <h2>Où chercher {e(lieu)} : les forêts publiques</h2>",
+    lignes = [f'  <h2 id="forets">Où chercher {e(lieu)} : les forêts publiques</h2>',
               f"  <p>Les {len(classees)} forêts publiques les mieux placées aujourd'hui parmi celles de plus de "
-              "100 ha (domaniales, communales, départementales), où une cueillette familiale est en général "
-              "tolérée, dans la limite des règles locales. Chaque forêt est jugée sur l'ensemble de ses bois, "
-              "hors zones protégées.</p>",
+              "100 ha (domaniales, communales, départementales), où l'on peut ramasser jusqu'à 5 litres, sauf "
+              "règle locale plus stricte. Chaque forêt est jugée sur l'ensemble de ses bois, hors zones "
+              "protégées.</p>",
               '  <div class="tableau"><table class="forets">',
               "  <thead><tr><th scope=\"col\">Forêt</th><th scope=\"col\">Aujourd'hui</th>"
               "<th scope=\"col\">Meilleur jour</th></tr></thead>",
@@ -250,10 +324,10 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
     r0 = resumes[x["code"]][0] if x else None
     y, k = meilleur_moment(especes, resumes, len(jours))
     sortie = [(f"Y a-t-il des champignons en ce moment {lieu} ?",
-               f"{' '.join(synthese(especes, resumes, jours))} Calculé le {instant_paris(genere_le)}.")]
+               f"{' '.join(synthese(especes, resumes, jours, forets))} Calculé le {instant_paris(genere_le)}.")]
 
-    carte = ("Sur la carte, le filtre « Forêts publiques seulement » garde les forêts où une cueillette "
-             "familiale est en général tolérée.")
+    carte = ("Sur la carte, le filtre « Forêts publiques seulement » garde les forêts où l'on peut ramasser sans "
+             "demander l'accord d'un propriétaire.")
     bonnes = [(f, z, n) for f, z, n in classer_forets(forets or [], especes) if n >= 2][:3]
     if bonnes:
         carte = ("Parmi les forêts publiques, les mieux placées aujourd'hui sont "
@@ -275,8 +349,9 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
         if y and resumes[y["code"]][k]["niveau"] >= 2:
             quand = (f" Le meilleur moment de la semaine : {date_longue(jours[k])}, pour {article(y['de'])} "
                      f"({NIVEAUX_COURTS[resumes[y['code']][k]['niveau']]}).")
-        sortie.append((f"Où chercher des champignons {lieu} ?",
-                       f"Aucune espèce n'a de bonnes conditions aujourd'hui {lieu}.{quand} {carte}"))
+        rien = ("À l'échelle du département, aucune espèce n'a de bonnes conditions aujourd'hui."
+                if forets_devant(forets, especes, resumes) else f"Aucune espèce n'a de bonnes conditions aujourd'hui {lieu}.")
+        sortie.append((f"Où chercher des champignons {lieu} ?", f"{rien}{quand} {carte}"))
 
     semaine = []
     for z in especes:
@@ -288,6 +363,10 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
         reponse = f"Cette semaine, les conditions sont bonnes au moins par endroits pour {enumerer(semaine)}."
     elif any(j["niveau"] > 0 for z in especes for j in (resumes.get(z["code"]) or [])[:len(jours)]):
         reponse = "Aucune espèce suivie n'atteint de bonnes conditions cette semaine."
+        if (devant := forets_devant(forets, especes, resumes)):
+            pour = enumerer(list(dict.fromkeys(article(z["de"]) for _, z, _ in devant)))
+            reponse = ("À l'échelle du département, aucune espèce suivie n'atteint de bonnes conditions cette semaine ; "
+                       f"dans quelques forêts publiques, elles sont meilleures pour {pour}.")
     else:
         reponse = "Toutes les espèces suivies sont hors saison cette semaine."
     sortie.append((f"Quels champignons chercher {lieu} cette semaine ?", reponse))
@@ -297,10 +376,10 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
                        " ".join(f"{_majuscule(article(x['de']))} : {t}" for x, t in sx) + " " + RAPPEL_SOSIES))
 
     sortie.append((f"A-t-on le droit de ramasser des champignons {lieu} ?",
-                   "Les champignons appartiennent au propriétaire du terrain : en forêt publique, une cueillette "
-                   "familiale est en général tolérée ; en forêt privée, il faut son accord. Sans autorisation, "
-                   "c'est une contravention sous 10 litres, un délit au-delà. Beaucoup de préfectures limitent la "
-                   "cueillette par arrêté : renseignez-vous en mairie ou auprès de l'ONF."))
+                   f"Oui en forêt publique, jusqu'à 5{NBSP}litres, sauf règle locale plus stricte (article R163-5 du Code "
+                   "forestier) ; en forêt privée, il faut l'accord du propriétaire. Sans autorisation, c'est une "
+                   f"contravention sous 10{NBSP}litres, un délit au-delà. Beaucoup de préfectures limitent la cueillette "
+                   "par arrêté : renseignez-vous en mairie ou auprès de l'ONF."))
     return sortie
 
 
@@ -314,38 +393,33 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     lieu = dans(code, nom)
     chemin = chemin_departement(code, nom)
     R = "../../"                                   # la page est dans departements/<nom>/
-    carte = f"{R}carte/?departement={code}"
-    titre = f"Où trouver des champignons {lieu} ({code}) cette semaine"
+    carte = lien_carte(R, code)
+    titre = titre_page(code, nom)
     grandes = sorted(forets or [], key=lambda f: -f["ha"])
-    if grandes:     # les plus grandes forêts publiques : ce que l'on tape (« forêt de Mervent champignons »)
-        quoi = "les forêts " + enumerer([nom_court(f["nom"]) for f in grandes[:3]]) + ("…" if len(grandes) > 3 else "")
-        description = (f"Où chercher les champignons {lieu} : {quoi}, jour par jour, d'après la pluie, "
-                       "le sol et la saison. Mis à jour chaque matin.")
-    else:
-        description = (f"Où chercher les champignons {lieu} : jour par jour, les communes les mieux placées, "
-                       "d'après la pluie, le sol et la saison. Mis à jour chaque matin.")
+    prochaines = prochaines_saisons(dep, especes, resumes, jours)
+    description = description_page(lieu, especes, resumes, jours, grandes, prochaines)
     qr = questions(dep, especes, resumes, jours, genere_le, forets)
     web = page_web(titre, chemin, genere_le, description)
     if grandes:
         web["mentions"] = [{"@type": "Place", "name": f["nom"]} for f in grandes[:FORETS_MAX]]
     haut = tete(titre, description, R, chemin, image=image_partage(code, genere_le),
                 ld=[web, fil_ariane([("./", NOM), (f"{DOSSIER}/", "Départements"), (chemin, nom)]), faq(qr)])
-    phrases = synthese(especes, resumes, jours)
-    prochaines = prochaines_saisons(dep, especes, resumes, jours)
+    phrases = synthese(especes, resumes, jours, forets)
+    voir = ' <a href="#forets">Les voir</a>.' if len(forets_devant(forets, especes, resumes)) > 1 else ""
     rien_aujourdhui = all(_niveau(resumes, x["code"], 0) in (0, 1, None) for x in especes)
     a_venir = []
     if prochaines and rien_aujourdhui:
-        typique = f"{carte}&amp;espece={prochaines[0][0]['code']}"
+        typique = lien_carte(R, code, prochaines[0][0]["code"])
         a_venir = [f'  <p>{e(phrase_prochaines(prochaines))} <a href="{typique}">La saison typique {e(prochaines[0][0]["de"])} sur la carte</a>.</p>']
     lignes = bandeau(
         f"La champimétéo du jour · département {code}", f"Où trouver des champignons {e(lieu)} cette semaine",
         [f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
-         f'  <p class="en-bref">{e(phrases[0])}</p>']
+         f'  <p class="en-bref">{e(phrases[0])}{voir}</p>']
         # Les espèces hors saison : en bas de page, avec celles qui n'ont aucun jour favorable.
         + [f"  <p>{e(p)}</p>" for p in phrases[1:] if not p.startswith("Hors saison")] + a_venir
         + [f'  <p class="actions"><a class="bouton principal" href="{carte}">Voir sur la carte</a>{PARTAGER}</p>'],
         fil=f'<p class="fil"><a href="../">Départements</a> › {e(nom)}</p>')
-    if (cles := chiffres(especes, resumes, jours)):
+    if (cles := chiffres(especes, resumes, jours, forets)):
         lignes.append('  <div class="chiffres">' + "".join(
             f'<div class="chiffre"><span>{e(t)}</span><strong>{e(v)}</strong><span>{e(p)}</span></div>'
             for t, v, p in cles) + "</div>")
@@ -360,14 +434,13 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
             r = jours_x[k] if k < len(jours_x) else None
             n = r["niveau"] if r else None
             texte = f"{x['nom']}, {date_longue(d)} : {r['verdict'].lower() if r else 'rien de calculé ici'}"
-            lien = f"{carte}&amp;espece={x['code']}&amp;jour={d.isoformat()}"
-            # nofollow : ces adresses de la carte changent chaque jour, la carte a une seule adresse canonique.
+            lien = lien_carte(R, code, x["code"], d.isoformat())
             cases.append(f'<td><a class="niveau n{"x" if n is None else n}" href="{lien}" title="{e(texte)}" '
-                         f'aria-label="{e(texte)}" rel="nofollow">{"–" if n == 0 else ""}</a></td>')
+                         f'aria-label="{e(texte)}">{"–" if n == 0 else ""}</a></td>')
         corps.append(f'<tr><th scope="row">{e(x["nom"])}</th>{"".join(cases)}</tr>')
     lignes += ["  <h2>La semaine, espèce par espèce</h2>",
                '  <div class="tableau-semaine"><table class="semaine">',
-               f"  <thead><tr><th></th>{colonnes}</tr></thead>",
+               f"  <thead><tr>{COIN}{colonnes}</tr></thead>",
                f"  <tbody>{''.join(corps)}</tbody>",
                "  </table></div>", LEGENDE.rstrip("\n"),
                '  <p class="muet">Un clic ouvre ce jour sur la carte.</p>']
@@ -535,7 +608,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                    '  <div id="classement-deps">']
         lignes += _classement(defaut, nat[defaut["code"]][0], {d["code"]: d["nom"] for d in par_numero})
         lignes += ["  </div>",
-                   '  <p class="muet">Survolez un département pour son verdict ; un clic ouvre sa semaine.</p>',
+                   '  <p class="muet au-survol">Au survol, le verdict de chaque département.</p>',
                    "  </div>",
                    "  </div>",
                    f'  <script type="application/json" id="niveaux-deps">{json.dumps(donnees, ensure_ascii=False)}</script>']

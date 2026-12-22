@@ -24,6 +24,7 @@
 </head>
 <body class="page-carte">
 <!-- barre -->
+<a class="evitement" href="carte/#panneau">Aller au contenu</a>
 <header class="barre">
   <a class="marque" href="./" aria-label="Champimétéo, l'accueil"><svg class="marque-logo" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path class="marque-goutte" d="M32 2.5C25 13 11 26 11 40.5C11 52 20.5 61.5 32 61.5C43.5 61.5 53 52 53 40.5C53 26 39 13 32 2.5Z"/><path class="marque-chapeau" d="M15.5 38C15.5 29.5 23 24 32 24C41 24 48.5 29.5 48.5 38C48.5 39.6 47.5 40.4 46 40.4L18 40.4C16.5 40.4 15.5 39.6 15.5 38Z"/><path class="marque-pied" d="M27.2 42.4C24 46.2 22.6 51.6 25.4 55.4C27.4 58.1 36.6 58.1 38.6 55.4C41.4 51.6 40 46.2 36.8 42.4Z"/></svg><span class="marque-nom">Champi<span>météo</span></span></a>
   <nav class="barre-liens" aria-label="Rubriques">
@@ -68,7 +69,8 @@
     <button type="button" class="choix-espece-bouton" id="choix-espece-bouton" aria-haspopup="dialog"
       aria-controls="dialogue-especes">
       <img class="icone" id="choix-espece-icone" src="img/especes/cepe.svg" alt="" width="40" height="40">
-      <span class="choix-espece-texte"><span class="muet">Espèce</span><strong id="choix-espece-nom">…</strong></span>
+      <span class="choix-espece-texte"><span class="muet" id="choix-espece-ou">Espèce</span><strong><span
+        class="lecteur">Espèce : </span><span id="choix-espece-nom">…</span></strong></span>
       <span class="niv" id="choix-espece-niv"></span>
       <span class="chevron" aria-hidden="true">▾</span>
     </button>
@@ -90,7 +92,7 @@
 
     <section class="onglet" role="tabpanel" id="onglet-ici" aria-labelledby="tab-ici">
       <div class="section ici">
-        <h3>Que chercher ici ?</h3>
+        <h2>Que chercher ici ?</h2>
         <ol class="communes" id="ici"></ol>
         <p class="muet" id="ici-texte"></p>
       </div>
@@ -101,7 +103,7 @@
         <select id="classe-min"></select>
       </label>
       <div class="section">
-        <h3>Légende</h3>
+        <h2>Légende</h2>
         <div class="legende" id="legende"></div>
       </div>
     </section>
@@ -119,31 +121,34 @@
         <div id="verdict-texte"></div>
       </div>
 
-      <div class="section">
-        <h3>La semaine, espèce par espèce</h3>
-        <div class="tableau-semaine"><table class="semaine" id="semaine"></table></div>
-        <div class="legende-semaine">
-          <span><span class="pastille n4"></span>favorable</span>
-          <span><span class="pastille n3"></span>par endroits</span>
-          <span><span class="pastille n2"></span>possible</span>
-          <span><span class="pastille vide"></span>défavorable</span>
-          <span>– hors saison</span>
+      <!-- Rien tant qu'aucun département n'est choisi (carte.js, verdict). -->
+      <div id="du-departement" hidden>
+        <div class="section">
+          <h3>La semaine, espèce par espèce</h3>
+          <div class="tableau-semaine"><table class="semaine" id="semaine"></table></div>
+          <div class="legende-semaine">
+            <span><span class="pastille n4"></span>favorable</span>
+            <span><span class="pastille n3"></span>par endroits</span>
+            <span><span class="pastille n2"></span>possible</span>
+            <span><span class="pastille vide"></span>défavorable</span>
+            <span>– hors saison</span>
+          </div>
+          <p class="muet">Espèces des prés soulignées en tirets. Un clic affiche ce jour sur la carte.</p>
+          <p id="lien-departement"></p>
+          <div class="sortie" id="sortie" hidden></div>
         </div>
-        <p class="muet">Espèces des prés soulignées en tirets. Un clic affiche ce jour sur la carte.</p>
-        <p id="lien-departement"></p>
-        <div class="sortie" id="sortie" hidden></div>
-      </div>
 
-      <div class="section">
-        <h3>Par altitude</h3>
-        <div class="tranches" id="tranches"></div>
-        <p class="muet">Indice moyen par tranche de 200 m.</p>
-      </div>
+        <div class="section">
+          <h3>Par altitude</h3>
+          <div class="tranches" id="tranches"></div>
+          <p class="muet">Indice moyen par tranche de 200 m.</p>
+        </div>
 
-      <div class="section">
-        <h3>Communes les mieux placées</h3>
-        <ul class="communes" id="communes"></ul>
-        <p class="muet">Un clic centre la carte sur la commune.</p>
+        <div class="section">
+          <h3>Communes les mieux placées</h3>
+          <ul class="communes" id="communes"></ul>
+          <p class="muet">Un clic centre la carte sur la commune.</p>
+        </div>
       </div>
 
       <div class="section">
@@ -159,7 +164,7 @@
 
     <section class="onglet" role="tabpanel" id="onglet-outils" aria-labelledby="tab-outils" hidden>
       <div class="section fine" id="fine" hidden>
-        <h3>Carte fine (cases de 50 m)</h3>
+        <h2>Carte fine (cases de 50 m)</h2>
         <p class="muet" id="fine-etat"></p>
         <form id="fine-form">
           <label class="mot-de-passe"><span>Mot de passe</span>
@@ -175,7 +180,7 @@
       </div>
 
       <details class="section explorer" id="explorer">
-        <summary><h3>Explorer les forêts</h3></summary>
+        <summary><h2>Explorer les forêts</h2></summary>
         <p class="muet">Les forêts selon vos critères, sans météo ni saison.</p>
 
         <label class="case"><input type="checkbox" id="explorer-actif"> Afficher ces forêts

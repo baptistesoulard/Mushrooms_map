@@ -33,6 +33,20 @@ def test_page_complete(page):
     assert re.search(r"<title>[^<]{5,}</title>", html)
     assert re.search(r'<meta name="description" content="[^"]{60,}"', html)
     assert 'name="viewport"' in html
+    assert len(re.findall(r"<main\b", html)) == html.count("</main>") == 1
+
+
+@pytest.mark.parametrize("page", PAGES, ids=nom)
+def test_aller_au_contenu(page):
+    """Le premier lien saute la barre, vers une ancre de la page. Il part de `<base>` comme les autres : sur la
+    carte, « #panneau » tout court mènerait à l'accueil. La page 404, servie à toute adresse, s'en passe."""
+    html = page.read_text(encoding="utf-8")
+    saut = re.search(r'<a class="evitement" href="([^"#]*)#([^"]+)">', html)
+    if nom(page) == "404.html":
+        assert not saut
+        return
+    base = '<base href="../">' in html
+    assert saut and saut.group(1) == ("carte/" if base else "") and f'id="{saut.group(2)}"' in html
 
 
 @pytest.mark.parametrize("page", PAGES, ids=nom)
@@ -67,6 +81,18 @@ def test_stockage_navigateur_declare():
     assert cles, "la clé de l'espèce mémorisée a disparu ?"
     for c in cles:
         assert c in mentions
+
+
+def test_gestes_comptes_declares():
+    """Chaque geste envoyé au compteur (`evenement`) est dit dans les mentions, en français."""
+    dits = {"espece-": "l'espèce choisie", "saison-typique": "un mois de la saison typique",
+            "carte-fine-par-lien": "par un lien", "carte-fine-par-mot-de-passe": "par le mot de passe",
+            "lien-acces-envoye": "l'envoi de son lien d'accès", "lettre-inscription": "une inscription à la lettre",
+            "sortie-": "« Panier » ou « Bredouille »"}
+    js = "\n".join(p.read_text(encoding="utf-8") for p in SITE.glob("*.js"))
+    mentions = " ".join((SITE / "a-propos.html").read_text(encoding="utf-8").split())
+    for geste in set(re.findall(r"evenement\([\"`]([a-z-]+)", js)):
+        assert dits[geste] in mentions, geste
 
 
 def test_l_appli_hors_ligne_garde_tous_les_scripts():
@@ -110,7 +136,7 @@ def test_indexation_suit_indexer(page):
 
 def test_plan_du_site(tmp_path):
     """Le plan du site : les pages du matin datées du jour, les pages écrites à la main sans date,
-    jamais la 404 ; robots.txt écarte les couches d'habitat."""
+    jamais la 404 ; robots.txt écarte les couches d'habitat et les adresses de la carte en « ? »."""
     from datetime import date
     from champi import pages as P
     if not P.INDEXER:
@@ -120,7 +146,20 @@ def test_plan_du_site(tmp_path):
     assert f"<url><loc>{P.ADRESSE}departements/85.html</loc><lastmod>2026-11-07</lastmod></url>" in plan
     assert f"<url><loc>{P.ADRESSE}carte/</loc></url>" in plan and f"{P.ADRESSE}methode.html" in plan
     assert "404" not in plan and plan.count("<url>") == 2 + len(P.STATIQUES) - 1
-    assert "Disallow: /habitat/" in (tmp_path / "robots.txt").read_text(encoding="utf-8")
+    robots = (tmp_path / "robots.txt").read_text(encoding="utf-8").splitlines()
+    assert robots[:3] == ["User-agent: *", "Disallow: /habitat/", "Disallow: /carte/?"]
+
+
+def test_liens_vers_la_carte():
+    """Les choix d'un lien vers la carte sont derrière un « # », et la carte les lit, comme les anciens
+    en « ? » (liens déjà partagés) ; `pages.js` fabrique les mêmes."""
+    from champi import pages as P
+    assert P.lien_carte() == "carte/" and P.lien_carte("../", espece="cepe") == "../carte/#espece=cepe"
+    assert P.lien_carte("../../", "2A", "cepe", "2026-12-24") == \
+        "../../carte/#departement=2A&amp;espece=cepe&amp;jour=2026-12-24"
+    carte = (SITE / "carte.js").read_text(encoding="utf-8")
+    assert "new URLSearchParams([lien.reste, location.search.slice(1)]" in carte and '"hashchange"' in carte
+    assert not re.search(r"carte/\?\w", "".join(p.read_text(encoding="utf-8") for p in SITE.glob("*.js")))
 
 
 def test_classes_de_couleur_alignees_sur_le_modele():
@@ -128,6 +167,33 @@ def test_classes_de_couleur_alignees_sur_le_modele():
     from champi.modele import CLASSES
     css = (SITE / "style.css").read_text(encoding="utf-8")
     assert len(set(re.findall(r"--classe-(\d):", css))) == len(CLASSES) - 1
+
+
+def test_la_carte_n_invente_rien():
+    """Sans lien, choix gardé ni position, aucun département : jusqu'au 2026-12-22 un nouveau visiteur
+    lisait les verdicts de la Haute-Savoie sans qu'on le lui dise. Et des données qui n'arrivent pas se
+    disent sur la carte, sans laisser les couleurs du choix d'avant."""
+    js = (SITE / "carte.js").read_text(encoding="utf-8")
+    assert "departement: depDemande ?? (deps[memoDep]?.centre ? memoDep : null)," in js and '"74"' not in js
+    assert '<div id="du-departement" hidden>' in (SITE / "carte" / "index.html").read_text(encoding="utf-8")
+    assert "if (!a) bandeau(true);" in js and 'document.body.classList.add("en-panne")' in js
+
+
+def test_verdicts_aux_memes_couleurs_sur_la_carte():
+    """Un carré de la vue France a la couleur de sa légende et des pages (jetons de style.css, comme
+    partage.NIVEAUX_COULEURS) : hors saison et défavorable y étaient inversés (2026-12-22)."""
+    js = (SITE / "carte.js").read_text(encoding="utf-8")
+    assert 'niveaux: [hex("--niveau-0"), hex("--niveau-1"), ...classes.slice(2, 5)]' in js
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    for n, jeton in enumerate(["niveau-0", "niveau-1", "classe-2", "classe-3", "classe-4"]):
+        assert re.search(rf"^\.[^{{}}]*, \.pastille\.n{n} \{{[^}}]*background: var\(--{jeton}\); }}", css, re.M), n
+
+
+def test_un_element_cache_reste_cache():
+    """`hidden` cède devant tout `display` d'une classe : une règle générale, avant les autres, le
+    rétablit (la liste « Mois » de la carte s'affichait vide, 2026-12-22)."""
+    css = (SITE / "style.css").read_text(encoding="utf-8")
+    assert "\n[hidden] { display: none !important; }" in css
 
 
 def test_barre_des_pages_ecrites_a_la_main_a_jour():

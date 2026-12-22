@@ -17,12 +17,12 @@ from pathlib import Path
 
 from .carte_departements import cadre_une, charger as charger_contours
 from .config import PAS_FIN
-from .pages import (JOURS_COURTS, NIVEAUX_COURTS, classe_jour, NOM, PARTAGER, article, calcule_pour, chemin_mois, cle_departement,
+from .pages import (COIN, JOURS_COURTS, NIVEAUX_COURTS, classe_jour, NOM, PARTAGER, article, calcule_pour, chemin_mois, cle_departement,
                     de_mois,
                     date_courte, date_longue, departements_de, e, enumerer, habituel, icone, image_partage,
                     instant_paris,
                     meilleur_niveau, national, ordre_saison, page_web, pct, pied, site_web, tete,
-                    fil_ariane, chemin_departement, chemin_espece, bandeau, formulaire_lettre)
+                    fil_ariane, chemin_departement, chemin_espece, bandeau, formulaire_lettre, lien_carte)
 from .partage import LARGEUR_UNE
 from .photos import charger as charger_photos
 from .redaction import NBSP, NIVEAUX, nombre
@@ -35,7 +35,8 @@ RENVOI = """
     var l = location, appli = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
     if (/[?&](departement|espece|jour)=/.test(l.search) || /(^#|&)(depot|jeton|fine)=/.test(l.hash)
         || (appli && document.referrer.indexOf(l.origin + "/") !== 0)) {
-      l.replace("carte/" + l.search + l.hash);
+      var choix = [l.search.slice(1), l.hash.slice(1)].filter(Boolean).join("&");
+      l.replace("carte/" + (choix && "#" + choix));
     }
   })();
 </script>"""
@@ -209,12 +210,13 @@ def tableau_national(especes: list[dict], nat: dict, jours: list[date], racine: 
                      f"au moins par endroits" if compte else
                      f"{x['nom']}, {date_longue(d)} : {NIVEAUX_COURTS[n]} au mieux")
             contenu = "–" if n in (0, None) else str(compte) if compte else ""
-            cases.append(f'<td><a class="niveau n{"x" if n is None else n}" href="{racine}carte/?espece={x["code"]}'
-                         f'&amp;jour={d.isoformat()}" title="{e(texte)}" aria-label="{e(texte)}">{contenu}</a></td>')
+            lien = lien_carte(racine, espece=x["code"], jour=d.isoformat())
+            cases.append(f'<td><a class="niveau n{"x" if n is None else n}" href="{lien}" title="{e(texte)}" '
+                         f'aria-label="{e(texte)}">{contenu}</a></td>')
         corps.append(f'<tr><th scope="row"><a href="{racine}{chemin_espece(x["code"])}">{e(x["nom"])}</a></th>'
                      f'{"".join(cases)}</tr>')
     return ['  <div class="tableau-semaine"><table class="semaine nationale">',
-            f"  <thead><tr><th></th>{colonnes}</tr></thead>",
+            f"  <thead><tr>{COIN}{colonnes}</tr></thead>",
             f"  <tbody>{''.join(corps)}</tbody>",
             "  </table></div>"]
 
@@ -268,17 +270,17 @@ def faq(especes: list[dict]) -> list[str]:
          f"{pluie}. Un sol trop froid ou trop chaud, ou une gelée, peut tout arrêter."),
         ("A-t-on le droit de cueillir partout ?",
          "Non. Les champignons appartiennent au propriétaire du terrain. En forêt publique (domaniale "
-         "ou communale), une cueillette familiale est en général tolérée dans la limite des règles "
-         "locales ; en forêt privée, et dans un pré, il faut l'accord du propriétaire. Un clic sur une "
-         "case de la carte dit si la forêt est publique."),
+         f"ou communale), la cueillette familiale est permise jusqu'à 5{NBSP}litres, sauf règle locale plus "
+         "stricte ; en forêt privée, et dans un pré, il faut l'accord du propriétaire. Un clic sur une case "
+         "de la carte dit si la forêt est publique."),
         ("Combien peut-on ramasser ?",
-         "Cela dépend du département et de la commune : beaucoup de préfectures limitent la cueillette "
-         "par arrêté (quantité par personne et par jour, jours autorisés). Sans autorisation du "
-         "propriétaire, ramasser est une contravention en dessous de 10 litres, un délit au-delà. "
-         "Renseignez-vous en mairie, en préfecture ou auprès de l'ONF."),
+         f"En forêt publique, jusqu'à 5{NBSP}litres (article R163-5 du Code forestier), sauf règle locale plus "
+         "stricte : beaucoup de préfectures limitent la cueillette par arrêté (quantité par personne et par "
+         "jour, jours autorisés). Sans autorisation du propriétaire, ramasser est une contravention en dessous "
+         f"de 10{NBSP}litres, un délit au-delà. Renseignez-vous en mairie, en préfecture ou auprès de l'ONF."),
         ("La carte dit-elle ce qui se mange ?",
          "Non. Elle dit où les conditions sont réunies pour qu'une espèce pousse, jamais ce que vous "
-         "avez trouvé. Toutes les espèces de la carte ont des sosies toxiques : faites contrôler votre "
+         "avez trouvé. Presque toutes les espèces de la carte ont des sosies toxiques : faites contrôler votre "
          "récolte par un pharmacien ou une société mycologique."),
     ]
     return [f"  <details class=\"question\"><summary>{e(q)}</summary><p>{e(r)}</p></details>" for q, r in qr]
@@ -333,14 +335,14 @@ def une_carte(especes: list[dict], nat: dict, departements: list[dict], genere_l
                     niv[c] = max(n, niv.get(c, 0))
             return {"espece": "", "image": image_partage("carte-france", genere_le),
                     "alt": f"Carte de France du jour, toutes espèces : chaque carré de {km} au meilleur verdict "
-                           "de ses espèces, de « hors saison » à « bon »",
+                           "de ses espèces, de « hors saison » à « favorable »",
                     "legende": f"Aujourd'hui, toutes espèces, par carrés de {km}.{clic}",
                     "niveaux": "".join(str(niv[c]) if c in niv else "x" for c in ordre)}
         niv = niveaux_du_jour(nat[x["code"]])
         pre = x.get("milieu") == "pre"
         return {"espece": x["code"], "image": image_partage(f"carte-france-{x['code']}", genere_le),
                 "alt": f"Carte de France du jour pour {article(x['de'])} : chaque carré de {km} au verdict de ses "
-                       f"{'prés' if pre else 'forêts'}, de « hors saison » à « bon »",
+                       f"{'prés' if pre else 'forêts'}, de « hors saison » à « favorable »",
                 "legende": f"Aujourd'hui, {article(x['de'])}, par carrés de {km}.{clic}",
 
                 "niveaux": "".join(str(niv[c]) if c in niv else "x" for c in ordre)}
@@ -349,8 +351,6 @@ def une_carte(especes: list[dict], nat: dict, departements: list[dict], genere_l
     vues["toutes"] = vue(None)
     defaut = choix[0]["code"] if choix else "toutes"
     v = vues[defaut]
-    suffixe = f"espece={v['espece']}" if v["espece"] else ""
-    carte = f"carte/?{suffixe}" if suffixe else "carte/"
     lignes = ['  <figure class="une-carte">']
     if choix:
         boutons = "".join(
@@ -362,12 +362,12 @@ def une_carte(especes: list[dict], nat: dict, departements: list[dict], genere_l
         lignes.append(f'  <div class="especes-dep une-especes" role="group" aria-label="Espèce de la carte" '
                       f'data-une-especes hidden>{boutons}</div>')
     vue_box = cadre_une(contours)[0] if avec_contours else [0, 0, 1, 1]
-    lignes.append(f'  <div class="une-carte-cadre"><a class="une-fond" href="{carte}"><img src="{v["image"]}" '
-                  f'alt="{e(v["alt"])}" width="{LARGEUR_UNE}" height="{round(LARGEUR_UNE * vue_box[3] / vue_box[2])}">'
-                  "</a>")
+    lignes.append(f'  <div class="une-carte-cadre"><a class="une-fond" href="{lien_carte(espece=v["espece"])}">'
+                  f'<img src="{v["image"]}" alt="{e(v["alt"])}" width="{LARGEUR_UNE}" '
+                  f'height="{round(LARGEUR_UNE * vue_box[3] / vue_box[2])}"></a>')
     if avec_contours:
         chemins = "".join(
-            f'<a href="carte/?departement={c}{"&amp;" + suffixe if suffixe else ""}" data-dep="{c}">'
+            f'<a href="{lien_carte(departement=c, espece=v["espece"])}" data-dep="{c}">'
             f'<path d="{contours["traces"][c]}"><title>{e(noms[c])} : '
             f'{e(NIVEAUX[int(n)].lower() if (n := v["niveaux"][k]) != "x" else "rien de calculé")}</title></path></a>'
             for k, c in enumerate(ordre))
@@ -410,10 +410,9 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
               '  <section class="une">',
               '  <div class="une-texte">',
               f'  <p class="sur-titre">La champimétéo du jour · {date_longue(jours[0])} · où trouver des champignons</p>',
-              "  <h1>Savoir ce matin où ça pousse, près de chez vous</h1>",
-              '  <p class="chapeau">La carte des forêts de France où les conditions sont réunies pour '
-              "trouver des champignons, aujourd'hui et pour 7 jours. Un indice, pas une promesse de "
-              "récolte.</p>",
+              "  <h1>Savoir ce matin où poussent les champignons, près de chez vous</h1>",
+              '  <p class="chapeau">La météo des champignons : la carte des forêts de France où les conditions '
+              "sont réunies, aujourd'hui et pour 7 jours. Un indice, pas une promesse de récolte.</p>",
               f'  <p class="en-bref">{e(en_bref(especes, nat))}</p>',
               '  <p class="actions"><a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a></p>',
               f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
@@ -542,7 +541,7 @@ def carte_moment(x: dict, niv: list[dict], jours: list[date], noms: dict, phase_
         if len(codes) > VISIBLES:
             lignes.append(f'  <details class="detail"><summary>Les {len(codes) - VISIBLES} autres</summary>'
                           f"<p>{', '.join(_lien_dep(c, noms, '') for c in codes[VISIBLES:])}.</p></details>")
-    lignes.append(f'  <p class="muet"><a href="carte/?espece={x["code"]}">Sur la carte</a> · '
+    lignes.append(f'  <p class="muet"><a href="{lien_carte(espece=x["code"])}">Sur la carte</a> · '
                   f'<a href="{chemin_espece(x["code"])}">Où et quand le chercher</a></p>')
     lignes.append("  </section>")
     return lignes

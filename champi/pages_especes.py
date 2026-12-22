@@ -13,10 +13,10 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from .pages import (MOIS_COURTS, article, formulaire_lettre, NIVEAUX_COURTS, PARTAGER, calendrier_mois, credit_photo, date_courte,
+from .pages import (COIN, MOIS_COURTS, article, formulaire_lettre, NIVEAUX_COURTS, PARTAGER, calendrier_mois, credit_photo, date_courte,
                     departements_de, e, habituel, icone, image_partage, meilleur_niveau,
                     mois_saison, national, ordre_saison, pct, pied, tete, NOM, fil_ariane, page_web,
-                    chemin_espece, chemin_mois, renvoi, bandeau)
+                    chemin_espece, chemin_mois, lien_carte, renvoi, bandeau)
 from .photos import charger as charger_photos
 from .portraits import PORTRAITS, SAVEURS
 from .pages_accueil import etat_espece
@@ -168,7 +168,7 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
                 R, chemin_espece(code), image=image_partage("france", genere_le),
                 ld=[page_web(f"{nom} : où et quand le chercher en France", chemin_espece(code), genere_le),
                     fil_ariane([("./", NOM), (f"{DOSSIER}/", "Les espèces"), (chemin_espece(code), nom)])])
-    carte = f"{R}carte/" if pre else f"{R}carte/?espece={code}"
+    carte = lien_carte(R, espece="" if pre else code)
     lignes = bandeau(
         "Espèce des prés" if pre else "Espèce de forêt", f'{e(nom)} <span class="latin">{e(x["latin"])}</span>',
         [f'  <div class="tete-espece">{figure_photo(x, photo, racine=R, paresseuse=False)}<div>',
@@ -276,7 +276,7 @@ def tableau_saisons(especes: list[dict], mois: int, racine: str) -> list[str]:
                      f'{e(x["nom"])}</a></th>{cases}</tr>')
     return [f'  <p class="muet">Dates {CENTRE} ; {SUD}. Une saison dit quand chercher, pas si ça pousse.</p>',
             '  <div class="tableau"><table class="calendrier">',
-            f"  <thead><tr><th></th>{tete_mois}</tr></thead>",
+            f"  <thead><tr>{COIN}{tete_mois}</tr></thead>",
             f"  <tbody>{''.join(rangs)}</tbody>",
             "  </table></div>",
             '  <div class="legende-semaine"><span><span class="pastille cal-plein"></span>pleine saison</span>'
