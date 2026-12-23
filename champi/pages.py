@@ -68,11 +68,6 @@ def article(de: str) -> str:
     return de
 
 
-def noms_especes(especes: list[dict]) -> str:
-    """« cèpe, bolet bai, … et morille » : les espèces des règles, jamais une liste écrite à la main."""
-    return enumerer([x["nom"][:1].lower() + x["nom"][1:] for x in especes])
-
-
 def enumerer(mots: list[str]) -> str:
     return mots[0] if len(mots) == 1 else f"{', '.join(mots[:-1])} et {mots[-1]}"
 
@@ -95,10 +90,10 @@ def date_courte(mmjj: str) -> str:
 
 
 def instant_paris(iso: str) -> str:
-    """« 2026-11-01T05:20+00:00 » → « dimanche 1er novembre 2026 à 6 h 20 »."""
+    """« 2026-11-01T05:20+00:00 » → « dimanche 1er novembre 2026 à 6 h 20 »."""
     t = datetime.fromisoformat(iso).astimezone(timezone.utc)
     t = t + timedelta(seconds=decalage_paris(int(t.timestamp())))
-    return f"{date_longue(t.date())} {t.year} à {t.hour} h {t.minute:02d}"
+    return f"{date_longue(t.date())} {t.year} à {t.hour}{NBSP}h{NBSP}{t.minute:02d}"
 
 
 def habituel(x: dict) -> str:
@@ -345,10 +340,13 @@ def mois_saison(saison: list[str]) -> list[str]:
 
 
 def calendrier_mois(saison: list[str], mois_actuel: int, classe: str = "mois") -> str:
-    """Douze cases, une par mois, colorées selon la saison ; le mois en cours entouré."""
+    """Douze cases, une par mois, colorées selon la saison ; le mois en cours entouré. Lue d'un trait par un
+    lecteur d'écran : les dates, pas douze initiales."""
+    s0, s1, s2, s3 = (date_courte(j) for j in saison)
     cases = "".join(f'<span class="{c}{" actuel" if k + 1 == mois_actuel else ""}" title="{MOIS_COURTS[k]}">'
                     f"{MOIS_COURTS[k][0].upper()}</span>" for k, c in enumerate(mois_saison(saison)))
-    return f'<span class="{classe}" aria-hidden="true">{cases}</span>'
+    return (f'<span class="{classe}" role="img" aria-label="Saison pleine du {s1} au {s2}, possible du {s0} au {s3}">'
+            f"{cases}</span>")
 
 
 def icone(racine: str, code: str, taille: int = 40) -> str:
@@ -361,13 +359,44 @@ def credit_photo(c: dict) -> str:
     return f'Photo : {e(c["auteur"])}, {licence}, <a href="{e(c["source"])}">Wikimedia Commons</a>'
 
 
-def bandeau(sur_titre: str, titre: str, contenu: list[str] | None = None, fil: str = "") -> list[str]:
-    """L'en-tête d'une page, dans la direction artistique de la une : fond chaud, sous-bois dessiné
-    (style.css), sur-titre de rubrique, grand titre (`titre` : du HTML déjà échappé), puis
-    `contenu` (lignes HTML : chapeau, date du calcul, phrase du jour, boutons)."""
-    return (['  <header class="bandeau">'] + ([f"  {fil}"] if fil else [])
-            + [f'  <p class="sur-titre">{e(sur_titre)}</p>', f"  <h1>{titre}</h1>"] + (contenu or [])
+def ordre_annee(especes: list[dict]) -> list[dict]:
+    """Les espèces dans l'ordre où leur saison s'ouvre, de l'hygrophore de mars à la chanterelle en tube."""
+    return sorted(especes, key=lambda x: (x["saison"][0], x["saison"][1]))
+
+
+def nom_espece(x: dict, racine: str, note: str, taille: int = 40) -> str:
+    """Le nom d'une espèce en tête d'une ligne : son dessin, son nom et une petite ligne, vers sa fiche."""
+    return (f'<a class="nom-espece" href="{racine}{chemin_espece(x["code"])}">{icone(racine, x["code"], taille)}'
+            f'<span><strong>{e(x["nom"])}</strong>' + (f"<small>{e(note)}</small>" if note else "") + "</span></a>")
+
+
+def rangs_saison(especes: list[dict], mois: int, racine: str, sous=None, ancres: bool = False) -> list[str]:
+    """Une ligne par espèce : son dessin et son nom (vers sa fiche), puis ses douze mois en cases. `sous` : la
+    petite ligne sous le nom ; à défaut, les dates de la pleine saison. `ancres` : chaque ligne porte le code de
+    son espèce, pour un lien vers elle."""
+    lignes = ['  <ul class="saisons">']
+    for x in especes:
+        _, s1, s2, _ = x["saison"]
+        note = sous(x) if sous else f"pleine du {date_courte(s1)} au {date_courte(s2)}"
+        ident = f' id="{x["code"]}"' if ancres else ""
+        lignes.append(f"    <li{ident}>{nom_espece(x, racine, note)}{calendrier_mois(x['saison'], mois)}</li>")
+    return lignes + ["  </ul>", LEGENDE_MOIS]
+
+
+def bandeau(titre: str, contenu: list[str] | None = None, fil: str = "") -> list[str]:
+    """L'en-tête d'une page : le fil d'Ariane s'il y en a un, le grand titre (`titre` : du HTML déjà échappé), puis
+    `contenu` (lignes HTML : la réponse du jour d'abord, les boutons, la date du calcul)."""
+    return (['  <header class="bandeau">'] + ([f"  {fil}"] if fil else []) + [f"  <h1>{titre}</h1>"] + (contenu or [])
             + ["  </header>"])
+
+
+def a_cote(titre: str, contenu: list[str], note: str = "", ident: str = "", classe: str = "") -> list[str]:
+    """Une section, son titre à gauche et son texte à droite (l'un sous l'autre sur téléphone). `note` : une
+    ligne (HTML) sous le titre."""
+    attributs = f' class="a-cote{f" {classe}" if classe else ""}"'
+    return ([f"  <section{attributs}>", f'  <div><h2{f' id="{ident}"' if ident else ""}>{e(titre)}</h2>'
+             + (f'<p class="muet">{note}</p>' if note else "") + "</div>", "  <div>"]
+            + contenu + ["  </div>", "  </section>"])
 
 
 # Le seul soutien du site : un lien simple, jamais le bouton ni le script de Buy Me a Coffee.
@@ -375,19 +404,15 @@ CAFE = "https://buymeacoffee.com/champimeteo"
 
 
 def pied_site(racine: str) -> str:
-
-    """Le pied de page commun à toutes les pages sauf la carte : le logo, ce que fait le site, le
-    plan ; le sous-bois en fond (style.css). Entre marqueurs : les pages écrites à la main le
-    reçoivent de `python -m champi.pages barre`."""
+    """Le pied de page commun à toutes les pages sauf la carte : la devise, d'où vient le site, le plan. Entre
+    marqueurs : les pages écrites à la main le reçoivent de `python -m champi.pages barre`."""
     plan = "\n".join(f'      <a href="{lien(racine, c)}">{t}</a>' for c, t in PLAN)
     return f"""{DEBUT_PIED}
 <footer class="pied-site">
   <div class="pied-contenu">
-    <a class="marque" href="{lien(racine, "./")}" aria-label="{NOM}, l'accueil">{svg_marque(34)}<span class="marque-nom">Champi<span>météo</span></span></a>
-    <p class="pied-devise">Où les conditions sont réunies pour les champignons, forêt par forêt, d'après la
-    pluie, le sol et la saison. Le site dit où chercher, jamais si votre récolte se mange.</p>
-    <p class="pied-origine">Conçu en Haute-Savoie, pour toute la France : <a href="{lien(racine, "departements/haute-savoie/")}">les champignons de Haute-Savoie</a>.</p>
-    <p class="pied-cafe">Sans publicité : <a href="{CAFE}">offrir un café</a> à son auteur.</p>
+    <p class="pied-devise">Le site dit où chercher, jamais si votre récolte se mange.</p>
+    <p>Conçu en Haute-Savoie, pour toute la France : <a href="{lien(racine, "departements/haute-savoie/")}">les champignons de Haute-Savoie</a>.
+    Sans publicité : <a href="{CAFE}">offrir un café</a> à son auteur.</p>
     <nav class="pied-plan" aria-label="Plan du site">
 {plan}
     </nav>
@@ -408,7 +433,7 @@ def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
     if not config.LETTRE:
         return []
     lignes = [f'  <form class="lettre" method="post" action="{e(config.LETTRE)}">',
-              f"  <h2>{e(titre)}</h2>", f"  <p>{e(phrase)}</p>",
+              f"  <div><h2>{e(titre)}</h2>", f"  <p>{e(phrase)}</p></div>", "  <div>",
               '  <div class="lettre-champs">',
               '  <label>Votre e-mail <input type="email" name="EMAIL" required autocomplete="email" '
               'inputmode="email"></label>']
@@ -438,13 +463,13 @@ def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
                '  <p class="muet">Gratuit, le jeudi, seulement quand ça pousse. Votre adresse ne sert qu\'à cette '
                "lettre : jamais vendue ni prêtée, gardée par Brevo (société française, données dans l'Union "
                'européenne) ; désinscription en un clic. <a href="' + racine + 'a-propos.html#lettre">Vos données</a></p>',
-               "  </form>"]
+               "  </div>", "  </form>"]
     return lignes
 
 
 def pied(racine: str) -> str:
     """Avertissement, pied de page commun, et `pages.js` (bouton Partager, département mémorisé)."""
-    return f"""  <p class="alerte">Ne consommez jamais un champignon sans identification certaine : faites
+    return f"""  <p class="avertissement"><strong>Ne consommez jamais un champignon sans identification certaine.</strong> Faites
   contrôler votre récolte par un pharmacien ou une société mycologique.
   <a href="{racine}avant-de-partir.html">Avant de partir</a>.</p>
 </main>
@@ -458,14 +483,14 @@ def pied(racine: str) -> str:
 # Le coin d'un tableau dont chaque ligne est une espèce : vide à l'œil, nommé pour un lecteur d'écran.
 COIN = '<th scope="col"><span class="lecteur">Espèce</span></th>'
 
-LEGENDE = """  <div class="legende-semaine">
-    <span><span class="pastille n4"></span>favorable</span>
-    <span><span class="pastille n3"></span>par endroits</span>
-    <span><span class="pastille n2"></span>possible</span>
-    <span><span class="pastille vide"></span>défavorable</span>
-    <span>– hors saison</span>
-  </div>
-"""
+# Les légendes des deux frises : la semaine (cinq verdicts) et l'année (deux saisons, le mois en cours).
+LEGENDE = ('  <div class="legende-semaine">'
+           + "".join(f'<span><span class="pastille n{n}"></span>{t}</span>' for n, t in
+                     ((4, "favorable"), (3, "par endroits"), (2, "possible"), (1, "défavorable"), (0, "hors saison")))
+           + "</div>")
+LEGENDE_MOIS = ('  <div class="legende-semaine"><span><span class="pastille cal-plein"></span>pleine saison</span>'
+                '<span><span class="pastille cal-possible"></span>possible</span>'
+                '<span><span class="pastille cal-actuel"></span>ce mois-ci</span></div>')
 
 
 # --- La France entière ------------------------------------------------------------------

@@ -1203,7 +1203,10 @@ async function demarrer() {
       const input = el("input", { type: "radio", name: "jour", value: String(k) });
       input.checked = !etat.typique && k === etat.jour;
       input.addEventListener("change", () => { etat.jour = k; etat.typique = null; etat.typiqueChoisie = true; tout(); });
-      return el("label", { title: j.libelle }, input, jourCourt(j.date, aujourdhui));
+      const d = new Date(`${j.date}T12:00:00`);
+      return el("label", { title: j.libelle, class: j.date === aujourdhui ? "auj" : "" }, input,
+        el("span", { "aria-hidden": "true" }, d.toLocaleDateString("fr-FR", { weekday: "short" })),
+        el("b", { "aria-hidden": "true" }, String(d.getDate())), el("span", { class: "lecteur" }, jourCourt(j.date, aujourdhui)));
     });
     // La saison typique : un choix de plus, puis le mois (sans table, rien : un export d'avant).
     const t = T?.especes?.[etat.espece];
@@ -1211,7 +1214,7 @@ async function demarrer() {
       const input = el("input", { type: "radio", name: "jour", value: "typique" });
       input.checked = Boolean(etat.typique);
       input.addEventListener("change", () => choisirTypique(moisTypique(etat.espece)));
-      choix.push(el("label", { title: "L'indice moyen de chaque mois, sur trois années passées" }, input, "Saison typique"));
+      choix.push(el("label", { class: "typique", title: "L'indice moyen de chaque mois, sur trois années passées" }, input, "Saison typique"));
     }
     refaire(zone, ...choix);
     const mois = $("choix-mois");

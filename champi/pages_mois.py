@@ -15,8 +15,8 @@ from pathlib import Path
 from . import especes as E
 from .modele import dates_saison
 from .pages import (NOM, article, bandeau, chemin_espece, chemin_mois, date_courte, de_mois, e, enumerer,
-                    fil_ariane, image_partage, lien_carte, mois_saison, page_web, pied, tete)
-from .pages_especes import CENTRE, SUD, figure_photo, note_saveur, tableau_saisons
+                    fil_ariane, image_partage, lien_carte, mois_saison, ordre_annee, page_web, pied, rangs_saison, tete)
+from .pages_especes import CENTRE, SUD, figure_photo, note_saveur
 from .photos import charger as charger_photos
 from .portraits import PORTRAITS
 from .redaction import MOIS
@@ -84,8 +84,8 @@ def page_mois(m: int, especes: list[dict], jours: list[date], genere_le: str, ph
         chapeau = f"En {nom}, aucune espèce de la carte n'est de saison {CENTRE}."
     actuel = m == jours[0].month
     lignes = bandeau(
-        "Calendrier", f"Les champignons {e(de_mois(m))}",
-        [f'  <p class="chapeau">{e(chapeau)}</p>',
+        f"Les champignons {e(de_mois(m))}",
+        [f'  <p class="reponse">{e(chapeau)}</p>',
          f'  <p class="actions"><a class="bouton principal" href="{R}en-ce-moment.html">'
          f'{"Où chercher cette semaine" if actuel else "Où chercher en ce moment"}</a>'
          f'<a class="bouton" href="{R}carte/">Voir la carte</a></p>'],
@@ -110,13 +110,13 @@ def page_mois(m: int, especes: list[dict], jours: list[date], genere_le: str, ph
                        f'<a href="{_carte(x, R)}">la carte</a></p>',
                        "  </div>", "  </section>"]
     if possible:
-        lignes += ["  <h2>En début ou en fin de saison</h2>", "  <ul>"]
-        for x in possible:
-            s0, s1, s2, _ = x["saison"]
-            phase = "début" if m < int(s1[:2]) else "fin"
-            lignes.append(f'    <li><a href="{R}{chemin_espece(x["code"])}">{e(x["nom"])}</a> : {phase} de saison '
-                          f"(pleine du {date_courte(s1)} au {date_courte(s2)}).</li>")
-        lignes.append("  </ul>")
+        def phase(x):
+            _, s1, s2, _ = x["saison"]
+            return (f"{'début' if m < int(s1[:2]) else 'fin'} de saison, pleine du {date_courte(s1)} "
+                    f"au {date_courte(s2)}")
+        lignes += ["  <h2>En début ou en fin de saison</h2>"] + rangs_saison(possible, m, R, phase)
+        if not actuel:                             # la case entourée est celle de la page, pas d'aujourd'hui
+            lignes[-1] = lignes[-1].replace("ce mois-ci", e(nom))
     if not plein and not possible:
         # Un mois creux : ce qui finit au sud en début de mois, ce qui revient le mois suivant.
         finissent = finissent_au_sud(especes, m)
@@ -146,18 +146,19 @@ def page_index(especes: list[dict], jours: list[date], genere_le: str) -> str:
                 ld=[page_web(titre, f"{DOSSIER}/", genere_le, description),
                     fil_ariane([("./", NOM), (f"{DOSSIER}/", "Calendrier")])])
     actuel = jours[0].month
-    lignes = bandeau("Calendrier", "Le calendrier des champignons",
-                     [f'  <p class="chapeau">Mois par mois, les espèces de la carte en pleine saison, et celles '
+    lignes = bandeau("Le calendrier des champignons",
+                     [f'  <p class="reponse">Mois par mois, les espèces de la carte en pleine saison, et celles '
                       f"qui commencent ou finissent, {CENTRE}.</p>"])
-    lignes += ["  <h2>Mois par mois</h2>", '  <ul class="mois-liste">']
+    lignes += ["  <h2>Mois par mois</h2>", '  <dl class="reperes mois-liste">']
     for m in range(1, 13):
         plein, possible = especes_du_mois(especes, m)
         quoi = (enumerer([x["nom"].lower() for x in plein]) if plein else
                 f"début ou fin de saison : {enumerer([x['nom'].lower() for x in possible])}" if possible else
                 "rien de la carte")
-        lignes.append(f'    <li{" class=\"actuel\"" if m == actuel else ""}><a href="{slug_mois(m)}/">'
-                      f"{e(MOIS[m - 1].capitalize())}</a> : {e(quoi)}</li>")
-    lignes += ["  </ul>", "  <h2>Le tableau de l'année</h2>"] + tableau_saisons(especes, actuel, R)
+        lignes.append(f'    <div{" class=\"actuel\"" if m == actuel else ""}><dt><a href="{slug_mois(m)}/">'
+                      f"{e(MOIS[m - 1].capitalize())}</a></dt><dd>{e(quoi)}</dd></div>")
+    lignes += ["  </dl>", "  <h2>Le tableau de l'année</h2>"] + rangs_saison(ordre_annee(especes), actuel, R)
+    lignes.append(f'  <p class="muet">Dates {CENTRE} ; {SUD}. Une saison dit quand chercher, pas si ça pousse.</p>')
     return haut + "\n".join(lignes) + "\n" + pied(R)
 
 

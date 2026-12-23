@@ -23,8 +23,8 @@ def test_le_portrait_sur_la_page():
     r = resumes([4] * 8, [1] * 8, [0] * 8)
     page = P.page_departement({"code": "74", "nom": "Haute-Savoie"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
     titre = "<h2>Les champignons en Haute-Savoie : forêts, espèces, saisons</h2>"
-    assert titre in page and "<strong>Bon à savoir.</strong>" in page and "renseignez-vous en mairie" in page
-    assert (page.index("<h2>La semaine, espèce par espèce</h2>") < page.index('<section class="carte-espece">')
+    assert titre in page and "<h3>Bon à savoir</h3>" in page and "renseignez-vous en mairie" in page
+    assert (page.index("<h2>La semaine, espèce par espèce</h2>") < page.index('<ul class="ou">')
             < page.index(titre) < page.index("<h2>Questions fréquentes</h2>"))
     sans = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00")
     assert "forêts, espèces, saisons</h2>" not in sans                      # pas de portrait : rien

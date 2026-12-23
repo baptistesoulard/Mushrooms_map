@@ -6,7 +6,7 @@ import { partager } from "./partage.js";
 
 const fr = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const fr2 = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });   // seuils de l'indice
-const pct = (v) => `${Math.round(v * 100)} %`;
+const pct = (v) => `${Math.round(v * 100)} %`;
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
   "septembre", "octobre", "novembre", "décembre"];
 const ROCHES = { 1: "calcaire", 2: "siliceuse", 3: "mixte ou argileuse" };
@@ -68,7 +68,7 @@ async function methode() {
       ["En pratique", e.meteo_texte],
     ];
     if (e.confusions) lignes.push(["Confusions possibles", e.confusions]);
-    const carteEsp = el("details", { class: "carte-espece" },
+    const carteEsp = el("details", { class: "regle" },
       el("summary", {}, el("strong", {}, e.nom), " ", el("span", { class: "latin" }, e.latin)), tableau(lignes));
     for (const l of e.limites) carteEsp.append(el("p", { class: "muet" }, `Limite : ${l}`));
     zone.append(carteEsp);
@@ -136,7 +136,7 @@ async function validation() {
 
 // Les tests d'une espèce dans une zone.
 function espece(e, minCas, ou) {
-  const s = el("section", { class: "carte-espece" }, el("h3", {}, e.nom));
+  const s = el("section", { class: "mesure" }, el("h3", {}, e.nom));
   const h = e.habitat;
   const m = e.meteo;
   const t = el("table", {}, el("tr", {}, el("th", {}, "Test"), el("th", { class: "num" }, "Cas"),
@@ -167,37 +167,16 @@ function espece(e, minCas, ou) {
   s.append(el("div", { class: "tableau" }, t));
   s.append(el("p", { class: "muet" }, `${e.observations.toLocaleString("fr-FR")} observations datées au jour ${ou}.` +
     (h.part_hors_foret !== undefined ? ` ${pct(h.part_hors_foret)} des cas d'habitat tombent hors forêt selon la BD Forêt.` : "") +
-    (h.part_fond_pour_80 !== undefined ? ` Pour couvrir 80 % des cas, l'habitat retient ${pct(h.part_fond_pour_80)} des zones boisées.` : "")));
+    (h.part_fond_pour_80 !== undefined ? ` Pour couvrir 80 % des cas, l'habitat retient ${pct(h.part_fond_pour_80)} des zones boisées.` : "")));
   return s;
-}
-
-// Accueil : la liste des départements s'ouvre sur le dernier affiché sur la carte (gardé tel quel
-// par carte.js). Un seul choix de département sur la une depuis le 2026-12-06 (plus de bouton
-// « Mon département » : sur téléphone, il repoussait la carte de France sous l'écran).
-function monDepartement(choix) {
-  let code = null;
-  try { code = localStorage.getItem("champi-departement"); } catch { /* rien de gardé */ }
-  if (code && [...choix.options].some((o) => o.value === code)) choix.value = code;
-}
-
-// Accueil : le choix d'un département mène à sa page ; sans choix, à la liste.
-function allerDepartement(formulaire) {
-  const choix = formulaire.querySelector("select");
-  // Chaque option porte l'adresse de sa page (data-page) ; à défaut, l'ancienne, qui y renvoie.
-  const aller = () => {
-    const o = choix.selectedOptions[0];
-    location.href = !choix.value ? "departements/" : o?.dataset.page || `departements/${choix.value}.html`;
-  };
-  choix.addEventListener("change", aller);
-  formulaire.addEventListener("submit", (ev) => { ev.preventDefault(); aller(); });
 }
 
 if (document.getElementById("especes")) methode();
 if (document.getElementById("resultats")) validation();
-// Les espèces : filtrer les fiches (toutes, en saison, forêt, prés).
+// Les espèces : filtrer la liste (toutes, en saison, forêt, prés).
 function filtres(barre) {
   barre.hidden = false;
-  const fiches = [...document.querySelectorAll(".fiches-especes li")];
+  const fiches = [...document.querySelectorAll(".especes-liste li")];
   for (const b of barre.querySelectorAll("button")) {
     b.addEventListener("click", () => {
       const f = b.dataset.filtre;
@@ -392,13 +371,11 @@ function lettre(f) {
 
 const datee = document.querySelector("[data-premier-jour]");
 if (datee) perime(datee);
-if (document.getElementById("aller-departement")) monDepartement(document.getElementById("aller-departement"));
 for (const b of document.querySelectorAll("[data-filtres]")) filtres(b);
 for (const c of document.querySelectorAll("[data-carte-deps]")) carteDepartements(c);
 for (const g of document.querySelectorAll("[data-une-especes]")) uneCarte(g);
 for (const b of document.querySelectorAll("[data-sortie]")) sortie(b);
 for (const f of document.querySelectorAll("form.lettre")) lettre(f);
-for (const f of document.querySelectorAll("[data-aller-departement]")) allerDepartement(f);
 // Le bouton Partager des pages générées : caché tant que ce script n'a pas tourné.
 for (const b of document.querySelectorAll("[data-partager]")) {
   b.hidden = false;

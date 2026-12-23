@@ -13,15 +13,15 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from .pages import (COIN, MOIS_COURTS, article, formulaire_lettre, NIVEAUX_COURTS, mot, PARTAGER, calendrier_mois, credit_photo, date_courte,
-                    departements_de, e, habituel, icone, image_partage, meilleur_niveau,
-                    mois_saison, national, ordre_saison, pct, pied, tete, NOM, fil_ariane, page_web,
-                    chemin_espece, chemin_mois, lien_carte, renvoi, bandeau)
+from .pages import (LEGENDE_MOIS, NOM, PARTAGER, a_cote, article, bandeau, calendrier_mois, chemin_espece,
+                    chemin_mois, credit_photo, date_courte, e, fil_ariane, formulaire_lettre, icone,
+                    image_partage, lien_carte, meilleur_niveau, mois_saison, national, ordre_annee,
+                    page_web, pct, pied, renvoi, tete)
 from .photos import charger as charger_photos
 from .portraits import PORTRAITS, SAVEURS
-from .pages_accueil import etat_espece
+from .pages_accueil import etiquette
 from .prairies import NOMS_MILIEUX
-from .redaction import NBSP, fiabilite, nombre
+from .redaction import MOIS, NBSP, fiabilite, nombre
 
 DOSSIER = "especes"
 # Saisons et altitudes sont écrites à la latitude de référence (46° N, à peu près le milieu de la
@@ -104,39 +104,43 @@ def note_saveur(p) -> str:
             f'{"★" * p.saveur}{"☆" * (5 - p.saveur)}</span> {SAVEURS[p.saveur]}')
 
 
-def en_cuisine(x: dict, p, R: str) -> list[str]:
+def en_cuisine(x: dict, p) -> list[str]:
     """La fin de la fiche : la saveur, l'avertissement, puis la recette ; pour l'oronge, pourquoi
     il n'y en a pas."""
-    lignes = ['  <h2 id="cuisine">En cuisine</h2>']
     if not p.recette:
-        return lignes + [f"  <p><strong>{e(p.cuisine)}</strong></p>"]
-    lignes += [f'  <p class="saveur"><strong>Saveur</strong> {note_saveur(p)} : {e(p.saveur_texte)}.</p>',
-               '  <div class="alerte avant-cuisine">',
-               "  <p><strong>Avant de cuisiner</strong></p>",
-               "  <ul>"]
+        return a_cote("En cuisine", [f"  <p><strong>{e(p.cuisine)}</strong></p>"], ident="cuisine")
+    lignes = [f'  <p class="saveur"><strong>Saveur</strong> {note_saveur(p)} : {e(p.saveur_texte)}.</p>',
+              "  <h3>Avant de cuisiner</h3>", '  <ul class="avant-cuisine">']
     lignes += [f"    <li>{e(t)}</li>" for t in AVANT_DE_CUISINER]
     lignes += [f"    <li><strong>{e(x['nom'])}.</strong> {e(p.cuisine)}</li>",
                "  </ul>",
-               f'  <p>Un malaise après un repas de champignons : le 15, ou un <a href="{R}avant-de-partir.html">'
-               "centre antipoison</a>.</p>",
-               "  </div>"]
+               '  <p>Un malaise après un repas de champignons : le 15, ou un <a href="../../avant-de-partir.html">'
+               "centre antipoison</a>.</p>"]
     r = p.recette
-    lignes += ['  <section class="recette">',
-               f"  <h3>{e(r.titre)}</h3>",
-               f'  <p class="muet">Pour {e(r.pour)} · végétarienne</p>',
-               '  <div class="recette-cols"><div>',
-               "  <h4>Ingrédients</h4>",
-               "  <ul>"] + [f"    <li>{e(i)}</li>" for i in r.ingredients] + [
-               "  </ul></div><div>",
-               "  <h4>Préparation</h4>",
-               "  <ol>"] + [f"    <li>{e(t)}</li>" for t in r.etapes] + [
-               "  </ol></div></div>",
-               "  </section>"]
-    return lignes
+    return a_cote("En cuisine", lignes, ident="cuisine") + a_cote(r.titre, [
+        '  <div class="recette"><div>', "  <h3>Ingrédients</h3>", "  <ul>"]
+        + [f"    <li>{e(i)}</li>" for i in r.ingredients]
+        + ["  </ul></div><div>", "  <h3>Préparation</h3>", "  <ol>"] + [f"    <li>{e(t)}</li>" for t in r.etapes]
+        + ["  </ol></div></div>"], note=f"Pour {e(r.pour)} · végétarienne")
+
+
+def phrase_saison(x: dict, jour: date, il: str) -> str:
+    """Où en est la saison de l'espèce, en tête de sa fiche : « Hors saison. Il revient mi-mai, et pousse en plein du
+    1er juillet au 20 octobre. » (au centre de la France)."""
+    s0, s1, s2, s3 = x["saison"]
+    auj = f"{jour:%m-%d}"
+    plein = f"du {date_courte(s1)} au {date_courte(s2)}"
+    if s1 <= auj <= s2:
+        return f"En pleine saison, jusqu'au {date_courte(s2)}."
+    if s0 <= auj < s1:
+        return f"Début de saison : {il} pousse en plein {plein}."
+    if s2 < auj <= s3:
+        return f"Fin de saison : {il} peut encore sortir jusqu'au {date_courte(s3)}."
+    return f"Hors saison. {il.capitalize()} revient vers le {date_courte(s0)}, et pousse en plein {plein}."
 
 
 def figure_photo(x: dict, photo: dict | None, racine: str = "../", classe: str = "photo",
-                 paresseuse: bool = True, credit: bool = True) -> str:
+                 paresseuse: bool = True, credit: bool = True, note: str = "") -> str:
     """La photo de l'espèce et son crédit ; son dessin quand elle n'en a pas. Les photos du haut de
     page se chargent tout de suite, les autres à l'approche. Sans crédit (`credit=False`) dans une
     fiche qui est elle-même un lien : un lien dans un lien casse la page (le navigateur coupe la
@@ -145,7 +149,7 @@ def figure_photo(x: dict, photo: dict | None, racine: str = "../", classe: str =
         return f'<figure class="{classe} dessin">{icone(racine, x["code"], 120)}</figure>'
     return (f'<figure class="{classe}"><img src="{racine}img/especes/{x["code"]}.jpg" alt="{e(x["nom"])}" '
             f'width="{photo["largeur"]}" height="{photo["hauteur"]}"{' loading="lazy"' if paresseuse else ""}>'
-            + (f"<figcaption>{credit_photo(photo)}</figcaption>" if credit else "") + "</figure>")
+            + (f"<figcaption>{credit_photo(photo)}.{note}</figcaption>" if credit else "") + "</figure>")
 
 
 def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | None, genere_le: str,
@@ -170,34 +174,21 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
                 ld=[page_web(f"{nom} : où et quand le chercher en France", chemin_espece(code), genere_le),
                     fil_ariane([("./", NOM), (f"{DOSSIER}/", "Les espèces"), (chemin_espece(code), nom)])])
     carte = lien_carte(R, espece="" if pre else code)
-    lignes = bandeau(
-        "Espèce des prés" if pre else "Espèce de forêt", f'{e(nom)} <span class="latin">{e(x["latin"])}</span>',
-        [f'  <div class="tete-espece">{figure_photo(x, photo, racine=R, paresseuse=False)}<div>',
-         f'  <p class="chapeau">{e(x["habitat_texte"])}</p>',
-         f'  <p class="saison-mois"><strong>Saison</strong> {calendrier_mois(x["saison"], jours[0].month)}</p>']
-        + ([f'  <p class="saveur"><strong>Saveur</strong> <a href="#cuisine">{note_saveur(p)}</a></p>']
-           if note_saveur(p) else [])
-        + ['  <p class="muet">Une photo aide à chercher, jamais à identifier.</p></div></div>'],
-        fil=f'<p class="fil"><a href="../">Les espèces</a> › {e(nom)}</p>')
-    # Où les conditions sont bonnes aujourd'hui : la carte le montre (plus de liste des départements
-    # ici depuis le 2026-11-08, l'accueil et « en ce moment » la donnent). Une espèce des champs n'a
-    # pas de carte fine : la semaine en France d'abord.
+    # La tête : le nom en grand, où en est la saison, l'année en douze cases, la photo en regard.
     semaine = f'<a class="bouton{" principal" if pre else ""}" href="{R}en-ce-moment.html#{code}">La semaine en France</a>'
     voir = "" if pre else f'<a class="bouton principal" href="{carte}">Voir la carte {e(x["de"])}</a>'
-    sommaire = [("ou", f"Où {il} pousse")] + ([("astuces", "Astuces")] if p and p.astuces else []) + [
-        ("quand", "Quand"), ("ressemblance", f"À quoi {il} ressemble"), ("verification", "Ce que la carte en sait")] + (
-        [("cuisine", "En cuisine")] if p else [])
-    # Sur ordinateur : le texte (75 caractères) à gauche, à droite les boutons et le sommaire qui
-    # suivent la lecture ; sur téléphone, les boutons d'abord, sans sommaire (style.css, .fiche-corps).
-    lignes += ['  <div class="fiche-corps">', '  <aside class="fiche-cote">',
-               f'  <p class="actions">{voir}{semaine}{PARTAGER}</p>',
-               '  <nav class="sommaire" aria-label="Sur cette page"><p class="sur-titre">Sur cette page</p><ul>']
-    lignes += [f'    <li><a href="#{i}">{e(t)}</a></li>' for i, t in sommaire]
-    lignes += ["  </ul></nav>", "  </aside>", '  <div class="fiche-texte">',
-               f'  <h2 id="ou">Où {il} pousse</h2>']
-    if p:
-        lignes.append(f"  <p>{e(p.ou_pousse)}</p>")
-    lignes.append("  <ul>")
+    lignes = ['  <header class="fiche-tete">', '  <div class="fiche-nom">',
+              f'  <p class="fil"><a href="../">Les espèces</a> › {e(nom)}</p>',
+              f'  <h1>{e(nom)}</h1>', f'  <p class="latin">{e(x["latin"])}</p>',
+              f'  <p class="reponse">{e(phrase_saison(x, jours[0], il))}</p>',
+              f"  {calendrier_mois(x['saison'], jours[0].month)}", LEGENDE_MOIS]
+    if note_saveur(p):
+        lignes.append(f'  <p class="saveur"><strong>Saveur</strong> <a href="#cuisine">{note_saveur(p)}</a></p>')
+    lignes += [f'  <p class="actions">{voir}{semaine}{PARTAGER}</p>', "  </div>",
+               f"  {figure_photo(x, photo, racine=R, paresseuse=False, note=' Elle aide à chercher, jamais à identifier.')}",
+               "  </header>"]
+
+    ou = [f"  <p>{e(p.ou_pousse if p else x['habitat_texte'])}</p>", "  <ul>"]
     if pre:
         favorables = essences_entre(x, NOMS_MILIEUX, 0.8, 2, "prairies")
         possibles = essences_entre(x, NOMS_MILIEUX, 0.4, 0.8, "prairies")
@@ -207,9 +198,9 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
         possibles = essences_entre(x, legendes["essences"], 0.4, 0.8)
         quoi = "Forêts"
     if favorables:
-        lignes.append(f"    <li>{quoi} favorables : {e(favorables)}.</li>")
+        ou.append(f"    <li>{quoi} favorables : {e(favorables)}.</li>")
     if possibles:
-        lignes.append(f"    <li>{quoi} possibles : {e(possibles)}.</li>")
+        ou.append(f"    <li>{quoi} possibles : {e(possibles)}.</li>")
     b0, b1 = x["plancher"]
     if b1 > 0:      # une espèce de montagne
         altitude = (f"    <li>Altitude : favorable de {nombre(b1)} à {nombre(a1)}{NBSP}m, plus du tout sous "
@@ -218,34 +209,37 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
         altitude = (f"    <li>Altitude : favorable jusqu'à {nombre(a1)}{NBSP}m, plus du tout au-dessus de "
                     f"{nombre(a2)}{NBSP}m ({CENTRE}, plus haut au sud).</li>")
     if pre:
-        lignes += [altitude, "    <li>Pas de carte des prés un par un, presque tous privés : les conditions "
-                   "se lisent par département et par commune.</li>", "  </ul>"]
+        ou += [altitude, "    <li>Pas de carte des prés un par un, presque tous privés : les conditions "
+               "se lisent par département et par commune.</li>", "  </ul>"]
     else:
-        lignes += [f"    <li>{e(sol(x, legendes['roches']))}</li>", altitude, "  </ul>"]
+        ou += [f"    <li>{e(sol(x, legendes['roches']))}</li>", altitude, "  </ul>"]
     if x.get("repere"):
-        lignes.append(f"  <p><strong>Repère de terrain.</strong> {e(x['repere'])}</p>")
+        ou.append(f"  <p><strong>Repère de terrain.</strong> {e(x['repere'])}</p>")
+    lignes += a_cote(f"Où {il} pousse", ou, ident="ou")
     if p and p.astuces:
-        lignes += [f'  <h2 id="astuces">Astuces pour {"la" if il == "elle" else "le"} trouver</h2>', '  <ul class="astuces">']
-        lignes += [f"    <li>{e(t)}</li>" for t in p.astuces]
-        lignes.append("  </ul>")
-    lignes += ['  <h2 id="quand">Quand</h2>',
-               f"  <p>{e(x['meteo_texte'])}</p>",
-               "  <ul>",
-               f"    <li>Saison : pleine du {date_courte(s1)} au {date_courte(s2)}, possible du {date_courte(s0)} "
-               f"au {date_courte(s3)} ({CENTRE} ; {SUD}).</li>",
-               f"    <li>Pluie, du {jmax}e au {jmin}e jour avant : rien sous {fr(p0)}{NBSP}mm, pleine pousse "
-               f"dès {fr(p1)}{NBSP}mm.</li>",
-               f"    <li>Sol : au mieux entre {fr(t1)} et {fr(t2)}{NBSP}°C en moyenne sur les 7 jours "
-               f"précédents ; rien sous {fr(t0)}{NBSP}°C ni au-dessus de {fr(t3)}{NBSP}°C.</li>",
-               f"    <li>Gel : chaque jour de gel de la semaine multiplie l'indice par {fr(x['gel'])}.</li>",
-               "  </ul>",
-               '  <h2 id="ressemblance">À quoi ' + il + " ressemble</h2>",
-               '  <p class="muet"><strong>Ces lignes aident à chercher, jamais à identifier.</strong></p>',
-               f"  <p>{e(x['description'])}</p>"]
+        lignes += a_cote(f"Astuces pour {'la' if il == 'elle' else 'le'} trouver",
+                         ['  <ul class="astuces">'] + [f"    <li>{e(t)}</li>" for t in p.astuces] + ["  </ul>"],
+                         ident="astuces")
+    lignes += a_cote(f"Ce qui {'la' if il == 'elle' else 'le'} fait sortir", [
+        f"  <p>{e(x['meteo_texte'])}</p>",
+        '  <dl class="reperes">',
+        f"    <div><dt>Saison</dt><dd>Pleine du {date_courte(s1)} au {date_courte(s2)}, possible du {date_courte(s0)} "
+        f"au {date_courte(s3)} ({CENTRE} ; {SUD}).</dd></div>",
+        f"    <div><dt>Pluie</dt><dd>Du {jmax}e au {jmin}e jour avant : rien sous {fr(p0)}{NBSP}mm, pleine pousse "
+        f"dès {fr(p1)}{NBSP}mm.</dd></div>",
+        f"    <div><dt>Sol</dt><dd>Au mieux entre {fr(t1)} et {fr(t2)}{NBSP}°C en moyenne sur les 7 jours "
+        f"précédents ; rien sous {fr(t0)}{NBSP}°C ni au-dessus de {fr(t3)}{NBSP}°C.</dd></div>",
+        f"    <div><dt>Gel</dt><dd>Chaque jour de gel de la semaine multiplie l'indice par {fr(x['gel'])}.</dd></div>",
+        "  </dl>"], ident="quand")
+    # À quoi elle ressemble et ses sosies : le seul fond coloré de la page, c'est ce qu'il ne faut pas manquer.
+    portrait = [f"  <p>{e(x['description'])}</p>"]
     if x.get("confusions"):
-        lignes.append(f"  <p><strong>Sosies.</strong> {e(x['confusions'])}</p>")
+        portrait.append(f"  <p><strong>Sosies.</strong> {e(x['confusions'])}</p>")
     if x.get("avertissement"):
-        lignes.append(f"  <p><strong>{e(x['avertissement'])}</strong></p>")
+        portrait.append(f"  <p><strong>{e(x['avertissement'])}</strong></p>")
+    lignes += a_cote(f"À quoi {il} ressemble, et ses sosies" if x.get("confusions") else f"À quoi {il} ressemble",
+                     portrait, note="<strong>Ces lignes aident à chercher, jamais à identifier.</strong>",
+                     ident="ressemblance", classe="prudence")
     # La lettre de la pousse (audit du 2026-12-20) : être prévenu quand l'espèce revient, ou pousse.
     hors = mois_saison(x["saison"])[jours[0].month - 1] not in ("plein", "possible")
     sujet = article(x["de"])
@@ -254,115 +248,56 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
         f"Un e-mail quand {sujet} {'revient' if hors else 'pousse'} dans votre département, puis chaque jeudi en "
         "saison : le week-end espèce par espèce et les forêts publiques les mieux placées.",
         departements=departements, espece=x["code"], racine=R)
-    lignes += ['  <h2 id="verification">Ce que la carte en sait</h2>'] + ce_que_la_carte_en_sait(x, validation)
+    su = ce_que_la_carte_en_sait(x, validation)
     if x.get("par_departement"):
-        lignes.append(f'  <p><strong>Sur la carte.</strong> {e(x["par_departement"])} La carte dit, département '
-                      "par département, si c'est la période.</p>")
-    lignes += [f'  <p class="muet">Limite : {e(lim)}</p>' for lim in x.get("limites") or []]
-    lignes.append(f'  <p><a href="{R}validation.html">Le détail de la vérification</a> · '
-                  f'<a href="{R}methode.html">Toutes les règles du calcul</a></p>')
+        su.append(f'  <p><strong>Sur la carte.</strong> {e(x["par_departement"])} La carte dit, département '
+                  "par département, si c'est la période.</p>")
+    su += [f'  <p class="muet">Limite : {e(lim)}</p>' for lim in x.get("limites") or []]
+    su.append(f'  <p><a href="{R}validation.html">Le détail de la vérification</a> · '
+              f'<a href="{R}methode.html">Toutes les règles du calcul</a></p>')
+    lignes += a_cote("Ce que la carte en sait", su, ident="verification")
     if p:
-        lignes += en_cuisine(x, p, R)
-    lignes += ["  </div>", "  </div>"]
+        lignes += en_cuisine(x, p)
     return haut + "\n".join(lignes) + "\n" + pied(R)
 
 
-def tableau_saisons(especes: list[dict], mois: int, racine: str) -> list[str]:
-    """Le calendrier de toutes les espèces, mois par mois (le mois `mois` entouré) : chaque espèce
-    mène à sa fiche, chaque mois à sa page (`calendrier/<mois>/`). `racine` : de la page à la racine."""
-    tete_mois = "".join(f'<th scope="col"{' class="actuel"' if k + 1 == mois else ""}>'
-                        f'<a href="{racine}{chemin_mois(k + 1)}">{m}</a></th>' for k, m in enumerate(MOIS_COURTS))
-    rangs = []
-    for x in sorted(especes, key=lambda x: (x.get("milieu") == "pre", x["saison"][1])):
-        cases = "".join(f'<td class="{c}{" actuel" if k + 1 == mois else ""}"></td>'
-                        for k, c in enumerate(mois_saison(x["saison"])))
-        rangs.append(f'<tr><th scope="row"><a href="{racine}{chemin_espece(x["code"])}">{icone(racine, x["code"], 24)}'
-                     f'{e(x["nom"])}</a></th>{cases}</tr>')
-    return [f'  <p class="muet">Dates {CENTRE} ; {SUD}. Une saison dit quand chercher, pas si ça pousse.</p>',
-            '  <div class="tableau"><table class="calendrier">',
-            f"  <thead><tr>{COIN}{tete_mois}</tr></thead>",
-            f"  <tbody>{''.join(rangs)}</tbody>",
-            "  </table></div>",
-            '  <div class="legende-semaine"><span><span class="pastille cal-plein"></span>pleine saison</span>'
-            '<span><span class="pastille cal-possible"></span>possible</span></div>']
-
-
-def page_index(especes: list[dict], nat: dict, jours: list[date], noms: dict, genere_le: str,
-               photos: dict | None = None) -> str:
-    """Toutes les espèces d'un coup d'œil : celle du moment, une fiche illustrée par espèce avec
-    ses mois de saison, le calendrier complet, les crédits des photos."""
-    photos = photos or {}
-    foret = [x for x in especes if x.get("milieu", "foret") == "foret"]
-    pres = [x for x in especes if x.get("milieu") == "pre"]
+def page_index(especes: list[dict], nat: dict, jours: list[date], genere_le: str) -> str:
+    """Toutes les espèces d'un coup d'œil, dans l'ordre de leur saison : le dessin, le nom, la saveur, le verdict
+    du jour quand elle est de saison, et l'année en douze cases. Chaque ligne mène à la fiche."""
     haut = tete("Les champignons de la carte : saisons, milieux, où les chercher",
                 f"Les {len(especes)} champignons de la carte : leurs milieux, leur saison mois par mois, "
                 "leurs sosies, et où les conditions sont bonnes aujourd'hui en France.",
                 "../", f"{DOSSIER}/", image=image_partage("france", genere_le),
                 ld=[fil_ariane([("./", NOM), (f"{DOSSIER}/", "Les espèces")])])
-    mois = jours[0].month
-    ordre = ordre_saison(especes, nat)
-    lignes = bandeau("Les espèces", "Les champignons de la carte", [
-        f'  <p class="chapeau">{len(foret)} espèces de forêt, sur la carte case par case, et {len(pres)} '
-        "des prés, commune par commune : leur saison mois par mois, leurs milieux, à quoi elles "
-        "ressemblent, leur saveur, et où les conditions sont bonnes aujourd'hui.</p>"])
-
-    # L'espèce du moment : la mieux placée aujourd'hui en France.
-    vedette = ordre[0]
-    n = meilleur_niveau(nat[vedette["code"]][0])
-    if n not in (0, None):
-        t = etat_espece(nat[vedette["code"]], jours, noms, "../", bool(vedette.get("par_departement")))
-        lignes += ['  <section class="vedette">',
-                   f"  {figure_photo(vedette, photos.get(vedette['code']), classe='photo vedette-photo', paresseuse=False)}",
-                   '  <div class="vedette-texte">',
-                   f'  <p class="sur-titre">En ce moment · {MOIS_COURTS[mois - 1].rstrip(".")} {jours[0].year}</p>',
-                   f'  <h2><a href="{vedette["code"].replace("_", "-")}/">{e(vedette["nom"])}</a> '
-                   f'<span class="latin">{e(vedette["latin"])}</span></h2>',
-                   f"  <p>{t[:1].upper()}{t[1:]}.</p>"]
-        if habituel(vedette):
-            lignes.append(f'  <p class="habituel">{e(habituel(vedette))}.</p>')
-        lignes += [f'  <p class="muet">{e(vedette["habitat_texte"])}</p>',
-                   f'  <p class="actions"><a class="bouton principal" href="{vedette["code"].replace("_", "-")}/">La fiche</a>'
-                   f'<a class="bouton" href="../en-ce-moment.html#{vedette["code"]}">La semaine en France</a></p>',
-                   "  </div></section>"]
-
-    def fiche(x):
-        j0 = nat[x["code"]][0]
-        n = meilleur_niveau(j0)
-        etat = ("hors saison" if n in (0, None) else "défavorable partout" if n == 1 else
-                "pas en ce moment" if x.get("par_departement") and n == 1 else
-                f"{mot(x, n)} dans {departements_de(len(j0[n]))}")
-        milieu = "Prés" if x.get("milieu") == "pre" else "Forêt"
-        h = habituel(x) if n not in (0, None) else ""
-        return (f'    <li data-milieu="{x.get("milieu", "foret")}" data-saison="{"non" if n in (0, None) else "oui"}">'
-                f'<a href="{x["code"].replace("_", "-")}/">'
-                f'{figure_photo(x, photos.get(x["code"]), classe="photo vignette-espece", credit=False)}'
-                f'<span class="badges"><span class="badge">{milieu}</span>'
-                f'<span class="badge n{n or 0}">{e(etat)}</span></span>'
-                + (f'<span class="habituel">{e(h)}</span>' if h else "") +
-                f'<strong>{e(x["nom"])}</strong><span class="latin">{e(x["latin"])}</span>'
-                + (f'<span class="saveur">{s}</span>' if (s := note_saveur(PORTRAITS.get(x["code"]))) else "") +
-                f'{calendrier_mois(x["saison"], mois)}</a></li>')
-
-    lignes += ["  <h2>Toutes les espèces</h2>",
-               '  <div class="legende-semaine"><span><span class="pastille cal-plein"></span>pleine saison</span>'
-               '<span><span class="pastille cal-possible"></span>possible</span>'
-               '<span><span class="pastille cal-actuel"></span>ce mois-ci</span></div>',
-               # Les filtres : cachés sans JavaScript (toutes les fiches restent visibles).
-               '  <p class="filtres" data-filtres hidden>'
+    ordre, mois = ordre_annee(especes), jours[0].month
+    pres = [x for x in especes if x.get("milieu") == "pre"]
+    lignes = bandeau("Les champignons, dans l'ordre de leur saison", [
+        f'  <p class="reponse">{len(especes)} espèces, {e(article(ordre[0]["de"]))} en tête et '
+        f'{e(article(ordre[-1]["de"]))} pour finir l\'année. {len(especes) - len(pres)} poussent en forêt, '
+        f"{len(pres)} dans les prés.</p>"])
+    # Les filtres : cachés sans JavaScript (toutes les lignes restent visibles).
+    lignes += ['  <div class="onglets-page" role="group" aria-label="Filtrer" data-filtres hidden>'
                '<button type="button" data-filtre="tout" aria-pressed="true">Toutes</button>'
-               '<button type="button" data-filtre="saison" aria-pressed="false">En saison</button>'
-               '<button type="button" data-filtre="foret" aria-pressed="false">Forêt</button>'
-               '<button type="button" data-filtre="pre" aria-pressed="false">Prés</button></p>',
-               '  <ul class="fiches-especes">'] + [fiche(x) for x in ordre] + ["  </ul>"]
-
-    # Le calendrier : toutes les espèces, mois par mois ; chaque mois mène à sa page.
-    lignes += ["  <h2>Le calendrier des saisons</h2>"] + tableau_saisons(especes, mois, "../") + [
-        '  <p><a href="../calendrier/">Le calendrier, mois par mois</a></p>']
-    if photos:
-        lignes += ["  <h2>Crédits des photos</h2>", '  <ul class="credits">']
-        lignes += [f"    <li>{e(x['nom'])} : {credit_photo(photos[x['code']])[len('Photo : '):]}</li>"
-                   for x in especes if x["code"] in photos]
-        lignes += ["  </ul>"]
+               '<button type="button" data-filtre="saison" aria-pressed="false">En saison aujourd\'hui</button>'
+               '<button type="button" data-filtre="foret" aria-pressed="false">En forêt</button>'
+               '<button type="button" data-filtre="pre" aria-pressed="false">Dans les prés</button></div>',
+               '  <ul class="saisons especes-liste">']
+    for x in ordre:
+        jour = nat[x["code"]][0]
+        en_saison = meilleur_niveau(jour) not in (0, None)
+        saveur = SAVEURS[p.saveur] if (p := PORTRAITS.get(x["code"])) and p.saveur else "sans note"
+        milieu = "dans les prés" if x.get("milieu") == "pre" else "en forêt"
+        lignes.append(
+            f'    <li data-milieu="{x.get("milieu", "foret")}" data-saison="{"oui" if en_saison else "non"}">'
+            f'<a class="nom-espece" href="{x["code"].replace("_", "-")}/">{icone("../", x["code"], 52)}'
+            f'<span><strong>{e(x["nom"])}</strong><small class="latin">{e(x["latin"])}</small>'
+            + (f"<small>Aujourd'hui : {e(etiquette(x, jour))}</small>" if en_saison else "") + "</span></a>"
+            f'<span class="saveur">{saveur}<small>{milieu}</small></span>{calendrier_mois(x["saison"], mois)}</li>')
+    lignes += ["  </ul>", LEGENDE_MOIS,
+               f'  <p class="muet">« Excellent », « bon » : la réputation de l\'espèce en cuisine. Dates {CENTRE} ; {SUD}. '
+               "Une saison dit quand chercher, pas si ça pousse.</p>"]
+    lignes += a_cote("Mois par mois", ["  <p>" + ", ".join(
+        f'<a href="../{chemin_mois(m)}">{nom}</a>' for m, nom in enumerate(MOIS, start=1)) + ".</p>"])
     return haut + "\n".join(lignes) + "\n" + pied("../")
 
 
@@ -371,7 +306,6 @@ def ecrire(site: Path, departements: list[dict], regles: dict, legendes: dict, r
     """Écrit les fiches et leur sommaire ; rend leurs chemins depuis la racine."""
     especes = regles["especes"]
     nat = national(especes, departements, resumes, len(jours))
-    noms = {d["code"]: d["nom"] for d in departements}
     par_espece = (validation or {}).get("regions", {}).get("france", {}).get("especes", {})
     photos = charger_photos()
     dossier = site / DOSSIER
@@ -385,5 +319,5 @@ def ecrire(site: Path, departements: list[dict], regles: dict, legendes: dict, r
         # L'ancienne adresse (avant le 2026-11-07) renvoie à la nouvelle.
         (dossier / f"{x['code']}.html").write_text(
             renvoi(f"{x['code'].replace('_', '-')}/", chemin, x["nom"]), encoding="utf-8")
-    (dossier / "index.html").write_text(page_index(especes, nat, jours, noms, genere_le, photos), encoding="utf-8")
+    (dossier / "index.html").write_text(page_index(especes, nat, jours, genere_le), encoding="utf-8")
     return [f"{DOSSIER}/"] + [chemin_espece(x["code"]) for x in especes]

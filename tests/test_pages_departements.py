@@ -56,11 +56,11 @@ def test_page_departement():
     assert "<title>Où trouver des champignons en Vendée (85) cette semaine</title>" in page
     assert "<h1>Où trouver des champignons en Vendée cette semaine</h1>" in page
     assert len(re.search(r'<meta name="description" content="([^"]+)"', page).group(1)) <= 160   # ce que Google affiche
-    assert '<header class="bandeau">' in page and '<p class="sur-titre">La champimétéo du jour · département 85</p>' in page
-    assert '<p class="en-bref">Aujourd&#x27;hui, bonnes conditions pour le cèpe.</p>' in page
+    assert '<header class="dep-tete">' in page and "sur-titre" not in page
+    assert '<p class="reponse">Aujourd&#x27;hui, bonnes conditions pour le cèpe.</p>' in page
     assert '<footer class="pied-site">' in page                              # le pied commun
-    assert "Calculé le dimanche 1er novembre 2026 à 6 h 20" in page          # heure de Paris, heure d'hiver
-    assert len(re.findall(r'<a class="niveau n\w"', page)) == 3 * 8
+    assert "Calculé le dimanche 1er novembre 2026 à 6\u00a0h\u00a020" in page          # heure de Paris, heure d'hiver
+    assert len(re.findall(r'<a class="niveau n\w"', page)) == 2 * 8       # la morille, hors saison toute la semaine, n'y est pas
     # Les sources, une phrase en bas, renvoyant aux licences et à la méthode ; l'ONF seulement avec des forêts nommées.
     assert '<p class="muet sources">Sources : BD Forêt (IGN), lithologie (BRGM), météo Open-Meteo. ' in page
     assert 'href="../../a-propos.html">Licences</a>' in page and 'href="../../methode.html">Méthode</a>' in page
@@ -68,8 +68,8 @@ def test_page_departement():
     assert 'href="../../carte/#departement=85&amp;espece=cepe&amp;jour=2026-11-03"' in page   # sous /carte/
     assert "Saint-&lt;Mesmin&gt;" in page and "<Mesmin>" not in page        # échappé
     # Un bloc pour l'espèce favorable ; les autres en une phrase (le tableau les montre toutes).
-    assert '<h3><a href="../../especes/cepe/">Cèpe</a>' in page             # chaque espèce mène à sa fiche
-    assert '>Girolle</a> <span class="latin">' not in page
+    detail = page.split('<ul class="ou">')[1].split("</ul>")[0]
+    assert re.findall(r'<a class="nom-espece" href="../../especes/(.+?)/">', detail) == ["cepe"]   # et mène à sa fiche
     assert ('<p class="muet">Aucun jour favorable cette semaine : '
             '<a href="../../especes/girolle/">la girolle</a>.</p>') in page
     assert '<p class="muet">Hors saison toute la semaine : <a href="../../especes/morille/">la morille</a>.</p>' in page
@@ -128,7 +128,7 @@ def test_donnees_structurees_du_departement():
     assert set(types) == {"WebPage", "BreadcrumbList", "FAQPage"}
     assert [x["name"] for x in types["BreadcrumbList"]["itemListElement"]] == [pages.NOM, "Départements", "Landes"]
     assert types["BreadcrumbList"]["itemListElement"][2]["item"] == f"{pages.ADRESSE}departements/landes/"
-    faq = page.split('<section class="faq">')[1].split("</section>")[0]
+    faq = page.split('<section class="a-cote faq">')[1].split("</section>")[0]
     visibles = [(html.unescape(q), html.unescape(rep))
                 for q, rep in re.findall(r"<h3>(.+?)</h3>\n  <p>(.+?)</p>", faq)]
     attendues = [(q["name"], q["acceptedAnswer"]["text"]) for q in types["FAQPage"]["mainEntity"]]
@@ -160,7 +160,7 @@ def test_voisins_et_prepositions():
                ({"code": "79", "nom": "Deux-Sèvres"}, resumes([1] * 8, [1] * 8, [0] * 8))]
     page = P.page_departement({"code": "85", "nom": "Vendée"}, ESPECES, r, JOURS, "2026-11-01T05:20+00:00", voisins)
     assert '<li><a href="../loire-atlantique/">Loire-Atlantique (44)</a> : par endroits pour la girolle</li>' in page
-    assert '<li><a href="../deux-sevres/">Deux-Sèvres (79)</a> : rien de favorable aujourd&#x27;hui</li>' in page
+    assert '<li><a href="../deux-sevres/">Deux-Sèvres (79)</a></li>' in page
     assert [pages.dans(c, n) for c, n in (("85", "Vendée"), ("40", "Landes"), ("01", "Ain"), ("75", "Paris"),
                                           ("83", "Var"), ("26", "Drôme"))] == \
         ["en Vendée", "dans les Landes", "dans l'Ain", "à Paris", "dans le Var", "dans la Drôme"]
@@ -268,7 +268,7 @@ def test_prochaines_saisons():
     assert all(d > decembre[0] for _, d in prochaines)
     assert P.phrase_prochaines(prochaines).startswith("Prochaine pleine saison ici : la morille ")
     page = P.page_departement(dep, especes, r, decembre, "2026-12-20T05:20+00:00")
-    assert "Prochaine pleine saison ici : la morille" in re.search(r'<header class="bandeau">.*?</header>', page, re.S).group(0)
+    assert "Prochaine pleine saison ici : la morille" in re.search(r'<header class="dep-tete">.*?</header>', page, re.S).group(0)
     assert 'href="../../carte/#departement=85&amp;espece=morille">La saison typique de la morille sur la carte</a>' in page
     # En saison, la phrase descend en bas de page, avec les espèces hors saison.
     page = P.page_departement(dep, ESPECES, resumes([4] * 8, [1] * 8, [0] * 8), JOURS, "2026-11-01T05:20+00:00")

@@ -15,14 +15,16 @@ import json
 import re
 
 from .forets import STATUTS
-from .modele import prochaines_saisons
+from . import especes as E
+from .modele import assez_haut, prochaines_saisons
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
-from .pages import (COIN, JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, mot, court, NOM, PARTAGER, article, bandeau, calcule_pour, chemin_departement,
+from .pages import (COIN, JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, mot, court, NOM, PARTAGER, a_cote, article, bandeau, calcule_pour, chemin_departement,
                     chemin_espece, cle_departement, lien_carte, renvoi, slug,
                     dans, date_courte, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
-                    meilleur_niveau, national, ordre_saison, page_web, pct, pied, surface_bonne, tete)
-from .redaction import COURTS_PERIODE, NBSP, NIVEAUX, altitude, nombre
+                    meilleur_niveau, national, nom_espece, ordre_annee, ordre_saison, page_web, pct, pied, rangs_saison,
+                    surface_bonne, tete)
+from .redaction import COURTS_PERIODE, MOIS, NBSP, NIVEAUX, altitude, nombre
 
 DOSSIER = "departements"                  # sous site/, à côté de la carte
 
@@ -252,36 +254,88 @@ def forets_devant(forets: list[dict] | None, especes: list[dict], resumes: dict)
 
 
 def section_forets(forets: list[dict], especes: list[dict], jours: list[date], lieu: str) -> list[str]:
-    """« Où chercher : les forêts publiques » : un tableau des plus grandes forêts publiques du
-    département, chacune avec son espèce la mieux placée aujourd'hui et son meilleur jour."""
-    classees = classer_forets(forets, especes)[:FORETS_MAX]
+    """« Où chercher : les forêts publiques » : un tableau des forêts publiques du département, chacune avec son
+    espèce la mieux placée aujourd'hui et son meilleur jour. Quand rien n'y pousse de la semaine, les plus grandes,
+    avec leur surface : dix lignes « rien de favorable » n'apprenaient rien (2026-12-22)."""
+    classees = classer_forets(forets, especes)
     if not classees:
         return []
-    lignes = [f'  <h2 id="forets">Où chercher {e(lieu)} : les forêts publiques</h2>',
-              f"  <p>Les {len(classees)} forêts publiques les mieux placées aujourd'hui parmi celles de plus de "
-              "100 ha (domaniales, communales, départementales), où l'on peut ramasser jusqu'à 5 litres, sauf "
-              "règle locale plus stricte. Chaque forêt est jugée sur l'ensemble de ses bois, hors zones "
-              "protégées.</p>",
-              '  <div class="tableau"><table class="forets">',
-              "  <thead><tr><th scope=\"col\">Forêt</th><th scope=\"col\">Aujourd'hui</th>"
-              "<th scope=\"col\">Meilleur jour</th></tr></thead>",
-              "  <tbody>"]
-    for f, x, n in classees:
-        auj = f"{x['nom']} : {NIVEAUX_COURTS[n]}" if x and n >= 2 else (
-            "hors saison" if n == 0 else "rien de favorable")
+    def meilleur_jour(f):
         cands = [(j["niveau"], j["part_bon"], -k, z, k) for z in especes
                  for k, j in enumerate((f.get("especes", {}).get(z["code"]) or [])[:len(jours)])]
+        b = max(cands, key=lambda c: c[:3], default=None)
+        return (jours[b[4]], b[3], b[0]) if b and b[0] >= 2 else None
+    droit = (f"Celles de plus de 100{NBSP}ha. L'autorisation de cueillir y est présumée jusqu'à 5{NBSP}litres, sauf règle locale "
+             "plus stricte : une forêt peut avoir sa réserve ou son arrêté, renseignez-vous auprès de l'ONF ou de la "
+             "mairie.")
+    pousse = any(n >= 2 or meilleur_jour(f) for f, _, n in classees)
+    if pousse:
+        classees = classees[:FORETS_MAX]
+        entete = ('<th scope="col">Forêt</th><th scope="col">Aujourd\'hui</th><th scope="col">Meilleur jour</th>')
+    else:
+        classees = sorted(classees, key=lambda t: -t[0]["ha"])[:FORETS_MAX]
+        entete = '<th scope="col">Forêt</th><th scope="col">Propriété</th><th scope="col" class="num">Surface</th>'
+    lignes = ['  <div class="tableau"><table class="forets">', f"  <thead><tr>{entete}</tr></thead>", "  <tbody>"]
+    for f, x, n in classees:
+        if not pousse:
+            lignes.append(f'    <tr><th scope="row">{e(f["nom"])}</th><td>{_propriete(f)}</td>'
+                          f'<td class="num">{nombre(f["ha"])}{NBSP}ha</td></tr>')
+            continue
+        auj = f"{x['nom']} : {NIVEAUX_COURTS[n]}" if x and n >= 2 else (
+            "hors saison" if n == 0 else "rien de favorable")
         semaine = "—"
-        if cands and (b := max(cands, key=lambda c: c[:3]))[0] >= 2:
-            d = jours[b[4]]
-            semaine = f"{JOURS_COURTS[d.weekday()]} {d.day} : {b[3]['nom'].lower()}, {NIVEAUX_COURTS[b[0]]}"
+        if (m := meilleur_jour(f)):
+            semaine = f"{JOURS_COURTS[m[0].weekday()]} {m[0].day} : {m[1]['nom'].lower()}, {NIVEAUX_COURTS[m[2]]}"
         statut = f" · {_statut(f)}" if _statut(f) else ""
-        lignes.append(f'    <tr><th scope="row">{e(f["nom"])}<span class="cl">{nombre(f["ha"])} ha{statut}</span></th>'
+        lignes.append(f'    <tr><th scope="row">{e(f["nom"])}<span class="cl">{nombre(f["ha"])}{NBSP}ha{statut}</span></th>'
                       f"<td>{e(auj)}</td><td>{e(semaine)}</td></tr>")
     lignes += ["  </tbody></table></div>",
-               '  <p class="muet">Une forêt publique peut avoir sa réserve ou son arrêté : renseignez-vous auprès '
-               "de l'ONF ou de la mairie. Forêts : IGN, BD TOPO.</p>"]
-    return lignes
+               '  <p class="muet">Chaque forêt est jugée sur l\'ensemble de ses bois, hors zones protégées. '
+               "Forêts : IGN, BD TOPO.</p>"]
+    titre = f"Où chercher {lieu} : les forêts publiques" if pousse else f"Les plus grandes forêts publiques {lieu}"
+    return a_cote(titre, lignes, note=e(droit), ident="forets")
+
+
+def _propriete(f: dict) -> str:
+    """« domaniale », « communale »… d'après la nature ou le nom de la forêt."""
+    m = re.search(r"domaniale|communale|départementale|sectionale|indivise|régionale|syndicale", f["nom"].lower())
+    return "domaniale" if f["nature"] == "domaniale" else m.group(0) if m else "publique"
+
+
+# --- La petite carte du département (`figures.py`) ----------------------------------------
+
+def espece_a_montrer(especes: list[dict], resumes: dict) -> str | None:
+    """L'espèce dont la page montre la carte du jour : la mieux placée aujourd'hui, si elle est au moins possible et
+    qu'elle a une carte de forêt ; None sinon (la page montre alors le meilleur mois de l'année)."""
+    x = meilleure_espece([x for x in especes if x.get("milieu") != "pre" and not x.get("par_departement")], resumes)
+    return x["code"] if x and resumes[x["code"]][0]["niveau"] >= 2 else None
+
+
+def figure_departement(dep: dict, figure: dict | None, especes: list[dict], genere_le: str, R: str) -> list[str]:
+    x = next((x for x in especes if figure and x["code"] == figure["espece"]), None)
+    if x is None:
+        return []
+    mois = figure["mois"]
+    quand = f"en {MOIS[mois - 1]}" if mois else "aujourd'hui"
+    sujet = _majuscule(article(x["de"]))
+    precision = ", un mois typique (moyenne de trois années)" if mois else ""
+    w, h = figure["taille"]
+    trace = ""
+    if "boite" in figure:
+        trace = (f'<svg viewBox="{" ".join(f"{v:g}" for v in figure["boite"])}" aria-hidden="true">'
+                 f'<path d="{figure["trace"]}"></path></svg>')
+    lien = lien_carte(R, dep["code"], x["code"])
+    alt = f"{dep['nom']} : l'indice {x['de']} {quand}, forêt par forêt, du plus pâle au plus foncé"
+    return ['  <figure class="dep-carte">',
+            f'  <a href="{lien}" style="aspect-ratio: {w} / {h}"><img src="{R}{image_partage("carte-" + dep["code"], genere_le)}" '
+            f'width="{w}" height="{h}" alt="{e(alt)}">{trace}</a>',
+            f"  <figcaption><strong>{e(sujet)} {quand}</strong>{precision}</figcaption>", ECHELLE_INDICE, "  </figure>"]
+
+
+# L'échelle de l'indice sous cette carte : la forêt, puis les classes (`modele.CLASSES`).
+ECHELLE_INDICE = ('  <div class="echelle">' + "".join(
+    f'<span class="{c}">{t}</span>' for c, t in (("foret", "très faible"), ("c1", "faible"), ("c2", "moyen"), ("c3", "bon"),
+                                                ("c4", "très bon"), ("c5", "excellent"))) + "</div>")
 
 
 # --- Ce qui revient, quand rien ne pousse (audit du 2026-12-20) ---------------------------
@@ -395,11 +449,13 @@ def questions(dep: dict, especes: list[dict], resumes: dict, jours: list[date], 
 
 
 def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[date], genere_le: str,
-                     voisins: list[tuple[dict, dict]] | None = None, forets: list[dict] | None = None) -> str:
+                     voisins: list[tuple[dict, dict]] | None = None, forets: list[dict] | None = None,
+                     figure: dict | None = None) -> str:
     """`dep` : {code, nom} ; `especes` : règles (code, nom, de, latin, habituel) ; `resumes` : par
     espèce, un résumé par jour (`export_france.faits` + `redaction.rediger`) ; `jours` : les dates ;
     `voisins` : les départements qui le touchent, avec leurs résumés ; `forets` : ses forêts
-    publiques nommées, avec leur verdict par espèce et par jour (`export_france.verdict_foret`)."""
+    publiques nommées, avec leur verdict par espèce et par jour (`export_france.verdict_foret`) ;
+    `figure` : sa petite carte (`figures.ecrire`)."""
     code, nom = dep["code"], dep["nom"]
     lieu = dans(code, nom)
     chemin = chemin_departement(code, nom)
@@ -422,76 +478,87 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     if prochaines and rien_aujourdhui:
         typique = lien_carte(R, code, prochaines[0][0]["code"])
         a_venir = [f'  <p>{e(phrase_prochaines(prochaines))} <a href="{typique}">La saison typique {e(prochaines[0][0]["de"])} sur la carte</a>.</p>']
-    lignes = bandeau(
-        f"La champimétéo du jour · département {code}", f"Où trouver des champignons {e(lieu)} cette semaine",
-        [f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>',
-         f'  <p class="en-bref">{e(phrases[0])}{voir}</p>']
-        # Les espèces hors saison : en bas de page, avec celles qui n'ont aucun jour favorable.
-        + [f"  <p>{e(p)}</p>" for p in phrases[1:] if not p.startswith("Hors saison")] + a_venir
-        + [f'  <p class="actions"><a class="bouton principal" href="{carte}">Voir sur la carte</a>{PARTAGER}</p>'],
-        fil=f'<p class="fil"><a href="../">Départements</a> › {e(nom)}</p>')
-    if (cles := chiffres(especes, resumes, jours, forets)):
-        lignes.append('  <div class="chiffres">' + "".join(
-            f'<div class="chiffre"><span>{e(t)}</span><strong>{e(v)}</strong><span>{e(p)}</span></div>'
-            for t, v, p in cles) + "</div>")
+    lignes = ['  <header class="dep-tete">', "  <div>",
+              f'  <p class="fil"><a href="../">Départements</a> › {e(nom)}</p>',
+              f"  <h1>Où trouver des champignons {e(lieu)} cette semaine</h1>",
+              f'  <p class="reponse">{e(phrases[0])}{voir}</p>']
+    # Les espèces hors saison : plus bas, avec celles qui n'ont aucun jour favorable.
+    lignes += [f"  <p>{e(p)}</p>" for p in phrases[1:] if not p.startswith("Hors saison")] + a_venir
+    lignes += [f'  <p class="actions"><a class="bouton principal" href="{carte}">Voir sur la carte</a>{PARTAGER}</p>',
+               f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>', "  </div>"]
+    lignes += figure_departement(dep, figure, especes, genere_le, R) + ["  </header>"]
 
-    colonnes = "".join(f'<th scope="col"{classe_jour(d, k)}>{JOURS_COURTS[d.weekday()]}<br>{d.day}</th>'
-                     for k, d in enumerate(jours))
-    corps = []
-    for x in especes:
-        jours_x = resumes.get(x["code"]) or []
-        cases = []
-        for k, d in enumerate(jours):
-            r = jours_x[k] if k < len(jours_x) else None
-            n = r["niveau"] if r else None
-            texte = f"{x['nom']}, {date_longue(d)} : {r['verdict'].lower() if r else 'rien de calculé ici'}"
-            lien = lien_carte(R, code, x["code"], d.isoformat())
-            cases.append(f'<td><a class="niveau n{"x" if n is None else n}" href="{lien}" title="{e(texte)}" '
-                         f'aria-label="{e(texte)}">{"–" if n == 0 else ""}</a></td>')
-        corps.append(f'<tr><th scope="row">{e(x["nom"])}</th>{"".join(cases)}</tr>')
-    lignes += ["  <h2>La semaine, espèce par espèce</h2>",
-               '  <div class="tableau-semaine"><table class="semaine">',
-               f"  <thead><tr>{COIN}{colonnes}</tr></thead>",
-               f"  <tbody>{''.join(corps)}</tbody>",
-               "  </table></div>", LEGENDE.rstrip("\n"),
-               '  <p class="muet">Un clic ouvre ce jour sur la carte.</p>']
-
-    # Un bloc par espèce qui a au moins un jour favorable ; les autres tiennent en une phrase (le
-    # tableau de la semaine les montre toutes).
-    rien, hors, absentes = [], [], []
+    # La semaine, quand il s'y passe quelque chose : les espèces en saison un jour au moins. Sinon une phrase
+    # suffit, et l'année prend la place.
+    rien, hors, absentes, detail = [], [], [], []
     for x in especes:
         jours_x = resumes.get(x["code"]) or []
         lien_x = f'<a href="{R}{chemin_espece(x["code"])}">{e(article(x["de"]))}</a>'
         if not jours_x:
             absentes.append(lien_x)
-            continue
-        if all(r["niveau"] == 0 for r in jours_x):
+        elif all(r["niveau"] == 0 for r in jours_x):
             hors.append(lien_x)
-            continue
-        if max(r["niveau"] for r in jours_x) <= 1:
+        elif max(r["niveau"] for r in jours_x) <= 1:
             rien.append(lien_x)
-            continue
-        lignes.append(f'  <section class="carte-espece"><h3><a href="{R}{chemin_espece(x["code"])}">{e(x["nom"])}</a> '
-                      f'<span class="latin">{e(x["latin"])}</span></h3>')
-        r0 = jours_x[0]
-        k = max(range(len(jours_x)), key=lambda k: (jours_x[k]["niveau"], jours_x[k]["indice_moyen"], -k))
-        # Le meilleur jour, seulement s'il n'est pas aujourd'hui.
-        mieux = (f" Meilleur jour : {date_longue(jours[k])} ({court(x, jours_x[k])})."
-                 if k > 0 and jours_x[k]["niveau"] > r0["niveau"] else "")
-        lignes.append(f"  <p><strong>Aujourd'hui : {e(r0['verdict'])}.</strong> {e(' '.join(r0['phrases']))}"
-                      f"{e(mieux)}</p>")
-        if x.get("par_departement"):
-            lignes.append(f'  <p class="muet">{e(x["par_departement"])}</p>')
-        if r0["niveau"] >= 2 and r0["communes"]:
-            lignes.append("  <p>Communes les mieux placées : "
-                          f"{e(enumerer([c['nom'] for c in r0['communes'][:4]]))}.</p>")
-        lignes.append("  </section>")
+        else:
+            detail.append(x)
+    if detail:
+        colonnes = "".join(f'<th scope="col"{classe_jour(d, k)}>{JOURS_COURTS[d.weekday()]}<br>{d.day}</th>'
+                           for k, d in enumerate(jours))
+        corps = []
+        for x in especes:
+            jours_x = resumes.get(x["code"]) or []
+            if not any(r["niveau"] for r in jours_x):
+                continue
+            cases = []
+            for k, d in enumerate(jours):
+                r = jours_x[k] if k < len(jours_x) else None
+                n = r["niveau"] if r else None
+                texte = f"{x['nom']}, {date_longue(d)} : {r['verdict'].lower() if r else 'rien de calculé ici'}"
+                lien = lien_carte(R, code, x["code"], d.isoformat())
+                cases.append(f'<td><a class="niveau n{"x" if n is None else n}" href="{lien}" title="{e(texte)}" '
+                             f'aria-label="{e(texte)}">{"–" if n == 0 else ""}</a></td>')
+            corps.append(f'<tr><th scope="row">{nom_espece(x, R, "")}</th>{"".join(cases)}</tr>')
+        lignes += ["  <h2>La semaine, espèce par espèce</h2>",
+                   '  <div class="tableau-semaine"><table class="semaine">',
+                   f"  <thead><tr>{COIN}{colonnes}</tr></thead>",
+                   f"  <tbody>{''.join(corps)}</tbody>",
+                   "  </table></div>", LEGENDE,
+                   '  <p class="muet">Un clic ouvre ce jour sur la carte.</p>', '  <ul class="ou">']
+        for x in detail:
+            jours_x = resumes[x["code"]]
+            r0 = jours_x[0]
+            k = max(range(len(jours_x)), key=lambda k: (jours_x[k]["niveau"], jours_x[k]["indice_moyen"], -k))
+            # Le meilleur jour, seulement s'il n'est pas aujourd'hui.
+            mieux = (f" Meilleur jour : {date_longue(jours[k])} ({court(x, jours_x[k])})."
+                     if k > 0 and jours_x[k]["niveau"] > r0["niveau"] else "")
+            lignes += [f"    <li>{nom_espece(x, R, x['latin'])}<div>",
+                       f"  <p><strong>Aujourd'hui : {e(r0['verdict'])}.</strong> {e(' '.join(r0['phrases']))}{e(mieux)}</p>"]
+            if x.get("par_departement"):
+                lignes.append(f'  <p class="muet">{e(x["par_departement"])}</p>')
+            if r0["niveau"] >= 2 and r0["communes"]:
+                lignes.append("  <p>Communes les mieux placées : "
+                              f"{e(enumerer([c['nom'] for c in r0['communes'][:4]]))}.</p>")
+            lignes.append("  </div></li>")
+        lignes.append("  </ul>")
     for liste, quoi in ((rien, "Aucun jour favorable cette semaine"), (hors, "Hors saison toute la semaine"),
                         (absentes, "Pas de forêt ni de pré calculé ici")):
         if liste:
             lignes.append(f'  <p class="muet">{quoi} : {enumerer(liste)}.</p>')
     if prochaines and not a_venir:
         lignes.append(f'  <p class="muet">{e(phrase_prochaines(prochaines))}</p>')
+    if detail and (cles := chiffres(especes, resumes, jours, forets)):
+        lignes += a_cote("En chiffres", ['  <dl class="reperes">'] + [
+            f"    <div><dt>{e(t)}</dt><dd><strong>{e(v)}</strong>, {e(p)}</dd></div>" for t, v, p in cles] + ["  </dl>"])
+
+    # L'année : chaque espèce calculée ici, sans celle de montagne là où il n'y en a pas.
+    lat = dep["centre"][0] if "centre" in dep else E.LATITUDE_REF
+    annee = [x for x in especes if x.get("saison") and (r := resumes.get(x["code"]))
+             and assez_haut(E.PAR_CODE[x["code"]], lat, r[0])]
+    if annee:
+        lignes += [f"  <h2>L'année {e(lieu)}</h2>"] + rangs_saison(ordre_annee(annee), jours[0].month, R)
+        lignes.append('  <p class="muet">Dates au centre de la France ; au sud, plus tôt au printemps et plus tard à '
+                      "l'automne.</p>")
     # La lettre de la pousse : « prévenez-moi » quand rien ne pousse, la lettre du jeudi sinon.
     if rien_aujourdhui:
         lignes += formulaire_lettre(f"Prévenez-moi quand ça repousse {lieu}",
@@ -501,41 +568,38 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
         lignes += formulaire_lettre(f"Le week-end {lieu}, chaque jeudi",
                                     "Un e-mail le jeudi en saison : le week-end espèce par espèce et les forêts "
                                     "publiques les mieux placées.", code, racine=R)
-    lignes += bloc_sortie(code)
 
     # Les sosies des espèces détaillées plus haut, tirés de leurs fiches.
     if (sx := sosies(especes, resumes)):
-        lignes += ["  <h2>Attention aux sosies</h2>",
-                   '  <p class="muet"><strong>Ces lignes aident à chercher, jamais à identifier.</strong> '
-                   f"{e(RAPPEL_SOSIES)}</p>"]
-        lignes += [f'  <p><strong><a href="{R}{chemin_espece(x["code"])}">{e(x["nom"])}</a>.</strong> {e(t)}</p>'
-                   for x, t in sx]
+        lignes += a_cote("Attention aux sosies", [
+            f'  <p><strong><a href="{R}{chemin_espece(x["code"])}">{e(x["nom"])}</a>.</strong> {e(t)}</p>'
+            for x, t in sx], note=f"<strong>Ces lignes aident à chercher, jamais à identifier.</strong> {e(RAPPEL_SOSIES)}",
+            classe="prudence")
 
     # Le portrait du département (`terroirs.py`, dix départements), puis les forêts publiques, après
     # les champignons de la semaine (demandes du 2026-11-14).
     if (t := TERROIRS.get(code)):
-        lignes += [f"  <h2>Les champignons {e(lieu)} : forêts, espèces, saisons</h2>",
-                   f"  <p><strong>Les forêts.</strong> {e(t.forets)}</p>",
-                   f"  <p><strong>Les espèces.</strong> {e(t.especes)}</p>",
-                   f"  <p><strong>Où chercher.</strong> {e(t.ou)}</p>",
-                   f"  <p><strong>Bon à savoir.</strong> {e(t.savoir)} La cueillette peut aussi être encadrée par "
-                   f'arrêté préfectoral ou municipal : renseignez-vous en mairie (<a href="{R}avant-de-partir.html">'
-                   "avant de partir</a>).</p>"]
+        lignes += a_cote(f"Les champignons {lieu} : forêts, espèces, saisons", [
+            "  <h3>Les forêts</h3>", f"  <p>{e(t.forets)}</p>",
+            "  <h3>Les espèces</h3>", f"  <p>{e(t.especes)}</p>",
+            "  <h3>Où chercher</h3>", f"  <p>{e(t.ou)}</p>",
+            "  <h3>Bon à savoir</h3>", f"  <p>{e(t.savoir)} La cueillette peut aussi être encadrée par "
+            f'arrêté préfectoral ou municipal : renseignez-vous en mairie (<a href="{R}avant-de-partir.html">'
+            "avant de partir</a>).</p>"])
     lignes += section_forets(forets or [], especes, jours, lieu)
 
-    lignes += ['  <section class="faq">', "  <h2>Questions fréquentes</h2>"]
-    for q, r in qr:
-        lignes += [f"  <h3>{e(q)}</h3>", f"  <p>{e(r)}</p>"]
-    lignes += ["  </section>"]
+    lignes += a_cote("Questions fréquentes", [l for q, r in qr for l in (f"  <h3>{e(q)}</h3>", f"  <p>{e(r)}</p>")],
+                     classe="faq")
 
     if voisins:
-        lignes += ["  <h2>Les départements voisins</h2>", '  <ul class="voisins">']
+        vus = ['  <ul class="voisins">']
         for d, r in voisins:
             y = meilleure_espece(especes, r)
             n = r[y["code"]][0]["niveau"] if y else 0
-            etat = f"{mot(y, n)} pour {article(y['de'])}" if n >= 2 else "rien de favorable aujourd'hui"
-            lignes.append(f'    <li><a href="../{slug(d["nom"])}/">{e(d["nom"])} ({d["code"]})</a> : {e(etat)}</li>')
-        lignes.append("  </ul>")
+            etat = f" : {mot(y, n)} pour {article(y['de'])}" if n >= 2 else ""
+            vus.append(f'    <li><a href="../{slug(d["nom"])}/">{e(d["nom"])} ({d["code"]})</a>{e(etat)}</li>')
+        lignes += a_cote("À côté", vus + ["  </ul>"])
+    lignes += bloc_sortie(code)
     lignes.append(f'  <p class="muet sources">{sources(R, bool(grandes))}</p>')
     return haut + "\n".join(lignes) + "\n" + pied(R)
 
@@ -566,8 +630,8 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
         n = _niveau(resumes.get(code, {}), esp, k)
         return "x" if n is None else str(n)
 
-    lignes = bandeau("Départements", "Champignons par département", [
-        '  <p class="chapeau">Choisissez une espèce et un jour ; un clic sur un département ouvre sa '
+    lignes = bandeau("Champignons par département", [
+        '  <p class="reponse">Choisissez une espèce et un jour ; un clic sur un département ouvre sa '
         "semaine.</p>",
 
         f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>'])
@@ -575,7 +639,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
         # Les choix (cachés sans JavaScript : la carte montre alors l'espèce du moment, aujourd'hui).
         boutons = "".join(
             f'<button type="button" class="espece-dep{" hors" if meilleur_niveau(nat[x["code"]][0]) in (0, None) else ""}" '
-            f'data-espece="{x["code"]}" aria-pressed="{str(x is defaut).lower()}">{icone("../", x["code"], 36)}'
+            f'data-espece="{x["code"]}" aria-pressed="{str(x is defaut).lower()}">{icone("../", x["code"], 30)}'
             f'<span>{e(x["nom"])}</span></button>' for x in ordre)
         jours_boutons = "".join(
             f'<button type="button" data-jour="{k}" aria-pressed="{str(k == 0).lower()}">'
@@ -602,7 +666,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
             "jours": [date_longue(d) for d in jours],
         }
         lignes += ['  <div class="choix-carte" data-carte-deps hidden>',
-                   f'  <div class="especes-dep" role="group" aria-label="Espèce">{boutons}</div>',
+                   f'  <div class="onglets-page especes-dep" role="group" aria-label="Espèce">{boutons}</div>',
                    f'  <div class="jours-dep" role="group" aria-label="Jour">{jours_boutons}</div>',
                    "  </div>",
                    '  <div class="carte-deps-bloc">',
@@ -612,13 +676,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                    "  </svg></figure>",
                    '  <div class="carte-deps-cote">',
                    f'  <h2 id="titre-carte-deps">{e(defaut["nom"])}, {e(date_longue(jours[0]))}</h2>',
-                   '  <div class="legende-semaine">',
-                   '    <span><span class="pastille n4"></span>favorable</span>',
-                   '    <span><span class="pastille n3"></span>par endroits</span>',
-                   '    <span><span class="pastille n2"></span>possible</span>',
-                   '    <span><span class="pastille n1"></span>défavorable</span>',
-                   '    <span><span class="pastille n0"></span>hors saison</span>',
-                   "  </div>",
+                   LEGENDE,
                    '  <div id="classement-deps">']
         lignes += _classement(defaut, nat[defaut["code"]][0], {d["code"]: d["nom"] for d in par_numero})
         lignes += ["  </div>",
@@ -627,10 +685,8 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                    "  </div>",
                    f'  <script type="application/json" id="niveaux-deps">{json.dumps(donnees, ensure_ascii=False)}</script>']
 
-    # La liste par numéro, repliée : l'espèce la mieux placée de chaque département aujourd'hui.
-    lignes += ["  <h2>Tous les départements</h2>",
-               f'  <details class="detail"><summary>Les {len(par_numero)} départements, par numéro</summary>',
-               '  <ul class="communes departements">']
+    # La liste par numéro : l'espèce la mieux placée de chaque département aujourd'hui.
+    lignes += ["  <h2>Tous les départements, par numéro</h2>", '  <ul class="departements">']
     for d in par_numero:
         r = resumes.get(d["code"], {})
         meilleur = max((_niveau(r, x["code"], 0) or 0 for x in especes), default=0)
@@ -639,10 +695,10 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
             seule = all(x.get("par_departement") for x in especes if x["nom"].lower() in quoi)
             etat = f"{COURTS_PERIODE[3] if seule else NIVEAUX_COURTS[meilleur]} : {enumerer(quoi)}"
         else:
-            etat = "rien de favorable aujourd'hui"
-        lignes.append(f'    <li><a href="{slug(d["nom"])}/">{d["code"]} – {e(d["nom"])}'
-                      f'<span class="cl">{e(etat)}</span></a></li>')
-    lignes += ["  </ul></details>"]
+            etat = ""
+        lignes.append(f'    <li><a href="{slug(d["nom"])}/"><b>{d["code"]}</b> {e(d["nom"])}'
+                      + (f'<span class="cl">{e(etat)}</span>' if etat else "") + "</a></li>")
+    lignes += ["  </ul>"]
     return haut + "\n".join(lignes) + "\n" + pied("../")
 
 
@@ -660,7 +716,8 @@ def _classement(x: dict, jour: dict, noms: dict) -> list[str]:
 
 
 def ecrire(site: Path, departements: list[dict], especes: list[dict], resumes: dict,
-           jours: list[date], genere_le: str, forets: dict[str, list[dict]] | None = None) -> list[str]:
+           jours: list[date], genere_le: str, forets: dict[str, list[dict]] | None = None,
+           figures: dict[str, dict] | None = None) -> list[str]:
     """Écrit les pages ; rend leurs chemins depuis la racine, pour le plan du site."""
     dossier = site / DOSSIER
     dossier.mkdir(parents=True, exist_ok=True)
@@ -673,7 +730,7 @@ def ecrire(site: Path, departements: list[dict], especes: list[dict], resumes: d
         (site / chemin).mkdir(parents=True, exist_ok=True)
         (site / chemin / "index.html").write_text(
             page_departement(d, especes, resumes.get(d["code"], {}), jours, genere_le, proches,
-                             (forets or {}).get(d["code"])), encoding="utf-8")
+                             (forets or {}).get(d["code"]), (figures or {}).get(d["code"])), encoding="utf-8")
         # L'ancienne adresse (avant le 2026-11-07) renvoie à la nouvelle.
         (dossier / f"{d['code']}.html").write_text(
             renvoi(f"{slug(d['nom'])}/", chemin, f"Champignons {dans(d['code'], d['nom'])}"), encoding="utf-8")

@@ -132,10 +132,16 @@ def test_section_et_questions_des_forets():
             "et d&#x27;Aizenay. Mis à jour chaque matin.") in page
     assert "météo Open-Meteo, forêts publiques d'après l'ONF. " in page          # les sources, avec ses forêts nommées
     # Les champignons de la semaine d'abord, les forêts publiques ensuite (demande du 2026-11-14).
-    assert (page.index("<h2>La semaine, espèce par espèce</h2>") < page.index('<section class="carte-espece">')
+    assert (page.index("<h2>La semaine, espèce par espèce</h2>") < page.index('<ul class="ou">')
             < page.index('<h2 id="forets">Où chercher en Vendée : les forêts publiques</h2>')
             < page.index("<h2>Questions fréquentes</h2>"))
     assert '"mentions":[{"@type":"Place","name":"Forêt domaniale de Mervent"}' in page
+    # Rien de toute la semaine : les plus grandes, avec leur propriété et leur surface (2026-12-22).
+    calmes = [dict(f, especes={"cepe": jours_foret([1] * 8)}) for f in forets]
+    html = "\n".join(P.section_forets(calmes, ESPECES, JOURS, "en Vendée"))
+    assert '<h2 id="forets">Les plus grandes forêts publiques en Vendée</h2>' in html and "rien de favorable" not in html
+    assert ('<th scope="row">Forêt domaniale de Mervent</th><td>domaniale</td><td class="num">2 548 ha</td>') in html
+    assert "<td>départementale</td>" in html
 
 
 def test_la_page_ne_se_contredit_pas():
@@ -154,7 +160,8 @@ def test_la_page_ne_se_contredit_pas():
     page = P.page_departement(dep, ESPECES, resumes(1), JOURS, "2026-11-01T05:20+00:00", forets=aude)
     assert ("aucune espèce n&#x27;a de bonnes conditions à l&#x27;échelle du département, mais 2 forêts publiques font "
             'mieux, d&#x27;abord la forêt communale de Saint-Denis (cèpe, favorable). <a href="#forets">Les voir</a>.') in page
-    assert "à l&#x27;échelle du département ; 2 forêts publiques font mieux" in page
+    assert "à l'échelle du département ; 2 forêts publiques font mieux" in [
+        p for _, _, p in P.chiffres(ESPECES, resumes(1), JOURS, aude)]
     assert "Le 1er novembre dans l&#x27;Aude : bonnes conditions dans 2 forêts publiques, celles de Saint-Denis et de la Loubatière." in page
     qr = dict(P.questions(dep, ESPECES, resumes(1), JOURS, "2026-11-01T05:20+00:00", aude))
     assert qr["Quels champignons chercher dans l'Aude cette semaine ?"].endswith(

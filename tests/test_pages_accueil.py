@@ -111,11 +111,12 @@ def test_accueil():
     nat = pages.national(ESPECES, DEPS, r, 8)
     page = A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE)
     assert f'<meta name="robots" content="{ROBOTS}">' in page
-    assert "<h1>Savoir ce matin où poussent les champignons, près de chez vous</h1>" in page
+    assert "<h1>Où poussent les champignons aujourd'hui</h1>" in page
     tete, corps = page.split("</head>")
     assert 'l.replace("carte/" + (choix && "#" + choix))' in tete        # anciens liens : vers la carte
     assert '<link rel="manifest" href="manifest.webmanifest">' in tete
     assert '<a class="bouton principal" href="carte/" data-une-lien>Voir la carte</a>' in corps
+    assert '<p class="reponse">' in corps                                 # la réponse du jour, avant tout le reste
     assert re.findall(r'data-departement="(\w+)"', corps) == ["01", "2A", "85"]   # par numéro
 
 
@@ -130,8 +131,8 @@ def test_accueil_vise_ou_trouver_des_champignons():
     desc = re.search(r'<meta name="description" content="(.*?)"', page).group(1)
     assert "Où trouver des champignons" in titre and len(titre) <= 60
     assert "Où trouver des champignons" in desc and len(desc) <= 155
-    assert "La champimétéo du jour · " in page and "où trouver des champignons</p>" in page and "pas une promesse de récolte" in page
-    assert "La météo des champignons : " in page
+    assert "pas une promesse de récolte" in page
+    assert "La météo des champignons, " in page
     assert "<h3>Pays de la Loire</h3>" in page
 
 
@@ -152,7 +153,7 @@ def test_carte_de_la_une():
     page = A.page_accueil(DEPS, ESPECES, nat, {}, JOURS, None, GENERE_LE, contours=contours)
     assert A.carre_km() == 6
     assert f"par carrés de 6{NBSP}km." in page
-    assert re.findall(r'<span class="pastille n(\d)"></span>', page.split('class="une-carte"')[1])[:5] == list("43210")
+    assert re.findall(r'<span class="n(\d)">', page.split('class="une-carte"')[1])[:5] == list("01234")   # l'échelle
     une = page.split('<figure class="une-carte">')[1].split("</figure>")[0]
     assert re.findall(r'data-une="(\w+)" aria-pressed="(\w+)"', une) == [
         ("cepe", "true"), ("girolle", "false"), ("toutes", "false")]
@@ -201,8 +202,8 @@ def test_fiches_especes():
     page = fiche("cepe")
     assert "<title>Cèpe : où et quand le chercher en France</title>" in page
     assert "Ces lignes aident à chercher, jamais à identifier." in page
-    assert "pleine du 1er juillet au 20 octobre, possible du 15 mai au 30 novembre" in page
-    assert "du 20e au 6e jour avant" in page and "pH de 4 à 6,5 au mieux" in page
+    assert "Pleine du 1er juillet au 20 octobre, possible du 15 mai au 30 novembre" in page
+    assert "Du 20e au 6e jour avant" in page and "pH de 4 à 6,5 au mieux" in page
     # Où les conditions sont bonnes : la carte le montre, la fiche n'énumère plus les départements.
     assert 'href="../../carte/#espece=cepe"' in page and "departements/vendee/" not in page
     assert "Bonnes conditions" not in page and "Calculé le" not in page
@@ -217,7 +218,7 @@ def test_saveur_et_recette_apres_l_avertissement():
     ni note ni recette pour l'oronge (une amanite)."""
     page = fiche("cepe")
     assert 'aria-label="5 sur 5">★★★★★</span> excellent' in page
-    assert page.index("Avant de cuisiner") < page.index("<h3>Cèpes à la bordelaise</h3>")
+    assert page.index("Avant de cuisiner") < page.index("Cèpes à la bordelaise</h2>")
     assert "jamais crus" in page and "contrôlée par un pharmacien" in page
     assert page.index("Ce que la carte en sait") < page.index('id="cuisine"')
     assert "sa saveur et une recette." in page
@@ -227,8 +228,8 @@ def test_saveur_et_recette_apres_l_avertissement():
         "Pas de note ni de recette", "")
     assert "étoiles" not in oronge and "Avant de cuisiner" not in oronge
     nat = pages.national(ESPECES, DEPS, resumes({}), 8)
-    index = pages_especes.page_index(ESPECES, nat, JOURS, NOMS, GENERE_LE)
-    assert index.count('<span class="saveur">') == len(ESPECES) - 1
+    index = pages_especes.page_index(ESPECES, nat, JOURS, GENERE_LE)
+    assert index.count("sans note") == 1 and index.count('<span class="saveur">') == len(ESPECES)
 
 
 def test_cuisson_des_recettes():
@@ -281,22 +282,18 @@ def test_recettes_vegetariennes():
 
 
 def test_ce_qui_est_habituel_a_cote_du_verdict():
-    """« Météo favorable 7 années sur 10 à cette date » sur la vignette et « en ce moment » ; rien pour une
+    """« Météo favorable 7 années sur 10 à cette date » sur « en ce moment » ; rien pour une
     espèce hors saison, ni sans mesure."""
     r = resumes({"85": {"cepe": [4] * 8, "pied_de_mouton": [4] * 8}})
     nat = pages.national(ESPECES, DEPS, r, 8)
     mesure = {"cepe": 0.14, "pied_de_mouton": 0.74, "morille": 0.0}
     especes = [dict(x, habituel=mesure.get(x["code"])) for x in ESPECES]
-    index = pages_especes.page_index(especes, nat, JOURS, NOMS, GENERE_LE)
-    assert '<span class="habituel">Météo favorable 7 années sur 10 à cette date</span>' in index
-    assert '<span class="habituel">Météo favorable 1 année sur 10 à cette date</span>' in index
-    assert "rarement favorable" not in index                    # la morille, hors saison : rien
     moment = A.page_en_ce_moment(DEPS, especes, nat, {}, JOURS, GENERE_LE)
-    assert "7 années sur 10" in moment
+    assert "Météo favorable 7 années sur 10 à cette date" in moment and "Météo favorable 1 année sur 10" in moment
+    assert "rarement favorable" not in moment                   # la morille, hors saison : rien
     cepe = next(x for x in especes if x["code"] == "cepe")
     page = pages_especes.page_espece(cepe, LEGENDES, JOURS, None, GENERE_LE)
     assert "Météo favorable" not in page                       # la fiche renvoie à la carte (2026-11-08)
-    assert "habituel" not in pages_especes.page_index(ESPECES, nat, JOURS, NOMS, GENERE_LE)
 
 
 def test_fiche_d_une_espece_des_pres():
@@ -411,7 +408,7 @@ def test_lettre_sur_accueil(monkeypatch):
     assert 'action="https://exemple.invalid/serve/x"' in page
     assert "data-lettre-departement" in page
     assert '<optgroup label="' in page and "(85)</option>" in page and "Toute la région" in page
-    assert page.index('class="lettre"') < page.index("Comment ça marche")
+    assert page.index('class="lettre"') < page.index("Comment la carte calcule")
     # L'avant-goût : le haut d'une lettre, à côté du formulaire, et l'image existe.
     assert 'src="img/lettre-exemple.jpg"' in page and "lettre-apercu" in page
     assert (Path(__file__).parent.parent / "site/img/lettre-exemple.jpg").is_file()

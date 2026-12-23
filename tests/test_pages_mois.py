@@ -58,8 +58,7 @@ def test_sommaire():
     page = M.page_index(ESPECES, JOURS, GENERE_LE)
     for m in range(1, 13):
         assert f'<a href="{M.slug_mois(m)}/">' in page
-    assert '<li class="actuel"><a href="novembre/">Novembre</a>' in page
-    assert 'href="../calendrier/novembre/">nov.</a>' in page                # le tableau mène aux mois
+    assert '<div class="actuel"><dt><a href="novembre/">Novembre</a>' in page
 
 
 E_MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",

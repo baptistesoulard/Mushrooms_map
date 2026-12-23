@@ -52,7 +52,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
 - **Ce qui est habituel à cette date** (`climatologie.py` → `data/climatologie.json`, versionné,
   recalculé à la main après la validation) : par espèce et par décade, la part des jours où sa
   météo (indice sans l'habitat) atteint 0,5, sur la météo passée de la validation. Affiché à côté
-  du verdict (vignettes, accueil : « météo favorable 7 années sur 10 à cette date »), parce
+  du verdict (« en ce moment », pages des départements : « météo favorable 7 années sur 10 à cette date »), parce
   qu'un verdict ne dit pas s'il est ordinaire (le pied-de-mouton « bon » dans 95 départements début
   novembre, question de l'utilisateur du 2026-11-02). Un repère pour le lecteur : aucune règle ni
   aucun seuil n'en dépend.
@@ -135,7 +135,8 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   `python -m champi.forets` : BD TOPO `foret_publique`, d'après l'ONF, contours simplifiés à 100 m),
   chacune jugée chaque nuit sur ses cases libres de l'échantillon comme un département
   (`export_france.verdict_foret`, `redaction.niveau`) : tableau « Où chercher : les forêts
-  publiques » (après les champignons de la semaine depuis le 2026-11-14, test), questions fréquentes,
+  publiques » (après les champignons de la semaine depuis le 2026-11-14, test ; quand rien ne pousse nulle part,
+  les grandes forêts avec leur propriétaire et leur surface, 2026-12-22), questions fréquentes,
   description. Toujours la forêt entière, jamais une parcelle ;
   jamais une forêt privée ; les zones protégées restent hors calcul, et la page rappelle qu'une
   forêt publique peut avoir sa réserve ou son arrêté. Remplace « aucun coin » pour ces seules forêts.
@@ -151,10 +152,10 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   (`departements/85.html`, `especes/pied_de_mouton.html`) restent écrites chaque matin en pages de
   renvoi (`pages.renvoi` : refresh immédiat, canonical, `noindex, follow`) : liens partagés et applis
   installées continuent de marcher. `carte.json` donne la page de chaque département
-  (`page`), l'accueil la met sur ses options (`data-page`) : le JavaScript ne fabrique pas d'adresse.
-- **Pages légères (2026-11-08)** : « en ce moment » met la semaine en tableau d'abord, puis une carte
-  courte par espèce en saison (`pages_accueil.carte_moment` : étiquette, cinq départements, les autres
-  repliés mais liés) ; une page département ne détaille que les espèces qui ont au moins un jour
+  (`page`) : le JavaScript ne fabrique pas d'adresse.
+- **Pages légères (2026-11-08)** : « en ce moment » met la semaine en tableau d'abord, puis « Où,
+  aujourd'hui » : une ligne par espèce qui pousse (`pages_accueil.ou_aujourdhui` : cinq départements, les autres
+  repliés mais liés), et l'année de celles qui sont hors saison ; une page département ne détaille que les espèces qui ont au moins un jour
   favorable, les autres tiennent en une phrase (le tableau de la semaine les montre toutes).
 - **Fiches espèces (2026-11-08)** : plus de liste des départements du jour (l'accueil et « en ce
   moment » la donnent, la fiche renvoie à la carte) ; « Où il pousse », « Astuces pour le trouver »,
@@ -234,38 +235,41 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   (`favicon.svg`, `favicon.ico`, icônes de l'appli) refaits par `python -m champi.icones` (test). Plus de
   champignon rouge à pois : il évoquait l'amanite tue-mouches. Le nom s'écrit « Champi » + « météo » à
   l'accent. Titres en garalde des systèmes (`--police-titre` : Palatino, Iowan, Noto Serif), aucune
-  police téléchargée ni tierce. La direction de la une vaut pour toutes les pages : un bandeau
-  d'en-tête (`pages.bandeau` : fond chaud, sur-titre de rubrique, grand titre, phrase du jour) sur les
-  pages du matin comme sur celles écrites à la main, et un pied commun (`pages.pied_site`, entre
+  police téléchargée ni tierce. Un pied commun (`pages.pied_site`, entre
   `<!-- pied -->` et `<!-- /pied -->` sur les pages écrites à la main, sauf la carte ; même commande que
-  la barre, test). Le sous-bois dessiné est en fichiers (`img/sous-bois[-sombre].svg`, `icones.py`),
-  posé en fond par le jeton `--sous-bois` des deux thèmes. Un trait à l'accent devant les titres de section. La hauteur de la barre est `--hauteur-barre` ; `--barre` est la couleur des tranches
+  la barre, test). La hauteur de la barre est `--hauteur-barre` ; `--barre` est la couleur des tranches
   d'altitude (le même nom pour les deux vidait la carte sur téléphone en mode sombre).
-- **Charte, jetons (2026-12-06)** : trois arrondis (`--rayon-s`, `--rayon`, `--rayon-l`) et cinq
-  tailles de texte (`--t-xs` à `--t-l`, les titres à part) dans `style.css` ; pas de valeur en dur
+- **Charte, jetons (2026-12-06)** : trois arrondis (`--rayon-s`, `--rayon`, `--rayon-l`) et six
+  tailles de texte (`--t-xs` à `--t-xl`, les titres à part) dans `style.css` ; pas de valeur en dur
   hors de ces jetons. Une seule largeur de page (`--largeur-page`, 1180 px, pied compris) depuis le
-  2026-12-07 : le bandeau ne saute plus d'une page à l'autre ; le texte courant reste à 75 caractères.
+  2026-12-07 : le texte courant reste à 75 caractères.
   Contrastes AA : `--texte-3` à #6f6a5f ; texte foncé sur la classe 3. Verdicts
   sans couleur d'indice : hors saison presque blanc (`--niveau-0`), défavorable gris (`--niveau-1`), mêmes
   valeurs dans `partage.NIVEAUX_COULEURS` (test). Légende compacte sur la carte (`legende-carte`,
   ordinateur seulement). Mode sombre : le plan gris inversé, l'indice posé sans mode produit
-  (il disparaîtrait sur le sombre). Sur la une, un seul choix de département (la liste).
+  (il disparaîtrait sur le sombre).
   **Accent vert sapin (2026-12-06)**, choisi sur maquettes contre le brun et un bleu : #2f5d3e en clair,
   #8fca9e en sombre (`--accent`, `icones.ACCENT`, `theme-color`, manifeste) ; l'accent n'est jamais une
-  couleur de l'indice. Le sous-bois passe au vert pâle, ses champignons restent bruns ; en sombre, ses
-  tons ressortent sur `--surface` (1,3 à 2,1 ; ils s'y fondaient).
+  couleur de l'indice.
 - **Charte « papier et sapin » (2026-12-20)**, choisie sur maquettes entre un carnet de terrain et une affiche :
-  papier verdi (`--fond` #eceee2), encre bleu-noir (`--texte` #1d2530), filets d'encre, arrondis de 2-3 px,
-  grands titres de garalde (poids 500), petites capitales pour la barre, les sur-titres et les étiquettes. Des
-  APLATS vert sapin (`--bande`, `--bande-texte`) pour la barre, la une et le bandeau d'en-tête (pleine largeur par
-  un pseudo-élément) et le pied ; la carte de la une, encadrée comme une figure, déborde sous l'aplat. Plus de
-  cartes blanches arrondies sur « Comment ça marche » (colonnes à filets), plus de sous-bois en fond (les SVG
-  restent générés par `icones.py`, inutilisés). Le vert sapin, la garalde et les couleurs de l'indice ne changent
-  pas ; `partage.py` reprend les nouveaux jetons (test).
+  papier verdi (`--fond` #eceee2), encre bleu-noir (`--texte` #1d2530), filets d'encre, arrondis de 6, 10 et 16 px,
+  grands titres de garalde (poids 500), aplat vert sapin (`--bande`, `--bande-texte`) pour la barre et le pied.
+  `partage.py` reprend les jetons (test). Le sous-bois dessiné (`img/sous-bois*.svg`, `icones.py`) ne sert plus.
+- **Pages sans décor (2026-12-22)**, choisies sur maquette par l'utilisateur, qui trouvait au site un air « fait par
+  une IA ». Une page commence par sa RÉPONSE : le titre, puis `p.reponse` (`--t-xl`), la phrase qu'on est venu lire ;
+  ni bandeau vert, ni sur-titre, ni petites capitales, ni ombre, ni carte « icône, titre, phrase », ni tuile de
+  chiffres. Une section d'explication met son titre à gauche et son texte à droite (`pages.a_cote`, `.a-cote`) ;
+  une liste d'espèces est une liste de lignes (`pages.nom_espece`), pas une grille de vignettes ; les réponses des
+  questions fréquentes sont ouvertes. Ce qui se compare se montre : l'année d'une espèce en douze cases
+  (`pages.rangs_saison`), sa semaine en huit. **Ces frises gardent leurs cases séparées et arrondies, l'initiale
+  du mois, le mois ou le jour en cours entouré** : une bande continue a été essayée et refusée par l'utilisateur.
+  Le 15, les huit centres antipoison et la marche à suivre ouvrent `avant-de-partir.html`, avant les conseils.
+- **La carte d'un département sur sa page (2026-12-22)** (`figures.py` → `data/partage/carte-<département>.png`) :
+  sa forêt en pixels de 1,15 km, jamais plus fin, sous son contour, liée à la carte. L'espèce la mieux placée
+  aujourd'hui ; quand rien ne pousse, l'espèce et le mois où la saison typique couvre le plus de forêt, et la légende le dit.
 - **Conçu en Haute-Savoie (2026-11-25)** : « Conçu en Haute-Savoie, pour toute la France » dans le
-  pied commun, une phrase dans « Comment ça marche » de l'accueil, « D'où vient le site » dans
-  `a-propos.html`, chacun avec un lien vers `departements/haute-savoie/` (le poids de la page, et un
-  angle pour la presse locale). « Conçu », pas « fabriqué » ni « hébergé » : GitHub Pages est aux
+  pied commun, « D'où vient le site » dans
+  `a-propos.html`, chacun avec un lien vers `departements/haute-savoie/` (le poids de la page). « Conçu », pas « fabriqué » ni « hébergé » : GitHub Pages est aux
   États-Unis. Jamais le nom de l'auteur (choix du 2026-11-24).
 - **Barre du haut, sur toutes les pages** (`pages.barre`, rubriques `pages.BARRE`) : les pages du
   matin l'écrivent ; celles écrites à la main (`pages.STATIQUES`, la carte comprise) la portent
@@ -276,12 +280,10 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   main : liste de la carte, pages) ; une photo de Wikimedia Commons, l'image de l'article de
   Wikipédia (`python -m champi.photos` → `<code>.jpg` et `data/photos.json`), licences libres
   seulement et CRÉDITÉE partout où elle paraît. Une photo aide à chercher, jamais à identifier.
-- **Accueil** (`pages_accueil.page_accueil`), court depuis le 2026-12-19 : la une (le pourquoi en une
-  phrase, `en_bref`, UN bouton « Voir la carte », la carte de France), trois lignes de « Comment ça
-  marche » (renvois à la méthode et à la validation), quatre portes (en ce moment, le mois, les espèces,
-  les départements) et la liste des départements par région, repliée mais liée. La semaine, les espèces
-  en saison et les questions fréquentes sont sur « en ce moment » ; plus de choix de département ni
-  d'« Autour de moi » sur la une.
+- **Accueil** (`pages_accueil.page_accueil`), court depuis le 2026-12-19 : la réponse du jour et du week-end, UN
+  bouton « Voir la carte », ce qui pousse ou ce qui revient, la carte de France, puis la lettre et tous les
+  départements par région, liés et dépliés, et le calcul en deux phrases (2026-12-22 : ni « Comment ça marche » en
+  trois cartes, ni portes : la barre et le pied y mènent). La semaine et les questions fréquentes sont sur « en ce moment ».
   La carte de la une (2026-11-07) : l'espèce la mieux placée d'abord, des boutons pour les espèces
   aux bonnes conditions au moins par endroits (`especes_de_la_une`, six au plus) et « Toutes »,
   cachés sans JavaScript (`pages.js`, `uneCarte` : l'espèce de `champi-espece` d'abord) ; les
