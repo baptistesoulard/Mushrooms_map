@@ -210,6 +210,9 @@ function carteDepartements(choix) {
       a.querySelector("path").setAttribute("class", `n${n}`);
       a.querySelector("title").textContent = `${d.noms[a.dataset.dep]} : ${n === "x" ? "rien de calculé" : x.mots?.[n] ?? NIVEAUX[n]}`;
     });
+    const juges = [...niveaux].filter((n) => n !== "x");
+    liens[0]?.closest("svg").classList.toggle("calme", juges.includes("0") && juges.includes("1") &&
+      juges.filter((n) => n > "1").length < juges.length * 0.05);
     document.getElementById("titre-carte-deps").textContent = `${x.nom}, ${d.jours[jour]}`;
     const [bons, endroits] = x.tete[jour];
     const zone = document.getElementById("classement-deps");
@@ -373,6 +376,18 @@ const datee = document.querySelector("[data-premier-jour]");
 if (datee) perime(datee);
 for (const b of document.querySelectorAll("[data-filtres]")) filtres(b);
 for (const c of document.querySelectorAll("[data-carte-deps]")) carteDepartements(c);
+// « Mon département » : la liste mène à sa page ; le dernier département choisi sur la carte y est déjà.
+function allerDepartement(p) {
+  const s = p.querySelector("select");
+  try {
+    const memo = localStorage.getItem("champi-departement");
+    const o = memo && s.querySelector(`option[data-dep="${CSS.escape(memo)}"]`);
+    if (o) p.append(" · ", el("a", { href: o.value }, `Ma page : ${o.textContent.split(" – ")[1]}`));
+  } catch { /* rien de gardé */ }
+  s.addEventListener("change", () => { if (s.value) location.href = s.value; });
+  p.hidden = false;
+}
+for (const p of document.querySelectorAll("[data-aller-dep]")) allerDepartement(p);
 for (const g of document.querySelectorAll("[data-une-especes]")) uneCarte(g);
 for (const b of document.querySelectorAll("[data-sortie]")) sortie(b);
 for (const f of document.querySelectorAll("form.lettre")) lettre(f);
