@@ -318,13 +318,13 @@ def figure_departement(dep: dict, figure: dict | None, especes: list[dict], gene
     mois = figure["mois"]
     quand = f"en {MOIS[mois - 1]}" if mois else "aujourd'hui"
     sujet = _majuscule(article(x["de"]))
-    precision = ", un mois typique (moyenne de trois années)" if mois else ""
+    precision = ", le meilleur mois de l'année ici (moyenne de trois années)" if mois else ""
     w, h = figure["taille"]
     trace = ""
     if "boite" in figure:
         trace = (f'<svg viewBox="{" ".join(f"{v:g}" for v in figure["boite"])}" aria-hidden="true">'
                  f'<path d="{figure["trace"]}"></path></svg>')
-    lien = lien_carte(R, dep["code"], x["code"])
+    lien = lien_carte(R, dep["code"], x["code"], f"typique-{mois}" if mois else "")
     alt = f"{dep['nom']} : l'indice {x['de']} {quand}, forêt par forêt, du plus pâle au plus foncé"
     return ['  <figure class="dep-carte">',
             f'  <a href="{lien}" style="aspect-ratio: {w} / {h}"><img src="{R}{image_partage("carte-" + dep["code"], genere_le)}" '
@@ -476,7 +476,7 @@ def page_departement(dep: dict, especes: list[dict], resumes: dict, jours: list[
     rien_aujourdhui = all(_niveau(resumes, x["code"], 0) in (0, 1, None) for x in especes)
     a_venir = []
     if prochaines and rien_aujourdhui:
-        typique = lien_carte(R, code, prochaines[0][0]["code"])
+        typique = lien_carte(R, code, prochaines[0][0]["code"], f"typique-{prochaines[0][1].month}")
         a_venir = [f'  <p>{e(phrase_prochaines(prochaines))} <a href="{typique}">La saison typique {e(prochaines[0][0]["de"])} sur la carte</a>.</p>']
     lignes = ['  <header class="dep-tete">', "  <div>",
               f'  <p class="fil"><a href="../">Départements</a> › {e(nom)}</p>',
@@ -622,6 +622,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                 "../", f"{DOSSIER}/", image=image_partage("france", genere_le),
                 ld=[fil_ariane([("./", NOM), (f"{DOSSIER}/", "Départements")])])
     par_numero = sorted(departements, key=lambda d: cle_departement(d["code"]))
+    R_CARTE = "../carte/#autour"
     nat = national(especes, departements, resumes, len(jours))
     ordre = ordre_saison(especes, nat)
     defaut = ordre[0]
@@ -635,6 +636,12 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
         "semaine.</p>",
 
         f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>'])
+    # Aller à son département sans chercher dans la liste (caché sans JavaScript ; pages.js y remet le dernier choisi).
+    lignes += ['  <p class="aller-dep" data-aller-dep hidden><label>Mon département <select>',
+               '    <option value="">Choisir…</option>']
+    lignes += [f'    <option value="{slug(d["nom"])}/" data-dep="{d["code"]}">{d["code"]} – {e(d["nom"])}</option>'
+               for d in par_numero]
+    lignes += [f'  </select></label> <a href="{R_CARTE}">La carte autour de moi</a></p>']
     if contours:
         # Les choix (cachés sans JavaScript : la carte montre alors l'espèce du moment, aujourd'hui).
         boutons = "".join(
@@ -670,7 +677,8 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                    f'  <div class="jours-dep" role="group" aria-label="Jour">{jours_boutons}</div>',
                    "  </div>",
                    '  <div class="carte-deps-bloc">',
-                   f'  <figure class="carte-deps"><svg viewBox="0 0 {contours["largeur"]} {contours["hauteur"]}" '
+                   f'  <figure class="carte-deps"><svg{_calme(donnees["especes"][defaut["code"]]["niveaux"][0])} '
+                   f'viewBox="0 0 {contours["largeur"]} {contours["hauteur"]}" '
                    f'role="group" aria-label="Carte des départements : {e(defaut["nom"])}, aujourd\'hui">',
                    chemins,
                    "  </svg></figure>",
@@ -700,6 +708,13 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                       + (f'<span class="cl">{e(etat)}</span>' if etat else "") + "</a></li>")
     lignes += ["  </ul>"]
     return haut + "\n".join(lignes) + "\n" + pied("../")
+
+
+def _calme(niveaux: str) -> str:
+    """La classe qui fond les deux gris de la carte des départements un jour sans rien (`partage.gris_fondus`)."""
+    juges = [n for n in niveaux if n != "x"]
+    calme = "0" in juges and "1" in juges and sum(n > "1" for n in juges) < len(juges) * 0.05
+    return ' class="calme"' if calme else ""
 
 
 def _classement(x: dict, jour: dict, noms: dict) -> list[str]:

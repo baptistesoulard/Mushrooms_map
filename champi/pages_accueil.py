@@ -455,7 +455,7 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
     noms = {d["code"]: d["nom"] for d in departements}
     aussi = [x for x in ordre_saison(especes, nat)[1:] if (meilleur_niveau(nat[x["code"]][0]) or 0) >= 3][:3]
     titre_suite, suite = (("Bien placés aussi", [(x, etiquette(x, nat[x["code"]][0])) for x in aussi]) if aussi else
-                          ("Ce qui revient", ce_qui_revient(especes, nat, jours)))
+                          ("La pleine saison revient", ce_qui_revient(especes, nat, jours)))
     lignes = ['  <div class="accueil">',
               '  <section class="une">',
               '  <div class="une-texte">',

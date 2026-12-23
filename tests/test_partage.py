@@ -80,18 +80,21 @@ def test_cartes_de_l_accueil_sur_le_cadre_des_contours(tmp_path):
                    np.full((7, 12), 251, dtype=np.uint8), np.full(84, -1, dtype=np.int16), 200, SEUILS,
                    une={"cepe": cepe, "girolle": girolle}, grille=grille, cadre=cadre)
     largeur = partage.LARGEUR_UNE * partage.NETTETE_UNE
-    images = {n: np.asarray(Image.open(tmp_path / f"carte-france{n}.png").convert("RGB"))
+    images = {n: np.asarray(Image.open(tmp_path / f"carte-france{n}.png").convert("RGBA"))
               for n in ("", "-cepe", "-girolle")}
-    assert all(im.shape == (largeur // 2, largeur, 3) for im in images.values())
+    assert all(im.shape == (largeur // 2, largeur, 4) for im in images.values())
 
     def couleur(im, x, y):                                   # le pixel qui couvre (x, y) m Mercator
-        return tuple(im[int((500 - y) / 500 * im.shape[0]), int(x / 1000 * im.shape[1])])
+        return tuple(im[int((500 - y) / 500 * im.shape[0]), int(x / 1000 * im.shape[1])][:3])
+
+    def transparent(im, x, y):
+        return im[int((500 - y) / 500 * im.shape[0]), int(x / 1000 * im.shape[1])][3] == 0
 
     rgb = [partage._rgb(c) for c in partage.NIVEAUX_COULEURS]
     assert couleur(images["-cepe"], 450, 150) == rgb[4] and couleur(images["-girolle"], 450, 150) == rgb[2]
     assert couleur(images[""], 450, 150) == rgb[4] and couleur(images[""], 150, 450) == rgb[0]
-    assert couleur(images["-cepe"], 150, 450) == partage._rgb(partage.FOND)     # pas de verdict : le fond
-    assert couleur(images[""], 650, 150) == partage._rgb(partage.FOND)
+    assert transparent(images["-cepe"], 150, 450)                              # pas de verdict : rien de peint
+    assert transparent(images[""], 650, 150)
 
 
 def test_cadre_des_contours():
@@ -129,3 +132,11 @@ def test_contours_fins_suivent_les_bords_entre_carres():
     assert len(limite) == 1 and sorted(map(tuple, limite[0][[0, -1]])) == [(1.0, 4.0), (5.0, 4.0)]
     (tour,) = carte_departements._chainer(carte_departements._bords(grille, lambda a, b: (a == 1) | (b == 1)))
     assert np.array_equal(tour[0], tour[-1]) and len(tour) == 2 * (4 + 3) + 1
+
+
+def test_gris_fondus():
+    """Un jour sans rien, « hors saison » et « défavorable » prennent le même gris (la limite de saison
+    traçait une ligne droite en travers de la France) ; dès qu'un carré sur vingt a mieux, les deux restent."""
+    assert partage.gris_fondus(np.array([-1] + [0] * 50 + [1] * 49 + [2]))
+    assert not partage.gris_fondus(np.array([0] * 40 + [1] * 40 + [3] * 20))
+    assert not partage.gris_fondus(np.array([0] * 100))          # hors saison partout : rien à fondre

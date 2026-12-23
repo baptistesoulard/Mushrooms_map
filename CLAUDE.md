@@ -64,10 +64,12 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   moyenne de la météo : l'export la multiplie chaque nuit à l'habitat de l'échantillon (`export_france.Typique`
   → `apercu/<code>_t<mois>.png`, `vue[_fine]/t<mois>.png`, `communes/<code>_t<mois>.png`, et
   `typique/<code>_<mois>.png`, la table) ; la carte lit « t10 » comme un jour de plus et calcule les zones
-  (et les cases de la carte fine) avec `modele.meteoTypique` (test Python/JS). Elle y bascule seule quand la
-  carte du jour est vide pour l'espèce (`carte.json` `typique.especes[code].calme` : aucun département
-  « par endroits ») sauf lien daté ou choix de l'utilisateur, sur le mois courant s'il pèse au moins la
-  moitié du meilleur mois de l'espèce, sinon sur le meilleur ; un bandeau le dit et ramène au jour. Le
+  (et les cases de la carte fine) avec `modele.meteoTypique` (test Python/JS). **La carte s'ouvre toujours sur
+  le jour (2026-12-23, remplace la bascule seule du 2026-12-06, qui se lisait comme la carte d'aujourd'hui)** :
+  quand elle est vide pour l'espèce (`carte.json` `typique.especes[code].calme` : aucun département « par
+  endroits »), le bandeau le dit (« Presque rien aujourd'hui ») et propose le mois courant s'il pèse au moins la
+  moitié du meilleur mois de l'espèce, sinon le meilleur ; un lien `jour=typique` ou `typique-10` (pages des
+  départements) l'ouvre d'emblée. En saison typique, la case dit « en septembre, d'habitude ». Le
   panneau (verdicts, semaine) reste au jour. Aucune règle ni aucun seuil n'en dépend. À avancer d'un an
   (`ANNEES`) chaque janvier, puis relancer.
 - **Public à 250 m, fin à 50 m sous mot de passe (décision du 2026-11-06, remplace « site
@@ -245,8 +247,8 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   2026-12-07 : le texte courant reste à 75 caractères.
   Contrastes AA : `--texte-3` à #6f6a5f ; texte foncé sur la classe 3. Verdicts
   sans couleur d'indice : hors saison presque blanc (`--niveau-0`), défavorable gris (`--niveau-1`), mêmes
-  valeurs dans `partage.NIVEAUX_COULEURS` (test). Légende compacte sur la carte (`legende-carte`,
-  ordinateur seulement). Mode sombre : le plan gris inversé, l'indice posé sans mode produit
+  valeurs dans `partage.NIVEAUX_COULEURS` (test). Légende compacte sur la carte (`legende-carte` ; sur téléphone,
+  au-dessus de la feuille repliée). Mode sombre : le plan gris inversé, l'indice posé sans mode produit
   (il disparaîtrait sur le sombre).
   **Accent vert sapin (2026-12-06)**, choisi sur maquettes contre le brun et un bleu : #2f5d3e en clair,
   #8fca9e en sombre (`--accent`, `icones.ACCENT`, `theme-color`, manifeste) ; l'accent n'est jamais une
@@ -280,6 +282,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   main : liste de la carte, pages) ; une photo de Wikimedia Commons, l'image de l'article de
   Wikipédia (`python -m champi.photos` → `<code>.jpg` et `data/photos.json`), licences libres
   seulement et CRÉDITÉE partout où elle paraît. Une photo aide à chercher, jamais à identifier.
+- **Deux gris un jour sans rien (2026-12-23)** (`partage.gris_fondus`, `pages.js`, `carte.js`) : sous un carré ou
+  département sur vingt au-dessus de « défavorable », « hors saison » se peint du même gris (la limite de saison,
+  une latitude, coupait la France d'une ligne droite). Les mots et les infobulles ne changent pas.
 - **Accueil** (`pages_accueil.page_accueil`), court depuis le 2026-12-19 : la réponse du jour et du week-end, UN
   bouton « Voir la carte », ce qui pousse ou ce qui revient, la carte de France, puis la lettre et tous les
   départements par région, liés et dépliés, et le calcul en deux phrases (2026-12-22 : ni « Comment ça marche » en

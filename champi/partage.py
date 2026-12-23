@@ -88,10 +88,30 @@ def carte_france(cl: np.ndarray, place: tuple[int, int] = CARTE) -> Image.Image:
     return img.resize((round(img.width * s), round(img.height * s)), Image.Resampling.NEAREST)
 
 
+# Un jour presque sans rien (moins d'un carré ou département sur vingt au-dessus de « défavorable ») : le blanc
+# « hors saison » et le gris « défavorable » se partagent la France le long d'une latitude, une ligne droite qui
+# fait croire à une image à moitié chargée (2026-12-23). La carte les peint alors du même gris ; les mots, eux,
+# ne changent pas. La même règle dans `pages.js` (départements) et `carte.js` (vue France).
+CALME = 0.05
+
+
+def gris_fondus(niveaux: np.ndarray) -> bool:
+    n = np.asarray(niveaux)
+    juges = n[n >= 0]
+    return bool(juges.size) and (juges == 0).any() and (juges == 1).any() and (juges >= 2).mean() < CALME
+
+
+def _dehors(vide: np.ndarray) -> np.ndarray:
+    """Les pixels sans verdict reliés au bord de l'image : le tour du pays, pas les trous au milieu."""
+    img = Image.fromarray(np.pad(np.where(vide, 255, 0).astype(np.uint8), 1, constant_values=255), "L").copy()
+    ImageDraw.floodfill(img, (0, 0), 128)
+    return np.asarray(img)[1:-1, 1:-1] == 128
+
+
 def carte_niveaux(niv: np.ndarray, grille, cadre: list[float], largeur: int = LARGEUR_UNE * NETTETE_UNE
                   ) -> Image.Image:
     """La carte de l'accueil : chaque carré de `grille` à la couleur de son verdict (`niv`, -1 sans
-    verdict : le fond), peinte sur `cadre` (ouest, sud, est, nord, m Mercator) ; chaque pixel prend
+    verdict : le fond, transparent autour du pays), peinte sur `cadre` (ouest, sud, est, nord, m Mercator) ; chaque pixel prend
     le carré où tombe son centre."""
     x0, y0, x1, y1 = cadre
     hauteur = round(largeur * (y1 - y0) / (x1 - x0))
@@ -101,11 +121,14 @@ def carte_niveaux(niv: np.ndarray, grille, cadre: list[float], largeur: int = LA
     i = np.floor((grille.y1 - y) / grille.pas).astype(np.int64)
     dedans = ((i >= 0) & (i < grille.ny))[:, None] & ((j >= 0) & (j < grille.nx))[None, :]
     v = np.where(dedans, niv[np.clip(i, 0, grille.ny - 1)][:, np.clip(j, 0, grille.nx - 1)], -1)
-    rgb = np.empty((hauteur, largeur, 3), dtype=np.uint8)
-    rgb[:] = _rgb(FOND)
+    rgb = np.empty((hauteur, largeur, 4), dtype=np.uint8)
+    rgb[:] = (*_rgb(FOND), 255)                              # un carré sans forêt, au milieu du pays
+    rgb[_dehors(v < 0), 3] = 0                               # hors de la carte : transparent, la page dessous
+    if gris_fondus(niv):
+        v = np.where(v == 0, 1, v)
     for n, c in enumerate(NIVEAUX_COULEURS):
-        rgb[v == n] = _rgb(c)
-    return Image.fromarray(rgb, "RGB")
+        rgb[v == n] = (*_rgb(c), 255)
+    return Image.fromarray(rgb, "RGBA")
 
 
 def carte_cadre(cl: np.ndarray, grille, cadre: list[float], largeur: int = LARGEUR_UNE) -> Image.Image:

@@ -269,7 +269,7 @@ def test_prochaines_saisons():
     assert P.phrase_prochaines(prochaines).startswith("Prochaine pleine saison ici : la morille ")
     page = P.page_departement(dep, especes, r, decembre, "2026-12-20T05:20+00:00")
     assert "Prochaine pleine saison ici : la morille" in re.search(r'<header class="dep-tete">.*?</header>', page, re.S).group(0)
-    assert 'href="../../carte/#departement=85&amp;espece=morille">La saison typique de la morille sur la carte</a>' in page
+    assert 'href="../../carte/#departement=85&amp;espece=morille&amp;jour=typique-4">La saison typique de la morille sur la carte</a>' in page
     # En saison, la phrase descend en bas de page, avec les espèces hors saison.
     page = P.page_departement(dep, ESPECES, resumes([4] * 8, [1] * 8, [0] * 8), JOURS, "2026-11-01T05:20+00:00")
     assert '<p class="muet">Prochaine pleine saison ici : la morille ' in page

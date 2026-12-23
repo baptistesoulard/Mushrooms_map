@@ -284,10 +284,14 @@ legend { font-weight: 600; font-size: var(--t-s); color: var(--texte-2); padding
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #choix-jour label:has(input:checked) { color: #1d1b17; } }
 :root[data-theme="dark"] #choix-jour label:has(input:checked) { color: #1d1b17; }
 @media (max-width: 820px) {
-  #choix-jour { display: flex; gap: 0; }
-  #choix-jour label { flex: 1 0 40px; min-height: 44px; }
-  #choix-jour label.typique { flex: none; margin-left: 8px; padding: 4px 14px; min-height: 44px; }
+  /* Les huit jours tiennent dans la largeur, aujourd'hui toujours en vue (jusqu'au 2026-12-23, la bande
+     défilait jusqu'à « Saison typique ») ; celle-ci dessous, feuille dépliée ou mois choisi. */
+  #choix-jour, .rang #choix-jour { display: flex; flex-wrap: wrap; gap: 0; margin: 0; padding: 0; overflow: visible; }
+  #choix-jour label, .rang #choix-jour label { flex: 1 0 12.5%; min-width: 0; min-height: 44px; }
+  #choix-jour label.typique { flex: 1 0 100%; margin-top: 6px; min-height: 44px; }
+  .panneau[data-etat="bas"] #choix-jour label.typique:not(:has(input:checked)) { display: none; }
 }
+.calcule-le { margin: 6px 0 0; font-size: var(--t-xs); }
 /* La saison typique : le mois montré, sous les jours. */
 .choix-mois { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: var(--t-s); }
 .choix-mois .muet { font-size: var(--t-xs); }
@@ -331,7 +335,7 @@ legend { font-weight: 600; font-size: var(--t-s); color: var(--texte-2); padding
 }
 .espece-choix:hover, .espece-choix:focus-visible { background: var(--surface-2); }
 .espece-choix.choisi { background: var(--accent-doux); border-color: var(--accent); }
-.espece-choix.hors { opacity: .55; }
+.espece-choix.hors .icone { opacity: .55; }           /* hors saison : le dessin pâlit, le texte reste lisible */
 .espece-choix .nom { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
 .espece-choix em { color: var(--texte-3); font-size: var(--t-s); }
 .espece-choix .milieu { font-size: var(--t-xs); color: var(--texte-2); }
@@ -387,7 +391,11 @@ legend { font-weight: 600; font-size: var(--t-s); color: var(--texte-2); padding
 .bandeau-pres { top: calc(var(--hauteur-barre) + 12px); }
 @media (max-width: 820px) { .bandeau-pres { left: 56px; right: 12px; top: calc(var(--hauteur-barre) + 64px); } }
 .bandeau-pres .bandeau-detail { display: block; margin-top: 2px; }
-.bandeau-pres .deplier, .bandeau-pres .etroit { display: none; }
+.bandeau-pres .deplier, .bandeau-pres .etroit, .leaflet-control-attribution .etroit { display: none; }
+@media (max-width: 820px) {
+  .leaflet-control-attribution .large { display: none; }
+  .leaflet-control-attribution .etroit { display: inline; }
+}
 @media (min-width: 821px) { .bandeau-pres .etroit-seul { display: none; } }
 /* Sur téléphone, une ligne : le titre et le retour au jour ; « ? » déplie l'explication. */
 @media (max-width: 820px) {
@@ -612,7 +620,34 @@ nav.pied { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 4px 14px; font
 .legende-carte:empty { display: none; }
 .legende-carte > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .legende-carte .pastille { width: 14px; height: 10px; }
-@media (max-width: 820px) { .legende-carte { display: none; } }
+/* Sur téléphone, une bande au-dessus de la feuille repliée, au-dessus des mentions des fonds. */
+@media (max-width: 820px) {
+  .leaflet-left .legende-carte { margin: 0 0 24px 8px; max-width: calc(100vw - 16px); gap: 2px 8px; padding: 4px 8px; }
+  .legende-carte .pastille { width: 10px; height: 10px; }
+}
+.case-quoi { margin: 0 0 2px; font-size: var(--t-xs); color: #57534a; }
+.case-panneau .case-quoi { color: var(--texte-2); margin-right: 44px; }
+/* Très petit écran : le bandeau passe à la ligne plutôt que de couper ses mots, la légende remonte. */
+@media (max-width: 360px) {
+  .bandeau-pres .bandeau-ligne { flex-wrap: wrap; white-space: normal; row-gap: 0; }
+  .leaflet-left .legende-carte { margin-bottom: 38px; }
+}
+/* La mire, au clavier : Entrée ouvre ce qui est au centre. */
+#carte:focus-visible::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -13px 0 0 -13px; z-index: 650;
+  border: 2px solid #1d1b17; border-radius: 50%; box-shadow: 0 0 0 2px #fff; pointer-events: none;
+}
+/* Au doigt, des cibles d'au moins 40 px sur la carte. */
+@media (max-width: 820px) and (pointer: coarse) {
+  .leaflet-touch .leaflet-bar a, .bouton-position { width: 40px; height: 40px; line-height: 40px; }
+  .fonds button { min-height: 40px; padding: 4px 12px; }
+  .bandeau-pres .deplier { position: relative; }
+  .bandeau-pres .deplier::after { content: ""; position: absolute; inset: -9px; }
+  .bandeau-pres .bandeau-ligne .lien { padding: 11px 2px; margin-block: -11px; }
+  .itineraire a, .actions-case a { display: inline-block; padding: 9px 4px; }
+  .onglets button, .panneau .communes button, .departement select { min-height: 44px; }
+  .poignee { padding-block: 14px 13px; }
+}
 
 .fonds {
   background: var(--surface);
@@ -638,8 +673,8 @@ dialog.guide::backdrop { background: rgb(20 18 15 / .45); }
 dialog.guide h2 { font-size: var(--t-l); margin: 2px 0 8px; }
 dialog.guide p { color: var(--texte-2); }
 dialog.guide #guide-etape { margin: 0; }
-.legende-guide { display: flex; gap: 4px; margin: 4px 0 14px; }
-.legende-guide .pastille { width: 34px; height: 12px; }
+.legende-guide { display: flex; align-items: center; gap: 4px; margin: 4px 0 14px; font-size: var(--t-xs); color: var(--texte-2); }
+.legende-guide .pastille { width: 30px; height: 12px; }
 .legende-guide .pastille.n1 { background: var(--classe-1); }
 dialog.guide .guide-avertissement { font-size: var(--t-s); margin: 0 0 14px; }
 .guide-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -654,7 +689,7 @@ button.bouton.principal { background: var(--accent); border-color: var(--accent)
 /* Une seule largeur pour toutes les pages (2026-12-07) ; le texte courant garde une ligne lisible. */
 :root { --largeur-page: 1180px; }
 .page { max-width: var(--largeur-page); margin: 0 auto; padding: 44px 24px 64px; font-size: 16px; }
-.page p:not([class]), .page li { max-width: 70ch; }
+.page p:not([class]), .page li { max-width: 62ch; }   /* environ 75 signes */
 .page li { margin-bottom: .4em; }
 .page h1 { font-size: clamp(2.05rem, 4.2vw, 3.3rem); line-height: 1.06; letter-spacing: -.018em; margin: 0 0 .35em; text-wrap: balance; }
 .page h2 { font-size: 1.65rem; line-height: 1.15; letter-spacing: -.01em; margin: 64px 0 14px; text-wrap: balance; }
@@ -712,7 +747,10 @@ code { background: var(--surface-2); padding: 1px 4px; border-radius: 4px; font-
 .onglets-page button[aria-pressed="true"], .jours-dep button[aria-pressed="true"] { border-color: var(--texte); color: var(--texte); font-weight: 600; }
 .onglets-page button:focus-visible, .jours-dep button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .onglets-page .hors .icone { opacity: .55; }                /* hors saison : le dessin pâlit, le nom reste lisible */
-@media (max-width: 820px) { .onglets-page, .jours-dep { margin-inline: -16px; padding-inline: 16px; } }
+@media (max-width: 820px) {
+  .onglets-page, .jours-dep { margin-inline: -16px; padding-inline: 16px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }   /* la suite existe : elle s'efface */
+}
 
 /* Le nom d'une espèce, son dessin devant et une précision dessous (pages.nom_espece). */
 .nom-espece { display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--texte); text-decoration: none; line-height: 1.25; }
@@ -725,7 +763,7 @@ code { background: var(--surface-2); padding: 1px 4px; border-radius: 4px; font-
 .mois { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
 .mois span {
   height: 24px; border-radius: 4px; background: var(--surface-2); color: var(--texte-3);
-  font-size: .72rem; line-height: 24px; text-align: center; font-weight: 600;
+  font-size: .75rem; line-height: 24px; text-align: center; font-weight: 600;
 }
 .mois .possible, .pastille.cal-possible { background: var(--classe-1); color: #1d2530; }
 .mois .plein, .pastille.cal-plein { background: var(--classe-3); color: #1d1b17; }   /* 4,8 ; le blanc faisait 3,6 */
@@ -860,9 +898,11 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .page .une-suite li { margin: 0; padding: 8px 0; }
 .une-carte figcaption { font-size: var(--t-s); color: var(--texte-3); margin-top: 10px; }
 /* L'image est peinte sur le cadre des contours (partage.carte_cadre) : le dessin s'y pose exactement.
-   Elle garde son fond clair en mode sombre, comme les images de partage. */
-.une-carte-cadre { position: relative; overflow: hidden; background: #eceee2; margin-bottom: 14px; }
+   Autour de la France, transparente : en mode sombre, la page reste sombre. */
+.une-carte-cadre { position: relative; overflow: hidden; margin-bottom: 14px; }
 .une-carte-cadre img { display: block; width: 100%; height: auto; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .une-carte-cadre img { filter: brightness(.82) saturate(.9); } }
+:root[data-theme="dark"] .une-carte-cadre img { filter: brightness(.82) saturate(.9); }
 /* Les contours : un trait sombre bordé de clair, lisible sur le brun le plus foncé comme sur le pâle. */
 .une-carte-cadre svg {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
@@ -932,7 +972,7 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .recette h4 { margin: 14px 0 4px; font-size: 1rem; }
 @media (max-width: 820px) {
   .fiche-tete { grid-template-columns: minmax(0, 1fr); }
-  .fiche-tete .photo { order: -1; margin: -26px -16px 0; }
+  .fiche-tete .photo { margin: 0 -16px; }   /* après la réponse, jamais avant */
   .fiche-tete .photo img { border-radius: 0; aspect-ratio: 4 / 3; }
   .fiche-tete .dessin { border-radius: 0; min-height: 220px; }
   .fiche-tete .photo figcaption { padding: 0 16px; }
@@ -983,11 +1023,14 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .carte-deps path { fill: var(--surface); stroke: var(--trait); stroke-width: .8; stroke-linejoin: round; }
 .carte-deps a:hover path, .carte-deps a:focus-visible path { stroke: var(--texte); stroke-width: 2; }
 .carte-deps path.n0 { fill: var(--niveau-0); }
-.carte-deps path.n1 { fill: var(--niveau-1); }
+.carte-deps path.n1, .carte-deps .calme path.n0, .carte-deps svg.calme path.n0 { fill: var(--niveau-1); }
 .carte-deps path.n2 { fill: var(--classe-2); }
 .carte-deps path.n3 { fill: var(--classe-3); }
 .carte-deps path.n4 { fill: var(--classe-4); }
 .carte-deps-cote h2 { margin-top: 0; }
+.page .aller-dep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-width: none; }
+.aller-dep select { font: inherit; min-height: 44px; margin-left: 8px; padding: 0 10px; max-width: 16em; border: 1px solid var(--texte-3);
+  border-radius: var(--rayon); background: var(--surface); color: var(--texte); }
 
 /* --- Avant de partir : l'urgence d'abord ------------------------------------------- */
 .urgence { margin-top: 40px; padding: 36px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 24px 56px; }
@@ -1029,4 +1072,13 @@ h1 a.titre:hover { color: var(--accent); }
 .pied-site a { color: var(--bande-texte); }
 .pied-plan { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 18px; }
 .pied-plan a { padding: 5px 0; }
+/* Au doigt, des liens et des cases plus hauts. */
+@media (max-width: 820px) and (pointer: coarse) {
+  .pied-plan a { padding: 11px 0; }
+  .fil a, .page .voisins a, .saveur a, .mois-liste dt a { display: inline-block; padding-block: 10px; }
+  .saisons .nom-espece, .une-suite .nom-espece { min-height: 44px; }
+  .page .semaine a.niveau { height: 40px; line-height: 38px; }
+  .regle > summary, button#sans-compteur { min-height: 40px; }
+  .barre .marque { min-height: 44px; }
+}
 @media (max-width: 820px) { .pied-site { padding: 32px 16px 36px; } }
