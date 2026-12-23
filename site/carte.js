@@ -503,16 +503,23 @@ async function demarrer() {
   const france = L.latLngBounds([ba.sud, ba.ouest], [ba.nord, ba.est]);
   // La carte reste sur la France métropolitaine et la Corse (2026-12-23) : on ne dézoome pas au-delà
   // de la vue qui la contient, et on ne s'en éloigne pas.
-  const map = L.map("carte", { maxZoom: 18, maxBounds: france.pad(0.1), maxBoundsViscosity: 1, zoomSnap: 0.5 });
+  const map = L.map("carte", { maxZoom: 18, maxBoundsViscosity: 1, zoomSnap: 0.5 });
   const borner = () => {
     if (!(map.getSize().x > 0)) return;
     map.options.minZoom = 0;                         // getBoundsZoom s'arrête au minimum en place
-    map.setMinZoom(Math.min(SYNTHESE - 1, map.getBoundsZoom(france)));
+    const z = Math.min(SYNTHESE - 1, map.getBoundsZoom(france));
+    // Sur téléphone, la feuille et la légende couvrent le bas de la carte (--feuille-bas, style.css) :
+    // la marge s'ajoute au sud, sinon la Corse reste dessous.
+    const zone = map.getContainer().querySelector(".leaflet-bottom");
+    const couvert = zone ? parseFloat(getComputedStyle(zone).bottom) || 0 : 0;
+    const bornes = france.pad(0.1);
+    if (couvert) bornes.extend(map.unproject(map.project(france.getSouthWest(), z).add([0, couvert + 70]), z));
+    map.setMaxBounds(bornes);
+    map.setMinZoom(z);
   };
   const d0 = deps[etat.departement];
   const vueInitiale = () => map.fitBounds(d0?.bornes ? [[d0.bornes[0], d0.bornes[1]], [d0.bornes[2], d0.bornes[3]]] : france);
   vueInitiale();
-  borner();
   // Un conteneur encore sans taille (onglet en arrière-plan, mise en page tardive) : la vue
   // se recale dès qu'il en prend une.
   let vueFaite = map.getSize().x > 0;
