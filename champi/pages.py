@@ -349,6 +349,16 @@ def calendrier_mois(saison: list[str], mois_actuel: int, classe: str = "mois") -
             f"{cases}</span>")
 
 
+def aller_departement(departements: list[dict], adresse, carte: str) -> list[str]:
+    """Aller à son département sans chercher dans les listes (caché sans JavaScript ; pages.js y remet le
+    dernier choisi)."""
+    lignes = ['  <p class="aller-dep" data-aller-dep hidden><label>Mon département <select>',
+              '    <option value="">Choisir…</option>']
+    lignes += [f'    <option value="{adresse(d)}" data-dep="{d["code"]}">{d["code"]} – {e(d["nom"])}</option>'
+               for d in sorted(departements, key=lambda d: d["code"].replace("A", ".1").replace("B", ".2"))]
+    return lignes + [f'  </select></label> <a href="{carte}">La carte autour de moi</a></p>']
+
+
 def icone(racine: str, code: str, taille: int = 40) -> str:
     return f'<img class="icone" src="{racine}img/especes/{code}.svg" alt="" width="{taille}" height="{taille}">'
 

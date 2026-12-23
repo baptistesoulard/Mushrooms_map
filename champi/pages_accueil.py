@@ -19,7 +19,7 @@ from .carte_departements import cadre_une, charger as charger_contours
 from .config import PAS_FIN
 from .especes import LATITUDE_REF
 from .modele import prochaines_saisons
-from .pages import (COIN, JOURS_COURTS, LEGENDE, mot, classe_jour, NOM, PARTAGER, a_cote, article, calcule_pour,
+from .pages import (COIN, aller_departement, JOURS_COURTS, LEGENDE, mot, classe_jour, NOM, PARTAGER, a_cote, article, calcule_pour,
                     cle_departement, dans, date_courte, date_longue, departements_de, e, enumerer, habituel, icone,
                     image_partage, instant_paris, meilleur_niveau, national, nom_espece, ordre_annee, ordre_saison,
                     page_web, pct, pied, rangs_saison, site_web, tete, fil_ariane, chemin_departement, chemin_espece,
@@ -488,11 +488,13 @@ def page_accueil(departements: list[dict], especes: list[dict], nat: dict, phase
                    "  </section>"]
 
     # Les 96 départements, région par région : en vue, un toucher suffit.
-    lignes += ['  <section class="bloc">', "  <h2>Votre département</h2>", '  <div class="regions">']
+    lignes += ['  <section class="bloc">', "  <h2>Votre département</h2>",
+               *aller_departement(departements, lambda d: chemin_departement(d["code"], d["nom"]), "carte/#autour"),
+               '  <div class="regions">']
     for region, ds in par_region(departements):
-        lignes.append(f"  <div><h3>{e(region)}</h3><p>" + ", ".join(
+        lignes.append(f"  <details><summary>{e(region)}</summary><p>" + ", ".join(
             f'<a href="{chemin_departement(d["code"], d["nom"])}" data-departement="{d["code"]}">{e(d["nom"])}</a>'
-            for d in ds) + "</p></div>")
+            for d in ds) + "</p></details>")
     lignes += ["  </div>", "  </section>"]
 
     lignes += a_cote("Comment la carte calcule", [

@@ -65,15 +65,18 @@
     <div id="perime" class="alerte perime" hidden></div>
     <div id="annonce-fine" class="alerte annonce" role="status" hidden></div>
 
-    <!-- Les choix : l'espèce (la liste illustrée s'ouvre au toucher), puis le jour. -->
-    <button type="button" class="choix-espece-bouton" id="choix-espece-bouton" aria-haspopup="dialog"
-      aria-controls="dialogue-especes">
-      <img class="icone" id="choix-espece-icone" src="img/especes/cepe.svg" alt="" width="40" height="40">
-      <span class="choix-espece-texte"><span class="muet" id="choix-espece-ou">Espèce</span><strong><span
-        class="lecteur">Espèce : </span><span id="choix-espece-nom">…</span></strong></span>
-      <span class="niv" id="choix-espece-niv"></span>
-      <span class="chevron" aria-hidden="true">▾</span>
-    </button>
+    <!-- Les choix : l'espèce (un champ qui ouvre la liste illustrée), puis le jour. -->
+    <div class="choix-espece">
+      <p class="choix-espece-etiquette" aria-hidden="true">Espèce</p>
+      <button type="button" class="choix-espece-bouton" id="choix-espece-bouton" aria-haspopup="dialog"
+        aria-controls="dialogue-especes">
+        <img class="icone" id="choix-espece-icone" src="img/especes/cepe.svg" alt="" width="36" height="36">
+        <strong><span class="lecteur">Espèce : </span><span id="choix-espece-nom">…</span></strong>
+        <span class="chevron" aria-hidden="true">▾</span>
+      </button>
+      <p class="choix-espece-verdict" id="choix-espece-verdict" hidden><span id="choix-espece-ou"></span> :
+        <span class="niv" id="choix-espece-niv"></span></p>
+    </div>
     <fieldset class="rang rang-jour">
       <legend>Jour</legend>
       <div class="choix" id="choix-jour"></div>

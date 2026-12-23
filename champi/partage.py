@@ -128,7 +128,42 @@ def carte_niveaux(niv: np.ndarray, grille, cadre: list[float], largeur: int = LA
         v = np.where(v == 0, 1, v)
     for n, c in enumerate(NIVEAUX_COULEURS):
         rgb[v == n] = (*_rgb(c), 255)
-    return Image.fromarray(rgb, "RGBA")
+    img = Image.fromarray(rgb, "RGBA")
+    if gris_fondus(niv):
+        d = ImageDraw.Draw(img)
+        for i0, i1, j0, j1 in amas(niv >= 2):
+            xs = [(grille.x0 + j * grille.pas - x0) / (x1 - x0) * largeur for j in (j0, j1 + 1)]
+            ys = [(y1 - grille.y1 + i * grille.pas) / (y1 - y0) * hauteur for i in (i0, i1 + 1)]
+            rayon = max(xs[1] - xs[0], ys[1] - ys[0]) / 2 * 1.2 + largeur / 80
+            cx, cy = sum(xs) / 2, sum(ys) / 2
+            d.ellipse([cx - rayon, cy - rayon, cx + rayon, cy + rayon], outline=(*_rgb(NIVEAUX_COULEURS[3]), 255),   # lu aussi sur fond sombre
+                      width=max(2, round(largeur / 350)))
+    return img
+
+
+# Au-delà, des cercles partout ne montreraient plus rien.
+CERCLES_MAX = 4
+
+
+def amas(masque: np.ndarray, portee: int = 3) -> list[tuple[int, int, int, int]]:
+    """Les groupes de carrés à moins de `portee` les uns des autres, en (i0, i1, j0, j1) : les endroits à
+    cerner. Un carré isolé ne compte que s'il n'y a rien de plus grand ; rien s'il y en a trop."""
+    reste = set(zip(*(int_.tolist() for int_ in np.nonzero(masque))))
+    groupes = []
+    while reste:
+        groupe, a_voir = [], [reste.pop()]
+        while a_voir:
+            i, j = a_voir.pop()
+            groupe.append((i, j))
+            proches = [p for p in reste if abs(p[0] - i) <= portee and abs(p[1] - j) <= portee]
+            reste.difference_update(proches)
+            a_voir += proches
+        groupes.append(groupe)
+    groupes = [g for g in groupes if len(g) > 1] or groupes
+    if len(groupes) > CERCLES_MAX:
+        return []
+    return sorted((min(i for i, _ in g), max(i for i, _ in g), min(j for _, j in g), max(j for _, j in g))
+                  for g in groupes)
 
 
 def carte_cadre(cl: np.ndarray, grille, cadre: list[float], largeur: int = LARGEUR_UNE) -> Image.Image:

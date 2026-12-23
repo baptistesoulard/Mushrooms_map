@@ -284,10 +284,11 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   seulement et CRÉDITÉE partout où elle paraît. Une photo aide à chercher, jamais à identifier.
 - **Deux gris un jour sans rien (2026-12-23)** (`partage.gris_fondus`, `pages.js`, `carte.js`) : sous un carré ou
   département sur vingt au-dessus de « défavorable », « hors saison » se peint du même gris (la limite de saison,
-  une latitude, coupait la France d'une ligne droite). Les mots et les infobulles ne changent pas.
+  une latitude, coupait la France d'une ligne droite). Les mots et les infobulles ne changent pas. Ce jour-là les
+  endroits au-dessus sont cernés (`partage.amas`, quatre au plus ; contour des départements sur leur page).
 - **Accueil** (`pages_accueil.page_accueil`), court depuis le 2026-12-19 : la réponse du jour et du week-end, UN
   bouton « Voir la carte », ce qui pousse ou ce qui revient, la carte de France, puis la lettre et tous les
-  départements par région, liés et dépliés, et le calcul en deux phrases (2026-12-22 : ni « Comment ça marche » en
+  départements par région, liés, chaque région repliée (2026-12-23) sous une liste « Mon département », et le calcul en deux phrases (2026-12-22 : ni « Comment ça marche » en
   trois cartes, ni portes : la barre et le pied y mènent). La semaine et les questions fréquentes sont sur « en ce moment ».
   La carte de la une (2026-11-07) : l'espèce la mieux placée d'abord, des boutons pour les espèces
   aux bonnes conditions au moins par endroits (`especes_de_la_une`, six au plus) et « Toutes »,
@@ -319,8 +320,8 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   son premier zoom), et la fenêtre d'une case suit ce qui est peint (zone avant, case après). Les
   coins et l'exploration gardent la case de 50 m dès le zoom 11. La légende de l'onglet Ici suit le
   niveau. Rien de plus fin que 250 m en clair.
-- **Le panneau de la carte** : l'espèce (bouton illustré, liste en boîte de dialogue, en saison
-  d'abord), le jour, puis quatre onglets — Ici (que chercher ici, légende), Département (verdict,
+- **Le panneau de la carte** : l'espèce (un champ encadré avec sa flèche, pour qu'on voie qu'il se change,
+  liste en boîte de dialogue, en saison d'abord ; le verdict dessous, hors du champ, 2026-12-23), le jour, puis quatre onglets — Ici (que chercher ici, légende), Département (verdict,
   semaine, altitude, communes, France), L'espèce (fiche), Mes outils (carte fine, exploration).
   **Jamais un département par défaut (2026-12-22)** : sans lien, choix gardé ni position, aucun n'est
   posé (`etat.departement` nul) ; le bouton de l'espèce nomme le jour et le département de son verdict,
@@ -438,7 +439,7 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   altitude) : un département est à « c'est la période » (niveau 3) dès que 5 % de sa forêt atteint « bon »
   (`redaction.niveau_periode`), sinon « pas encore », « pas en ce moment » ou « c'est fini » (niveau 1) ;
   les tranches d'altitude règlent la montagne. Mots : `redaction.mot` et `court`, `COURT_PERIODE` (carte.js).
-  La carte peint les départements (`carte.json` `periodes`) et dit pourquoi (note du panneau, bandeau) ;
+  La carte peint les départements (`carte.json` `periodes`, « c'est la période » en hachures) et dit pourquoi (note du panneau, bandeau) ;
   ni communes, ni forêts publiques, ni images « toutes espèces » pour elle. La raison est écrite partout où
   elle s'affiche autrement (fiche, pages départements, « en ce moment », lettre, méthode). Toute nouvelle
   surface qui juge une espèce passe par ces mots.

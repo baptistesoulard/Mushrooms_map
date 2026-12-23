@@ -296,20 +296,22 @@ legend { font-weight: 600; font-size: var(--t-s); color: var(--texte-2); padding
 .choix-mois { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: var(--t-s); }
 .choix-mois .muet { font-size: var(--t-xs); }
 .choix-mois select { font: inherit; font-size: var(--t-m); color: var(--texte); background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); padding: 6px 8px; }
-/* L'espèce choisie : son dessin, son nom, son état ; un toucher ouvre la liste illustrée. */
+/* L'espèce choisie : un champ à sa liste (un cadre, une flèche, comme « Département ») ; le verdict
+   du jour dessous, hors du champ. */
+.choix-espece { margin: 0 0 10px; }
+.choix-espece-etiquette { margin: 0 0 4px; font-size: var(--t-s); font-weight: 600; color: var(--texte-2); }
 .choix-espece-bouton {
-  width: 100%; display: flex; align-items: center; gap: 12px; margin: 0 0 10px; padding: 4px 0;
-  border: 0; border-radius: var(--rayon); background: none; color: var(--texte);
+  width: 100%; display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 12px 6px 10px; min-height: 52px;
+  border: 1px solid var(--texte-3); border-radius: var(--rayon); background: var(--surface); color: var(--texte);
   font: inherit; text-align: left; cursor: pointer;
 }
-.choix-espece-bouton:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.choix-espece-texte { display: grid; line-height: 1.2; flex: 1; min-width: 0; }
-.choix-espece-texte strong { font: 500 1.7rem/1.1 var(--police-titre); letter-spacing: -.01em; }
-.choix-espece-texte .muet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* « Aujourd'hui, Alpes-de-Haute-Provence » */
+.choix-espece-bouton:hover { border-color: var(--accent); background: var(--accent-doux); }
+.choix-espece-bouton strong { flex: 1; min-width: 0; font: 500 1.45rem/1.1 var(--police-titre); letter-spacing: -.01em; }
+.choix-espece-bouton .chevron { flex: none; color: var(--accent); font-size: 1.5rem; line-height: 1; }
+.choix-espece-verdict { margin: 4px 0 0; font-size: var(--t-s); color: var(--texte-2); }
 /* Les données ne sont pas arrivées (carte.js) : le bandeau sur la carte le dit, le panneau ne garde que
    ses avertissements. */
-.en-panne .choix-espece-bouton, .en-panne .rang, .en-panne .onglets, .en-panne .onglet { display: none; }
-.choix-espece-bouton .chevron { color: var(--texte-3); }
+.en-panne .choix-espece, .en-panne .rang, .en-panne .onglets, .en-panne .onglet { display: none; }
 .niv.n4 { color: var(--accent); font-weight: 600; }
 .dialogue-especes {
   width: min(460px, calc(100vw - 24px)); max-height: min(720px, 86vh); padding: 0; border: 0; border-radius: var(--rayon-l);
@@ -924,9 +926,10 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .bloc { margin-top: 64px; }
 .bloc > h2:first-child { margin-top: 0; }
 /* Les départements, région par région. */
-.regions { columns: 4 230px; column-gap: 36px; }
-.regions > div { break-inside: avoid; margin-bottom: 22px; }
-.page .regions h3 { margin: 0 0 2px; font-size: 1.1rem; }
+.regions { columns: 4 230px; column-gap: 36px; margin-top: 12px; }
+.regions > details { break-inside: avoid; margin: 0 0 4px; border-bottom: 1px solid var(--trait); }
+.regions summary { cursor: pointer; padding: 10px 0; font-weight: 600; min-height: 44px; box-sizing: border-box; }
+.regions details p { padding-bottom: 12px; }
 .page .regions p { font-size: var(--t-m); line-height: 1.65; margin: 0; }
 .regions a { color: var(--texte); text-decoration-color: var(--trait); text-underline-offset: 3px; }
 .regions a:hover { text-decoration-color: currentColor; }
@@ -1029,7 +1032,8 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .carte-deps path.n4 { fill: var(--classe-4); }
 .carte-deps-cote h2 { margin-top: 0; }
 .page .aller-dep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-width: none; }
-.aller-dep select { font: inherit; min-height: 44px; margin-left: 8px; padding: 0 10px; max-width: 16em; border: 1px solid var(--texte-3);
+.aller-dep label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.aller-dep select { font: inherit; min-height: 44px; padding: 0 10px; max-width: 16em; border: 1px solid var(--texte-3);
   border-radius: var(--rayon); background: var(--surface); color: var(--texte); }
 
 /* --- Avant de partir : l'urgence d'abord ------------------------------------------- */
@@ -1082,3 +1086,6 @@ h1 a.titre:hover { color: var(--accent); }
   .barre .marque { min-height: 44px; }
 }
 @media (max-width: 820px) { .pied-site { padding: 32px 16px 36px; } }
+
+/* Un jour sans rien, les rares départements au-dessus sont cernés (l'accueil le fait sur son image). */
+.carte-deps svg.calme path.n2, .carte-deps svg.calme path.n3, .carte-deps svg.calme path.n4 { stroke: var(--texte); stroke-width: 2.5; }
