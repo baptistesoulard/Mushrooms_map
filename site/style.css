@@ -634,11 +634,6 @@ nav.pied { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 4px 14px; font
   .bandeau-pres .bandeau-ligne { flex-wrap: wrap; white-space: normal; row-gap: 0; }
   .leaflet-left .legende-carte { margin-bottom: 38px; }
 }
-/* La mire, au clavier : Entrée ouvre ce qui est au centre. */
-#carte:focus-visible::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -13px 0 0 -13px; z-index: 650;
-  border: 2px solid #1d1b17; border-radius: 50%; box-shadow: 0 0 0 2px #fff; pointer-events: none;
-}
 /* Au doigt, des cibles d'au moins 40 px sur la carte. */
 @media (max-width: 820px) and (pointer: coarse) {
   .leaflet-touch .leaflet-bar a, .bouton-position { width: 40px; height: 40px; line-height: 40px; }

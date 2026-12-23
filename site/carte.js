@@ -1727,7 +1727,7 @@ async function demarrer() {
     }
     afficherCase();
   });
-  // Au clavier : Entrée sur la carte ouvre ce qui est au centre (la mire, style.css).
+  // Au clavier : Entrée sur la carte ouvre ce qui est au centre.
   $("carte").addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && ev.target === $("carte")) { ev.preventDefault(); map.fire("click", { latlng: map.getCenter() }); }
   });
