@@ -76,13 +76,21 @@ def plancher_altitude(esp: E.Espece, lat):
     return esp.plancher[0] + monte, esp.plancher[1] + monte
 
 
+def assez_haut(esp: E.Espece, lat: float, resume: dict) -> bool:
+    """Le département a-t-il la montagne d'une espèce de montagne ? Ses plus hautes forêts (les tranches du résumé
+    d'un jour) dépassent l'altitude où l'espèce vient pleinement (`plancher`, à 46° N) et son plancher à cette
+    latitude. Toujours vrai pour les autres espèces."""
+    if esp.plancher[1] <= 0:
+        return True
+    haut = max((t["a"] for t in resume.get("tranches") or []), default=0)
+    return haut > max(esp.plancher[1], float(plancher_altitude(esp, lat)[0]))
+
+
 def prochaines_saisons(dep: dict, especes: list[dict], resumes: dict, jours: list[date]) -> list[tuple[dict, date]]:
     """Les espèces hors saison toute la semaine (pages des départements, lettre de bienvenue), avec le
     début de leur prochaine pleine saison à la latitude du département (`dates_saison`, la règle du
     calcul : rien d'écrit à la main), la plus proche d'abord. Sans les espèces qui n'ont rien de calculé
-    ici, ni celles de montagne là où il n'y en a pas : les plus hautes forêts du département doivent
-    dépasser l'altitude où l'espèce vient pleinement (`plancher`, à 46° N) et son plancher à cette latitude.
-    Vers le nord ce plancher descend jusqu'à la plaine : l'hygrophore de mars s'annonçait à Paris."""
+    ici, ni celles de montagne là où il n'y en a pas (`assez_haut`) : vers le nord ce plancher descend jusqu'à la plaine : l'hygrophore de mars s'annonçait à Paris."""
     if not jours or "centre" not in dep:
         return []
     lat, aujourdhui = dep["centre"][0], jours[0].toordinal()
@@ -92,12 +100,8 @@ def prochaines_saisons(dep: dict, especes: list[dict], resumes: dict, jours: lis
         if not r or any(j["niveau"] > 0 for j in r[:len(jours)]):
             continue
         esp = E.PAR_CODE.get(x["code"])
-        if esp is None:
+        if esp is None or not assez_haut(esp, lat, r[0]):
             continue
-        if esp.plancher[1] > 0:
-            haut = max((t["a"] for t in r[0].get("tranches") or []), default=0)
-            if haut <= max(esp.plancher[1], float(plancher_altitude(esp, lat)[0])):
-                continue
         debuts = [dates_saison(esp, a, lat)[1] for a in (jours[0].year, jours[0].year + 1)]
         debut = min((d for d in debuts if d > aujourdhui), default=None)
         if debut is not None:

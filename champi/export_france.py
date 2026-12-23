@@ -42,6 +42,7 @@ from PIL import Image
 
 from . import carte_departements
 from . import climatologie
+from . import figures
 from . import forets as forets_publiques
 from . import depot
 from . import especes as E
@@ -755,17 +756,23 @@ def exporter(meteo: Meteo | None = None) -> dict:
     # Pour les pages seulement (especes.json reste les règles) : ce qui est habituel aujourd'hui.
     for x in regles["especes"]:
         x["habituel"] = climatologie.frequence(clim, x["code"], jours[0])
+    pixel_dep = np.full(apercu.nb, -1, dtype=np.int16)
+    pixel_dep[apercu.pixel] = ech.departement
+    contours = carte_departements.charger() or {}
+    # La petite carte de chaque page département (aujourd'hui, ou le meilleur mois de l'année).
+    cartes_dep = figures.ecrire(
+        SITE_DATA, {d["code"]: rang[d["code"]] for d in departements},
+        {d["code"]: pages_departements.espece_a_montrer(regles["especes"], resumes[d["code"]]) for d in departements},
+        [e.code for e in especes if e.milieu != "pre" and not e.par_departement], pixel_dep, g_apercu, ECHELLE,
+        [s for s, _ in M.CLASSES], contours)
     chemins = pages_departements.ecrire(SITE, departements, regles["especes"], resumes, jours, carte["genere_le"],
-                                        forets_dep)
+                                        forets_dep, cartes_dep)
     chemins += pages_accueil.ecrire(SITE, departements, regles["especes"], resumes, jours, carte["genere_le"],
                                     validation)
     chemins += pages_especes.ecrire(SITE, departements, regles, carte["legendes"], resumes, jours,
                                     carte["genere_le"], validation)
     chemins += pages_mois.ecrire(SITE, regles["especes"], jours, carte["genere_le"])
     pages.ecrire_plan(SITE, chemins, jours[0])
-    pixel_dep = np.full(apercu.nb, -1, dtype=np.int16)
-    pixel_dep[apercu.pixel] = ech.departement
-    contours = carte_departements.charger() or {}
     partage.ecrire(SITE_DATA / "partage", departements, rang, regles["especes"], resumes,
                    pages.national(regles["especes"], departements, resumes, len(jours)), jours,
                    meilleure, pixel_dep, ECHELLE, [s for s, _ in M.CLASSES],

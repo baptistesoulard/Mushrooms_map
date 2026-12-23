@@ -43,15 +43,16 @@
 <!-- /barre -->
 <main class="page" id="contenu">
   <header class="bandeau">
-  <p class="sur-titre">Méthode</p>
   <h1>Comment la carte est calculée</h1>
-  <p>Chaque matin, pour chaque espèce, un indice de 0 à 1 sur les forêts de France, aujourd'hui
+  <p class="reponse">Chaque matin, pour chaque espèce, un indice de 0 à 1 sur les forêts de France, aujourd'hui
   et pour les sept jours suivants. Les forêts sont décrites par cases de 50 m, que la carte
   publique réunit en zones de 250 m : de quoi dire où chercher, sans envoyer tout le monde au
   même arbre.</p>
   </header>
 
+  <section class="a-cote">
   <h2>Un produit de deux familles de facteurs</h2>
+  <div>
   <p><strong>Indice = habitat × météo.</strong> Un produit et non une moyenne : chaque facteur
   peut à lui seul fermer la porte. Une forêt idéale sous une gelée ne donne rien, une semaine
   idéale dans un pré non plus.</p>
@@ -71,29 +72,45 @@
   <p>Ce n'est pas une probabilité : personne ne recense les endroits où les champignons ne
   poussent pas. L'indice classe les forêts entre elles et les jours entre eux ; la page
   <a href="validation.html">Ce que vaut la carte</a> mesure s'il le fait mieux que le hasard.</p>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2 id="habituel">Ce qui est habituel à cette date</h2>
+  <div>
   <p>Début novembre, le pied-de-mouton est en bonnes conditions presque partout la plupart des
   années ; le cèpe, rarement. À côté du verdict, le site donne donc la part des années où la
   météo de l'espèce (sans l'habitat) lui est favorable à cette date, mesurée sur la météo passée
   des lieux de la <a href="validation.html">vérification</a>. Un repère pour lire le jour :
   aucune règle n'en dépend.</p>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2 id="par-departement">La morille, par département</h2>
+  <div>
   <p>La carte ne sait pas placer la morille : environ 4 observations sur 10 sont faites hors forêt
     (jardins, vergers, friches), et sur les autres le milieu trie à peine mieux que le hasard. Elle ne
     colore donc aucune forêt. Un département est à la période quand, sur au moins 5 % de ses forêts
     (prises pour leur altitude), saison, pluie, sol et gel réunis atteignent le niveau « bon » : en
     montagne, cela arrive quand la plaine a fini.</p>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2 id="saison-typique">La saison typique</h2>
+  <div>
   <p>Hors saison, la carte du jour reste pâle : c'est voulu. Pour préparer ses sorties, la carte
   propose alors la saison typique d'un mois : l'indice moyen des jours de ce mois sur trois années
   récentes (indiquées sur la carte), avec les mêmes règles, la météo passée d'ERA5 (ECMWF, 0,25°) ramenée à
   l'altitude de chaque forêt. Une moyenne, pas une prévision : elle dit où l'espèce trouve
   d'habitude ses conditions, pas où elle pousse cette année.</p>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2>Le relief corrige la météo</h2>
+  <div>
   <p>La météo vient d'AROME (Météo-France, 2,5 km) pour les jours passés et les deux prochains,
   puis d'ARPEGE (10 km) et de l'ECMWF (25 km), qui donne aussi la température du sol. En
   montagne, deux forêts à 2 km l'une de l'autre peuvent avoir 1 000 m d'écart : la température
@@ -102,21 +119,37 @@
   <p>La pousse suit la pluie avec un délai : les jours à venir reposent surtout sur la pluie déjà
   tombée. Face à 1 801 pluviomètres de Météo-France, la pluie d'AROME n'est pas biaisée : elle
   est utilisée telle quelle.</p>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2>Du nord au sud</h2>
+  <div>
   <p>Saisons et altitudes sont écrites pour la Haute-Savoie (46° N, à peu près le milieu de la
   France). Ailleurs, elles suivent la loi de Hopkins : par degré vers le sud, le printemps
   arrive 4 jours plus tôt, l'automne finit 4 jours plus tard, et la forêt monte de 122 m.</p>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2>Les règles, espèce par espèce</h2>
+  <div>
   <p>Des ordres de grandeur tirés des guides de terrain et de la littérature. Les observations,
   trop peu nombreuses, servent à les vérifier, pas à les régler.</p>
   <div id="especes"><p class="muet">Chargement des règles…</p></div>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2>Communs à toutes les espèces</h2>
+  <div>
   <div id="communs"></div>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2>Ce que la carte ne sait pas</h2>
+  <div>
   <ul>
     <li><strong>L'essence est souvent floue.</strong> Beaucoup de forêts de la BD Forêt sont
     « feuillus en mélange » ou « mixtes » : le hêtre, si important pour la trompette, y est
@@ -138,18 +171,22 @@
     <li><strong>La météo est modélisée</strong>, pas mesurée sur place : un orage local peut
     manquer.</li>
   </ul>
+  </div>
+  </section>
 
+  <section class="a-cote">
   <h2>Références</h2>
+  <div>
   <ul id="references"></ul>
+  </div>
+  </section>
 </main>
 <!-- pied -->
 <footer class="pied-site">
   <div class="pied-contenu">
-    <a class="marque" href="./" aria-label="Champimétéo, l'accueil"><svg class="marque-logo" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><path class="marque-goutte" d="M32 2.5C25 13 11 26 11 40.5C11 52 20.5 61.5 32 61.5C43.5 61.5 53 52 53 40.5C53 26 39 13 32 2.5Z"/><path class="marque-chapeau" d="M15.5 38C15.5 29.5 23 24 32 24C41 24 48.5 29.5 48.5 38C48.5 39.6 47.5 40.4 46 40.4L18 40.4C16.5 40.4 15.5 39.6 15.5 38Z"/><path class="marque-pied" d="M27.2 42.4C24 46.2 22.6 51.6 25.4 55.4C27.4 58.1 36.6 58.1 38.6 55.4C41.4 51.6 40 46.2 36.8 42.4Z"/></svg><span class="marque-nom">Champi<span>météo</span></span></a>
-    <p class="pied-devise">Où les conditions sont réunies pour les champignons, forêt par forêt, d'après la
-    pluie, le sol et la saison. Le site dit où chercher, jamais si votre récolte se mange.</p>
-    <p class="pied-origine">Conçu en Haute-Savoie, pour toute la France : <a href="departements/haute-savoie/">les champignons de Haute-Savoie</a>.</p>
-    <p class="pied-cafe">Sans publicité : <a href="https://buymeacoffee.com/champimeteo">offrir un café</a> à son auteur.</p>
+    <p class="pied-devise">Le site dit où chercher, jamais si votre récolte se mange.</p>
+    <p>Conçu en Haute-Savoie, pour toute la France : <a href="departements/haute-savoie/">les champignons de Haute-Savoie</a>.
+    Sans publicité : <a href="https://buymeacoffee.com/champimeteo">offrir un café</a> à son auteur.</p>
     <nav class="pied-plan" aria-label="Plan du site">
       <a href="./">Accueil</a>
       <a href="carte/">La carte</a>
