@@ -133,7 +133,7 @@ def test_accueil_vise_ou_trouver_des_champignons():
     assert "Où trouver des champignons" in desc and len(desc) <= 155
     assert "pas une promesse de récolte" in page
     assert "La météo des champignons, " in page
-    assert "<h3>Pays de la Loire</h3>" in page
+    assert "<summary>Pays de la Loire</summary>" in page
 
 
 def test_regions_couvrent_les_96_departements():

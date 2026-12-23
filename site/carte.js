@@ -70,10 +70,22 @@ function ecrire(cle, v) {
   try { localStorage.setItem(cle, v); } catch { /* navigation privée : sans conséquence */ }
 }
 
+// Un réseau faible (en forêt) : deux nouveaux essais, espacés, avant de dire que la carte manque.
+async function aller(url) {
+  for (const attente of [1000, 4000]) {
+    try {
+      const r = await fetch(url);
+      if (r.status < 500) return r;
+    } catch { /* coupure : on réessaie */ }
+    await new Promise((fin) => setTimeout(fin, attente));
+  }
+  return fetch(url);
+}
+
 // Décode un PNG en octets RVBA bruts : sans conversion de couleur ni prémultiplication (ce
 // sont des données, pas une image), et hors du fil principal.
 async function pixels(url) {
-  const r = await fetch(url);
+  const r = await aller(url);
   if (!r.ok) throw new Error(`${url} : ${r.status}`);
   return pixelsDe(await r.blob());
 }
@@ -137,8 +149,8 @@ async function demarrer() {
     if (/(^#|&)(departement|espece|jour|autour|fine)\b/.test(location.hash)) location.reload();
   });
   const [carte, regles] = await Promise.all([
-    fetch("data/carte.json").then((r) => r.json()),
-    fetch("data/especes.json").then((r) => r.json()),
+    aller("data/carte.json").then((r) => r.json()),
+    aller("data/especes.json").then((r) => r.json()),
   ]);
   const especes = Object.fromEntries(regles.especes.map((e) => [e.code, e]));
   // Une espèce des prés n'a pas de carte fine (les prés sont presque tous privés) : pas de
@@ -776,6 +788,21 @@ async function demarrer() {
   // la saison typique), carte.periodes. Sous les contours.
   const calquePeriodes = L.layerGroup().addTo(map);
   const renduPeriodes = L.canvas({ pane: "indice", padding: 0.3 });
+  const motifs = {};
+  function hachures(n) {
+    if (motifs[n]) return motifs[n];
+    const c = document.createElement("canvas");
+    c.width = c.height = 10;
+    const x = c.getContext("2d"), teinte = `rgb(${pal.niveaux[n].join(",")})`;
+    x.fillStyle = x.strokeStyle = teinte;
+    x.globalAlpha = 0.22;
+    x.fillRect(0, 0, 10, 10);
+    x.globalAlpha = 1;
+    x.lineWidth = 3;
+    for (const d of [-10, 0, 10]) { x.beginPath(); x.moveTo(d, 0); x.lineTo(d + 10, 10); x.stroke(); }
+    motifs[n] = x.createPattern(c, "repeat");
+    return motifs[n];
+  }
   function peindrePeriodes() {
     calquePeriodes.clearLayers();
     if (!versAnneaux || etat.filtre || !parDep(etat.espece)) return;
@@ -783,8 +810,11 @@ async function demarrer() {
     for (const [code, d] of Object.entries(tracesDep)) {
       const n = niveaux[code];
       if (n === undefined) continue;
+      // « C'est la période » en hachures : un département entier, pas une forêt. Couleur de l'indice et
+      // sens inverse des zones protégées, grises.
       L.polygon(versAnneaux(d, true), { renderer: renduPeriodes, interactive: false, stroke: false,
-        fillColor: `rgb(${pal.niveaux[n].join(",")})`, fillOpacity: 0.5 }).addTo(calquePeriodes);
+        fillColor: n >= 3 ? hachures(n) : `rgb(${pal.niveaux[n].join(",")})`,
+        fillOpacity: n >= 3 ? 0.85 : 0.5 }).addTo(calquePeriodes);
     }
   }
   const periodeAffichee = () => {
@@ -1074,6 +1104,8 @@ async function demarrer() {
     z.hidden = !lignes.length;
   }
 
+  let enPanne = false;
+  addEventListener("online", () => { if (enPanne) rafraichirCalques(); });    // le réseau revient
   async function rafraichirCalques() {
     bandeau();
     const k = kCarte(), demande = `${etat.espece}_${k}`;
@@ -1086,6 +1118,7 @@ async function demarrer() {
     // Des données qui n'arrivent pas (sans réseau, un choix jamais ouvert) : la carte se vide et le dit,
     // plutôt que de garder les couleurs du choix d'avant sous un autre nom.
     if (!a) bandeau(true);
+    enPanne = !a;
     apercu = a;
     carres = c;
     if (chargement) { chargement = false; if (a) bandeau(); }
@@ -1164,7 +1197,8 @@ async function demarrer() {
     const n0 = d ? niveauDe(e.code) : -1;
     $("choix-espece-icone").src = `img/especes/${e.code}.svg`;
     // Le jour et le lieu du verdict, même quand la carte montre un mois de la saison typique.
-    $("choix-espece-ou").textContent = n0 < 0 ? "Espèce" : `${jourCourt(jour.date, aujourdhui)}, ${d.nom}`;
+    $("choix-espece-verdict").hidden = n0 < 0;
+    $("choix-espece-ou").textContent = n0 < 0 ? "" : `${jourCourt(jour.date, aujourdhui)}, ${d.nom}`;
     $("choix-espece-nom").textContent = e.nom;
     $("choix-espece-niv").textContent = n0 < 0 ? "" : (d && resume?.[e.code]?.[etat.jour]?.court) || mot(e.code, n0);
     $("choix-espece-niv").className = `niv n${n0 < 0 ? "x" : n0}`;
@@ -2164,4 +2198,5 @@ demarrer().catch((err) => {
     el("button", { type: "button", class: "lien", onclick: () => location.reload() }, "Réessayer"));
   $("bandeau-pres").hidden = false;
   document.body.classList.add("en-panne");      // style.css : le panneau ne garde que ses avertissements
+  addEventListener("online", () => location.reload(), { once: true });
 });

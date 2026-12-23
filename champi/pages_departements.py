@@ -19,7 +19,7 @@ from . import especes as E
 from .modele import assez_haut, prochaines_saisons
 from .carte_departements import charger as charger_contours, voisins as voisins_de
 from .terroirs import TERROIRS
-from .pages import (COIN, JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, mot, court, NOM, PARTAGER, a_cote, article, bandeau, calcule_pour, chemin_departement,
+from .pages import (COIN, aller_departement, JOURS_COURTS, LEGENDE, classe_jour, formulaire_lettre, vers_date, NIVEAUX_COURTS, mot, court, NOM, PARTAGER, a_cote, article, bandeau, calcule_pour, chemin_departement,
                     chemin_espece, cle_departement, lien_carte, renvoi, slug,
                     dans, date_courte, date_longue, e, enumerer, faq, fil_ariane, icone, image_partage, instant_paris,
                     meilleur_niveau, national, nom_espece, ordre_annee, ordre_saison, page_web, pct, pied, rangs_saison,
@@ -637,11 +637,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
 
         f'  <p class="muet"{calcule_pour(jours)}>Calculé le {instant_paris(genere_le)}.</p>'])
     # Aller à son département sans chercher dans la liste (caché sans JavaScript ; pages.js y remet le dernier choisi).
-    lignes += ['  <p class="aller-dep" data-aller-dep hidden><label>Mon département <select>',
-               '    <option value="">Choisir…</option>']
-    lignes += [f'    <option value="{slug(d["nom"])}/" data-dep="{d["code"]}">{d["code"]} – {e(d["nom"])}</option>'
-               for d in par_numero]
-    lignes += [f'  </select></label> <a href="{R_CARTE}">La carte autour de moi</a></p>']
+    lignes += aller_departement(par_numero, lambda d: f"{slug(d['nom'])}/", R_CARTE)
     if contours:
         # Les choix (cachés sans JavaScript : la carte montre alors l'espèce du moment, aujourd'hui).
         boutons = "".join(
@@ -694,7 +690,9 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
                    f'  <script type="application/json" id="niveaux-deps">{json.dumps(donnees, ensure_ascii=False)}</script>']
 
     # La liste par numéro : l'espèce la mieux placée de chaque département aujourd'hui.
-    lignes += ["  <h2>Tous les départements, par numéro</h2>", '  <ul class="departements">']
+    lignes += ["  <h2>Tous les départements</h2>",
+               f'  <details class="detail"><summary>Les {len(par_numero)} départements, par numéro</summary>',
+               '  <ul class="departements">']
     for d in par_numero:
         r = resumes.get(d["code"], {})
         meilleur = max((_niveau(r, x["code"], 0) or 0 for x in especes), default=0)
@@ -706,7 +704,7 @@ def page_index(departements: list[dict], especes: list[dict], resumes: dict, jou
             etat = ""
         lignes.append(f'    <li><a href="{slug(d["nom"])}/"><b>{d["code"]}</b> {e(d["nom"])}'
                       + (f'<span class="cl">{e(etat)}</span>' if etat else "") + "</a></li>")
-    lignes += ["  </ul>"]
+    lignes += ["  </ul>", "  </details>"]
     return haut + "\n".join(lignes) + "\n" + pied("../")
 
 

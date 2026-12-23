@@ -140,3 +140,17 @@ def test_gris_fondus():
     assert partage.gris_fondus(np.array([-1] + [0] * 50 + [1] * 49 + [2]))
     assert not partage.gris_fondus(np.array([0] * 40 + [1] * 40 + [3] * 20))
     assert not partage.gris_fondus(np.array([0] * 100))          # hors saison partout : rien à fondre
+
+
+def test_amas_a_cerner():
+    masque = np.zeros((40, 40), bool)
+    masque[2, 2:5] = True                     # un groupe
+    masque[30, 30] = masque[31, 32] = True    # un autre, à moins de trois carrés
+    masque[20, 5] = True                      # un carré isolé : laissé de côté
+    assert partage.amas(masque) == [(2, 2, 2, 4), (30, 31, 30, 32)]
+    seul = np.zeros((10, 10), bool)
+    seul[4, 4] = True
+    assert partage.amas(seul) == [(4, 4, 4, 4)]
+    partout = np.zeros((60, 60), bool)
+    partout[::10, ::10] = True
+    assert partage.amas(partout) == []
