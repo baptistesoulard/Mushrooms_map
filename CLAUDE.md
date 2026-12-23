@@ -320,6 +320,11 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   son premier zoom), et la fenêtre d'une case suit ce qui est peint (zone avant, case après). Les
   coins et l'exploration gardent la case de 50 m dès le zoom 11. La légende de l'onglet Ici suit le
   niveau. Rien de plus fin que 250 m en clair.
+- **La France seulement (2026-12-23)** (`carte.js`) : on ne dézoome pas au-delà de la vue qui contient
+  la métropole et la Corse, ni ne s'en éloigne (`borner`) ; jusqu'au zoom 9, un voile à la couleur du fond
+  couvre pays voisins et mer (devinables, pour se repérer : le plan IGN a ses noms dans l'image), et les
+  couleurs des vues larges (carrés, aperçu) sont découpées au contour des départements, élargi de l'écart
+  de sa simplification.
 - **Le panneau de la carte** : l'espèce (un champ encadré avec sa flèche, pour qu'on voie qu'il se change,
   liste en boîte de dialogue, en saison d'abord ; le verdict dessous, hors du champ, 2026-12-23), le jour, puis quatre onglets — Ici (que chercher ici, légende), Département (verdict,
   semaine, altitude, communes, France), L'espèce (fiche), Mes outils (carte fine, exploration).

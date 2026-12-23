@@ -24,6 +24,9 @@ const CARRES_GROS = 5;                 // … et jusqu'à ce zoom, par carrés d
 const CONTOURS_JUSQUA = 11.5;          // les contours des départements (~2 km), en dessous de ce zoom
 const CONTOURS_FINS = 9;               // dès ce zoom (arrondi), les contours fins (~250 m)…
 const CONTOURS_FINS_JUSQUA = 13.5;     // … jusqu'à ce zoom
+const VOILE_JUSQUA = 9;                // le voile sur l'étranger, jusqu'à ce zoom (arrondi)
+const VOILE_OPACITE = 0.78;            // les pays voisins restent devinables : pour se repérer
+const ECART_CONTOUR_M = 1800;          // l'écart au plus des contours simplifiés (carte_departements.TOLERANCE_M)
 const CLE_ESPECE = "champi-espece";    // gardées dans le navigateur (voir a-propos.html)
 const CLE_DEPARTEMENT = "champi-departement";
 const CLE_FOND = "champi-fond";
@@ -498,15 +501,24 @@ async function demarrer() {
   // --- Carte ----------------------------------------------------------------------
   const ba = carte.apercu.bornes;
   const france = L.latLngBounds([ba.sud, ba.ouest], [ba.nord, ba.est]);
-  const map = L.map("carte", { minZoom: 5, maxZoom: 18, maxBounds: france.pad(0.2), zoomSnap: 0.5 });
+  // La carte reste sur la France métropolitaine et la Corse (2026-12-23) : on ne dézoome pas au-delà
+  // de la vue qui la contient, et on ne s'en éloigne pas.
+  const map = L.map("carte", { maxZoom: 18, maxBounds: france.pad(0.1), maxBoundsViscosity: 1, zoomSnap: 0.5 });
+  const borner = () => {
+    if (!(map.getSize().x > 0)) return;
+    map.options.minZoom = 0;                         // getBoundsZoom s'arrête au minimum en place
+    map.setMinZoom(Math.min(SYNTHESE - 1, map.getBoundsZoom(france)));
+  };
   const d0 = deps[etat.departement];
   const vueInitiale = () => map.fitBounds(d0?.bornes ? [[d0.bornes[0], d0.bornes[1]], [d0.bornes[2], d0.bornes[3]]] : france);
   vueInitiale();
+  borner();
   // Un conteneur encore sans taille (onglet en arrière-plan, mise en page tardive) : la vue
   // se recale dès qu'il en prend une.
   let vueFaite = map.getSize().x > 0;
   new ResizeObserver(() => {
     map.invalidateSize();
+    borner();
     if (!vueFaite && map.getSize().x > 0) { vueFaite = true; vueInitiale(); }
   }).observe($("carte"));
   map.attributionControl.setPrefix(false);
@@ -570,6 +582,50 @@ async function demarrer() {
   });
   new ControleLegende({ position: "bottomleft" }).addTo(map);
 
+  // Le tracé de la France (les contours des départements, en unités de leur dessin), pour voiler
+  // l'étranger et découper les couleurs des vues larges : sans lui (pas encore chargé), ni l'un ni l'autre.
+  let trace = null;                    // { path, x0, y1, kx, ky }
+  // La France d'une tuile, peinte en opaque, élargie de l'écart de la simplification (rien de la
+  // France n'est rogné) et d'au moins un pixel et demi (pas de couture entre deux départements).
+  function peindreFrance(ctx, coords) {
+    const res = MONDE / (256 * 2 ** coords.z);
+    const tx = coords.x * 256 * res - MONDE / 2, ty = MONDE / 2 - coords.y * 256 * res;
+    ctx.save();
+    ctx.setTransform(trace.kx / res, 0, 0, trace.ky / res, (trace.x0 - tx) / res, (ty - trace.y1) / res);
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(3 * res, 2 * ECART_CONTOUR_M) / trace.kx;
+    ctx.fill(trace.path);
+    ctx.stroke(trace.path);
+    ctx.restore();
+  }
+  function decouper(ctx, coords) {
+    if (!trace) return;
+    const masque = document.createElement("canvas");
+    masque.width = masque.height = 256;
+    peindreFrance(masque.getContext("2d"), coords);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(masque, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  // Le voile sur ce qui n'est pas la France (mer comprise), au-dessus de l'indice et sous les
+  // contours. De près, il s'efface : on est chez soi, et le tracé simplifié se verrait.
+  map.createPane("voile").style.zIndex = 380;
+  map.getPane("voile").style.pointerEvents = "none";
+  const Voile = L.GridLayer.extend({
+    createTile(coords) {
+      const tuile = document.createElement("canvas");
+      tuile.width = tuile.height = 256;
+      const ctx = tuile.getContext("2d");
+      ctx.globalAlpha = VOILE_OPACITE;
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--surface-2").trim();
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "destination-out";
+      peindreFrance(ctx, coords);
+      return tuile;
+    },
+  });
+
   // Position Mercator du centre de chaque pixel d'une tuile.
   function axes(coords) {
     const n = 256 * 2 ** coords.z;
@@ -617,6 +673,7 @@ async function demarrer() {
         }
       }
       ctx.putImageData(img, 0, 0);
+      decouper(ctx, coords);
       return tuile;
     },
   });
@@ -698,6 +755,7 @@ async function demarrer() {
         }
       }
       ctx.putImageData(img, 0, 0);
+      decouper(ctx, coords);
       return tuile;
     },
   });
@@ -842,6 +900,10 @@ async function demarrer() {
       return points;
     });
     tracesDep = c.traces;
+    trace = { path: new Path2D(Object.values(c.traces).join("")), x0, y1, kx, ky };
+    new Voile({ pane: "voile", maxZoom: VOILE_JUSQUA, updateWhenZooming: false }).addTo(map);
+    calqueApercu.redraw();
+    calqueCarres.redraw();
     // Un fichier d'avant les limites : les contours entiers, en trait fin.
     traits.limites = tracer(c.frontieres ? c.frontieres.flatMap((d) => versAnneaux(d, false))
       : Object.values(c.traces).flatMap((d) => versAnneaux(d, true)));
