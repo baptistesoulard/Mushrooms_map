@@ -9,6 +9,7 @@ import numpy as np
 from champi import especes as E
 from champi import pages
 from champi import pages_accueil as A
+from champi.complements import COMPLEMENTS
 from champi import carte_departements, pages_departements, pages_especes, pages_mois, partage
 from champi.grille import Grille
 from champi.habitat import ESSENCES, ROCHES
@@ -229,7 +230,7 @@ def test_saveur_et_recette_apres_l_avertissement():
     assert "étoiles" not in oronge and "Avant de cuisiner" not in oronge
     nat = pages.national(ESPECES, DEPS, resumes({}), 8)
     index = pages_especes.page_index(ESPECES, nat, JOURS, GENERE_LE)
-    assert index.count("sans note") == 1 and index.count('<span class="saveur">') == len(ESPECES)
+    assert index.count("sans note") == 1 and index.count('<span class="saveur">') == len(ESPECES) + len(COMPLEMENTS)
 
 
 def test_cuisson_des_recettes():
@@ -237,7 +238,7 @@ def test_cuisson_des_recettes():
     bouillante, eau jetée ; pour la morille, ni l'eau de trempage ni l'eau de cuisson ne se gardent."""
     import re
     from champi.portraits import PORTRAITS
-    for code, p in PORTRAITS.items():
+    for code, p in [*PORTRAITS.items(), *((c.code, c.portrait) for c in COMPLEMENTS)]:
         if p.recette is None:
             continue
         minutes = 0
@@ -271,14 +272,37 @@ def test_recettes_vegetariennes():
     """Toutes les recettes sont végétariennes (demande du 2026-11-08) : ni viande, ni poisson, ni
     bouillon de viande, ni dans les accompagnements ; le parmesan est admis (choix du 2026-11-08)."""
     from champi.portraits import PORTRAITS
+    tous = dict(PORTRAITS, **{c.code: c.portrait for c in COMPLEMENTS})
     interdits = ("viande", "volaille", "poulet", "canard", "lardon", "jambon", "bacon", "porc", "bœuf", "veau",
                  "agneau", "saucisse", "chorizo", "poisson", "anchois", "saumon", "crevette", "gélatine",
                  "bouillon de", "fond de", "graisse")
-    for code, p in PORTRAITS.items():
+    for code, p in tous.items():
         if p.recette:
             texte = " ".join((p.recette.titre, *p.recette.ingredients, *p.recette.etapes)).lower()
             assert not [m for m in interdits if m in texte], (code, [m for m in interdits if m in texte])
     assert "Pour 4 personnes · végétarienne" in fiche("cepe")
+
+
+def test_fiches_sans_carte():
+    """Les champignons hors calcul ont leur fiche : ni verdict ni vérification ; un cèpe renvoie à la
+    carte du « Cèpe », dont la fiche mène à lui ; la saison du pleurote finit l'année suivante."""
+    codes = {x["code"] for x in ESPECES}
+    assert not codes & {c.code for c in COMPLEMENTS}
+    for c in COMPLEMENTS:
+        assert c.parent in codes | {""}
+        parent = next((x for x in ESPECES if x["code"] == c.parent), None)
+        page = pages_especes.page_complement(c, JOURS, GENERE_LE, parent=parent)
+        assert "jamais à identifier" in page and 'id="verification"' not in page
+        assert ("carte/#espece=cepe" in page) == (c.parent == "cepe")
+        assert "probabilité" not in page and "chance de trouver" not in page
+        assert f'href="../../{pages.chemin_espece(c.code)}"' in fiche("cepe") or not c.parent
+    pleurote = next(c for c in COMPLEMENTS if c.code == "pleurote")
+    assert pages.mois_saison(list(pleurote.saison)) == ["possible", "", "", "", "", "", "", "",
+                                                        "possible", "plein", "plein", "plein"]
+    x = {"saison": pleurote.saison}
+    assert "En pleine saison" in pages_especes.phrase_saison(x, date(2026, 12, 24), "il")
+    assert "Fin de saison" in pages_especes.phrase_saison(x, date(2027, 1, 15), "il")
+    assert "Hors saison" in pages_especes.phrase_saison(x, date(2027, 3, 1), "il")
 
 
 def test_ce_qui_est_habituel_a_cote_du_verdict():
@@ -321,7 +345,7 @@ def test_pages_generees_completes_et_liens_valides(tmp_path):
     chemins += A.ecrire(tmp_path, DEPS, ESPECES, r, JOURS, GENERE_LE, None)
     chemins += pages_especes.ecrire(tmp_path, DEPS, REGLES, LEGENDES, r, JOURS, GENERE_LE, None)
     chemins += pages_mois.ecrire(tmp_path, ESPECES, JOURS, GENERE_LE)
-    assert len(chemins) == (1 + len(DEPS)) + 2 + (1 + len(ESPECES)) + (1 + 12)
+    assert len(chemins) == (1 + len(DEPS)) + 2 + (1 + len(ESPECES) + len(COMPLEMENTS)) + (1 + 12)
     codes = np.full((30, 30), 100, dtype=np.uint8)                # une bande de forêt par département
     pixel_dep = np.repeat(np.arange(3, dtype=np.int16), 300)
     cadre = carte_departements.charger()["cadre"]
