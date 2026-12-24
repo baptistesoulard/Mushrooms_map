@@ -1,0 +1,436 @@
+{
+ "calcule_le": "2026-12-24",
+ "especes": {
+  "saint_georges": {
+   "nom": "Mousseron de la Saint-Georges",
+   "observations": 314,
+   "observations_par_mois": {
+    "1": 14,
+    "2": 3,
+    "3": 14,
+    "4": 107,
+    "5": 127,
+    "6": 38,
+    "7": 1,
+    "8": 2,
+    "10": 3,
+    "11": 3,
+    "12": 2
+   },
+   "part_des_observations_en_foret": 0.446,
+   "meteo_principal": {
+    "n": 240,
+    "cas_par_mois": {
+     "3": 8,
+     "4": 91,
+     "5": 114,
+     "6": 26,
+     "7": 1
+    },
+    "notes": {
+     "calendrier": {
+      "auc_mois": 0.623,
+      "ic_mois": [
+       0.593,
+       0.655
+      ],
+      "auc_saison": 0.652,
+      "ic_saison": [
+       0.62,
+       0.68
+      ]
+     },
+     "indice": {
+      "auc_mois": 0.58,
+      "ic_mois": [
+       0.54,
+       0.618
+      ],
+      "auc_saison": 0.632,
+      "ic_saison": [
+       0.595,
+       0.666
+      ],
+      "ic_ecart_calendrier": [
+       -0.058,
+       0.015
+      ]
+     },
+     "sans_episode": {
+      "auc_mois": 0.594,
+      "ic_mois": [
+       0.553,
+       0.632
+      ],
+      "auc_saison": 0.647,
+      "ic_saison": [
+       0.613,
+       0.683
+      ],
+      "ic_ecart_calendrier": [
+       -0.038,
+       0.027
+      ]
+     },
+     "saison×pluie": {
+      "auc_mois": 0.614,
+      "ic_mois": [
+       0.577,
+       0.651
+      ],
+      "auc_saison": 0.648,
+      "ic_saison": [
+       0.614,
+       0.678
+      ],
+      "ic_ecart_calendrier": [
+       -0.028,
+       0.016
+      ]
+     },
+     "saison×episode": {
+      "auc_mois": 0.602,
+      "ic_mois": [
+       0.562,
+       0.64
+      ],
+      "auc_saison": 0.64,
+      "ic_saison": [
+       0.603,
+       0.675
+      ],
+      "ic_ecart_calendrier": [
+       -0.037,
+       0.013
+      ]
+     },
+     "saison×sol": {
+      "auc_mois": 0.597,
+      "ic_mois": [
+       0.561,
+       0.634
+      ],
+      "auc_saison": 0.658,
+      "ic_saison": [
+       0.623,
+       0.691
+      ],
+      "ic_ecart_calendrier": [
+       -0.022,
+       0.034
+      ]
+     },
+     "saison×gel": {
+      "auc_mois": 0.611,
+      "ic_mois": [
+       0.573,
+       0.648
+      ],
+      "auc_saison": 0.652,
+      "ic_saison": [
+       0.616,
+       0.683
+      ],
+      "ic_ecart_calendrier": [
+       -0.017,
+       0.017
+      ]
+     }
+    }
+   }
+  },
+  "pleurote": {
+   "nom": "Pleurote en huître",
+   "observations": 629,
+   "observations_par_mois": {
+    "1": 62,
+    "2": 29,
+    "3": 24,
+    "4": 4,
+    "5": 5,
+    "6": 24,
+    "7": 7,
+    "8": 38,
+    "9": 63,
+    "10": 140,
+    "11": 144,
+    "12": 89
+   },
+   "part_des_observations_en_foret": 0.596,
+   "habitat": {
+    "n": 167,
+    "n_fond": 70343,
+    "auc": 0.533,
+    "ic": [
+     0.49,
+     0.583
+    ],
+    "auc_foret": 0.489,
+    "ic_foret": [
+     0.445,
+     0.534
+    ],
+    "ic_ecart": [
+     0.012,
+     0.073
+    ],
+    "auc_roche": 0.533,
+    "auc_ph": 0.533,
+    "ic_ecart_ph": [
+     0.0,
+     0.0
+    ],
+    "part_bonnes_zones": 0.269,
+    "part_bonnes_zones_fond": 0.211,
+    "part_hors_foret": 0.287,
+    "part_fond_pour_80": 1.0
+   },
+   "meteo_principal": {
+    "n": 228,
+    "cas_par_mois": {
+     "1": 29,
+     "2": 18,
+     "3": 7,
+     "8": 2,
+     "9": 16,
+     "10": 63,
+     "11": 63,
+     "12": 30
+    },
+    "notes": {
+     "calendrier": {
+      "auc_mois": 0.533,
+      "ic_mois": [
+       0.505,
+       0.562
+      ],
+      "auc_saison": 0.557,
+      "ic_saison": [
+       0.525,
+       0.585
+      ]
+     },
+     "indice": {
+      "auc_mois": 0.549,
+      "ic_mois": [
+       0.506,
+       0.588
+      ],
+      "auc_saison": 0.578,
+      "ic_saison": [
+       0.539,
+       0.616
+      ],
+      "ic_ecart_calendrier": [
+       -0.016,
+       0.06
+      ]
+     },
+     "sans_episode": {
+      "auc_mois": 0.55,
+      "ic_mois": [
+       0.51,
+       0.593
+      ],
+      "auc_saison": 0.585,
+      "ic_saison": [
+       0.545,
+       0.622
+      ],
+      "ic_ecart_calendrier": [
+       -0.009,
+       0.065
+      ]
+     },
+     "saison×pluie": {
+      "auc_mois": 0.547,
+      "ic_mois": [
+       0.509,
+       0.584
+      ],
+      "auc_saison": 0.556,
+      "ic_saison": [
+       0.52,
+       0.594
+      ],
+      "ic_ecart_calendrier": [
+       -0.032,
+       0.031
+      ]
+     },
+     "saison×episode": {
+      "auc_mois": 0.542,
+      "ic_mois": [
+       0.507,
+       0.578
+      ],
+      "auc_saison": 0.558,
+      "ic_saison": [
+       0.522,
+       0.591
+      ],
+      "ic_ecart_calendrier": [
+       -0.031,
+       0.029
+      ]
+     },
+     "saison×sol": {
+      "auc_mois": 0.558,
+      "ic_mois": [
+       0.521,
+       0.594
+      ],
+      "auc_saison": 0.6,
+      "ic_saison": [
+       0.565,
+       0.634
+      ],
+      "ic_ecart_calendrier": [
+       0.012,
+       0.073
+      ]
+     },
+     "saison×gel": {
+      "auc_mois": 0.58,
+      "ic_mois": [
+       0.543,
+       0.616
+      ],
+      "auc_saison": 0.615,
+      "ic_saison": [
+       0.584,
+       0.65
+      ],
+      "ic_ecart_calendrier": [
+       0.038,
+       0.077
+      ]
+     }
+    }
+   },
+   "meteo_toutes_cases": {
+    "n": 437,
+    "cas_par_mois": {
+     "1": 58,
+     "2": 25,
+     "3": 11,
+     "8": 4,
+     "9": 50,
+     "10": 110,
+     "11": 106,
+     "12": 73
+    },
+    "notes": {
+     "calendrier": {
+      "auc_mois": 0.524,
+      "ic_mois": [
+       0.505,
+       0.543
+      ],
+      "auc_saison": 0.564,
+      "ic_saison": [
+       0.543,
+       0.585
+      ]
+     },
+     "indice": {
+      "auc_mois": 0.526,
+      "ic_mois": [
+       0.496,
+       0.557
+      ],
+      "auc_saison": 0.547,
+      "ic_saison": [
+       0.519,
+       0.576
+      ],
+      "ic_ecart_calendrier": [
+       -0.044,
+       0.01
+      ]
+     },
+     "sans_episode": {
+      "auc_mois": 0.521,
+      "ic_mois": [
+       0.49,
+       0.552
+      ],
+      "auc_saison": 0.547,
+      "ic_saison": [
+       0.52,
+       0.577
+      ],
+      "ic_ecart_calendrier": [
+       -0.044,
+       0.007
+      ]
+     },
+     "saison×pluie": {
+      "auc_mois": 0.524,
+      "ic_mois": [
+       0.498,
+       0.554
+      ],
+      "auc_saison": 0.559,
+      "ic_saison": [
+       0.532,
+       0.583
+      ],
+      "ic_ecart_calendrier": [
+       -0.028,
+       0.017
+      ]
+     },
+     "saison×episode": {
+      "auc_mois": 0.533,
+      "ic_mois": [
+       0.505,
+       0.562
+      ],
+      "auc_saison": 0.565,
+      "ic_saison": [
+       0.538,
+       0.59
+      ],
+      "ic_ecart_calendrier": [
+       -0.022,
+       0.023
+      ]
+     },
+     "saison×sol": {
+      "auc_mois": 0.528,
+      "ic_mois": [
+       0.5,
+       0.553
+      ],
+      "auc_saison": 0.553,
+      "ic_saison": [
+       0.524,
+       0.58
+      ],
+      "ic_ecart_calendrier": [
+       -0.034,
+       0.01
+      ]
+     },
+     "saison×gel": {
+      "auc_mois": 0.551,
+      "ic_mois": [
+       0.527,
+       0.575
+      ],
+      "auc_saison": 0.597,
+      "ic_saison": [
+       0.577,
+       0.62
+      ],
+      "ic_ecart_calendrier": [
+       0.022,
+       0.044
+      ]
+     }
+    }
+   }
+  }
+ }
+}
