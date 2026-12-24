@@ -1,0 +1,44 @@
+# Étude avant ajout d'espèces (champi/etude_nouvelles.py), sur sa branche seulement : GBIF n'est
+# joignable que d'ici. Lit les caches de la validation sans les réécrire, et commite le résultat.
+name: Etude nouvelles especes
+
+on:
+  push:
+    branches: [claude/project-thread-x2gx2z]
+    paths: [champi/etude_nouvelles.py, .github/workflows/etude-nouvelles.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  etudier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Habitat de la France
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download habitat -p habitat.tar -D "$RUNNER_TEMP"
+          mkdir -p site/habitat
+          tar -xf "$RUNNER_TEMP/habitat.tar" -C site/habitat
+      - uses: actions/cache/restore@v4
+        with:
+          path: cache/validation
+          key: validation-${{ github.run_id }}
+          restore-keys: validation-
+      - run: python -m champi.etude_nouvelles
+      - name: Commiter le résultat
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add etudes/nouvelles_especes.json
+          git commit -m "Étude Saint-Georges et pleurote : résultats"
+          git stash push --include-untracked --quiet || true
+          git push origin HEAD:${{ github.ref_name }}
