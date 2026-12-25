@@ -18,6 +18,7 @@ import re
 from PIL import Image
 
 from . import especes as E
+from .complements import COMPLEMENTS
 from .config import DATA, SITE
 from .sources import http_get
 
@@ -34,6 +35,9 @@ ARTICLES = {
     "chanterelle_tube": "Chanterelle en tube", "oronge": "Amanite des Césars",
     "hygrophore_mars": "Hygrophore de mars", "sparassis": "Sparassis crépu", "coulemelle": "Coulemelle",
     "rose_pres": "Rosé des prés",
+    # Les fiches sans carte (`complements.py`).
+    "cepe_ete": "Cèpe d'été", "cepe_bronze": "Cèpe bronzé", "saint_georges": "Tricholome de la Saint-Georges",
+    "pleurote": "Pleurote en huître",
 }
 LIBRES = re.compile(r"^(CC[ -]BY(-SA)?( \d\.\d)?|CC0|Public domain|Domaine public)", re.I)
 
@@ -74,7 +78,7 @@ def recuperer(code: str, titre: str) -> dict | None:
 
 def construire() -> dict:
     connues = json.loads(FICHIER.read_text(encoding="utf-8")) if FICHIER.exists() else {}
-    for e in E.ESPECES:
+    for e in [*E.ESPECES, *COMPLEMENTS]:
         if e.code in connues and (DOSSIER / f"{e.code}.jpg").exists():
             continue
         credit = recuperer(e.code, ARTICLES[e.code])

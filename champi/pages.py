@@ -329,11 +329,17 @@ def mois_saison(saison: list[str]) -> list[str]:
     moins tombe dans la pleine saison, « possible » dans la saison entière, sinon « »."""
     jours = [date(2026, *map(int, s.split("-"))) for s in saison]
     sortie = []
+
+    def periodes(a: date, b: date) -> list[tuple[date, date]]:
+        # Une saison qui finit l'année suivante (le pleurote) : deux morceaux de la même année.
+        return [(a, b)] if a <= b else [(a, date(2026, 12, 31)), (date(2026, 1, 1), b)]
+
     for m in range(1, 13):
         debut = date(2026, m, 1)
         fin = date(2026, m + 1, 1) if m < 12 else date(2027, 1, 1)
         n = (fin - debut).days
-        dans = lambda a, b: max(0, (min(fin, b + timedelta(days=1)) - max(debut, a)).days)   # noqa: E731
+        dans = lambda a, b: sum(max(0, (min(fin, y + timedelta(days=1)) - max(debut, x)).days)   # noqa: E731
+                                for x, y in periodes(a, b))
         sortie.append("plein" if dans(jours[1], jours[2]) * 3 >= n else
                       "possible" if dans(jours[0], jours[3]) * 3 >= n else "")
     return sortie

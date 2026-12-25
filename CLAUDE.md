@@ -164,6 +164,11 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   la saveur en étoiles (en tête, et sur la liste des espèces) et « En cuisine » à la fin, tirés de
   `portraits.py` (un portrait par espèce, test ; rien pour le calcul, rien dans `especes.json`).
   Exception assumée aux textes courts : c'est ce qu'on vient y lire.
+- **Fiches sans carte (2026-12-24)** (`complements.py`) : cèpe d'été et cèpe bronzé (comptés avec le
+  « Cèpe », dont la fiche mène à eux), mousseron de la Saint-Georges et pleurote en huître (essayés puis
+  écartés de la carte : l'indice ne les datait pas nettement mieux que le calendrier). Ni règle, ni
+  seuil, ni verdict ; leur saison ne sert qu'à la fiche (celle du pleurote finit l'année suivante).
+  Listées sous « Aussi à chercher » sur la page des espèces ; hors calendrier, lettre et carte. Test.
 - **Calendrier (2026-11-14)** : `calendrier/` et une page par mois (`calendrier/novembre/`,
   `pages.chemin_mois`, `pages_mois.py`), pour les recherches « quels champignons en novembre » : les
   espèces en pleine saison (photo, saveur, milieu, une astuce) puis en début ou fin de saison, d'après

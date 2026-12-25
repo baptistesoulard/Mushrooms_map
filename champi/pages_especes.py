@@ -10,13 +10,15 @@ ne laisse jamais une fiche en retard.
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
+from .complements import COMPLEMENTS, Complement
 from .pages import (LEGENDE_MOIS, NOM, PARTAGER, a_cote, article, bandeau, calendrier_mois, chemin_espece,
                     chemin_mois, credit_photo, date_courte, e, fil_ariane, formulaire_lettre, icone,
                     image_partage, lien_carte, meilleur_niveau, mois_saison, national, ordre_annee,
-                    page_web, pct, pied, renvoi, tete)
+                    nom_espece, page_web, pct, pied, renvoi, tete)
 from .photos import charger as charger_photos
 from .portraits import PORTRAITS, SAVEURS
 from .pages_accueil import etiquette
@@ -130,11 +132,14 @@ def phrase_saison(x: dict, jour: date, il: str) -> str:
     s0, s1, s2, s3 = x["saison"]
     auj = f"{jour:%m-%d}"
     plein = f"du {date_courte(s1)} au {date_courte(s2)}"
-    if s1 <= auj <= s2:
+    def entre(a: str, b: str) -> bool:      # la saison du pleurote finit l'année suivante
+        return a <= auj <= b if a <= b else auj >= a or auj <= b
+
+    if entre(s1, s2):
         return f"En pleine saison, jusqu'au {date_courte(s2)}."
-    if s0 <= auj < s1:
+    if entre(s0, s1) and auj != s1:
         return f"Début de saison : {il} pousse en plein {plein}."
-    if s2 < auj <= s3:
+    if entre(s2, s3) and auj != s2:
         return f"Fin de saison : {il} peut encore sortir jusqu'au {date_courte(s3)}."
     return f"Hors saison. {il.capitalize()} revient vers le {date_courte(s0)}, et pousse en plein {plein}."
 
@@ -248,6 +253,11 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
         f"Un e-mail quand {sujet} {'revient' if hors else 'pousse'} dans votre département, puis chaque jeudi en "
         "saison : le week-end espèce par espèce et les forêts publiques les mieux placées.",
         departements=departements, espece=x["code"], racine=R)
+    proches = [c for c in COMPLEMENTS if c.parent == code]
+    if proches:
+        lignes += a_cote(f"Les autres {nom.lower()}s", [
+            f"  <p>La carte les compte avec {e(article(x['de']))}.</p>"] + [
+            f"  <p>{nom_espece(asdict(c), R, c.latin)}</p>" for c in proches], ident="proches")
     su = ce_que_la_carte_en_sait(x, validation)
     if x.get("par_departement"):
         su.append(f'  <p><strong>Sur la carte.</strong> {e(x["par_departement"])} La carte dit, département '
@@ -258,6 +268,56 @@ def page_espece(x: dict, legendes: dict, jours: list[date], validation: dict | N
     lignes += a_cote("Ce que la carte en sait", su, ident="verification")
     if p:
         lignes += en_cuisine(x, p)
+    return haut + "\n".join(lignes) + "\n" + pied(R)
+
+
+def page_complement(c: Complement, jours: list[date], genere_le: str, photo: dict | None = None,
+                    departements: list[dict] | None = None, parent: dict | None = None) -> str:
+    """La fiche d'un champignon que la carte ne calcule pas (`complements.py`) : ni verdict ni
+    vérification. Un cèpe renvoie à la carte et à la lettre du « Cèpe » (`parent`)."""
+    x, p, R = asdict(c), c.portrait, "../../"
+    titre = f"{c.nom} : où et quand le chercher en France"
+    if len(titre) > 60:
+        titre = f"{c.nom} : où et quand le chercher"
+    haut = tete(titre, f"{c.nom} : où il pousse, comment le trouver, sa saison, à quoi il ressemble et ses "
+                "sosies, sa saveur et une recette.", R, chemin_espece(c.code),
+                image=image_partage("france", genere_le),
+                ld=[page_web(titre, chemin_espece(c.code), genere_le),
+                    fil_ariane([("./", NOM), (f"{DOSSIER}/", "Les espèces"), (chemin_espece(c.code), c.nom)])])
+    voir = (f'<a class="bouton principal" href="{lien_carte(R, espece=parent["code"])}">Voir la carte '
+            f'{e(parent["de"])}</a>' if parent else "")
+    lignes = ['  <header class="fiche-tete">', '  <div class="fiche-nom">',
+              f'  <p class="fil"><a href="../">Les espèces</a> › {e(c.nom)}</p>',
+              f'  <h1>{e(c.nom)}</h1>', f'  <p class="latin">{e(c.latin)}</p>',
+              f'  <p class="reponse">{e(phrase_saison(x, jours[0], "il"))}</p>',
+              f"  {calendrier_mois(list(c.saison), jours[0].month)}", LEGENDE_MOIS,
+              f'  <p class="saveur"><strong>Saveur</strong> <a href="#cuisine">{note_saveur(p)}</a></p>',
+              f'  <p class="actions">{voir}{PARTAGER}</p>', "  </div>",
+              f"  {figure_photo(x, photo, racine=R, paresseuse=False, note=' Elle aide à chercher, jamais à identifier.')}",
+              "  </header>"]
+    lignes += a_cote("Sur la carte", [
+        f"  <p>La carte ne le distingue pas : il est compté avec {e(article(parent['de']))}, dont elle suit les "
+        "règles.</p>" if parent else
+        "  <p>Il n'est pas sur la carte : essayé sur les observations passées, l'indice ne datait pas sa "
+        "pousse nettement mieux que le seul calendrier.</p>"], ident="sur-la-carte")
+    lignes += a_cote("Où il pousse", [f"  <p>{e(p.ou_pousse)}</p>"], ident="ou")
+    lignes += a_cote("Astuces pour le trouver", ['  <ul class="astuces">']
+                     + [f"    <li>{e(t)}</li>" for t in p.astuces] + ["  </ul>"], ident="astuces")
+    lignes += a_cote("Ce qui le fait sortir", [f"  <p>{e(c.quand)}</p>"], ident="quand")
+    portrait = [f"  <p>{e(c.description)}</p>", f"  <p><strong>Sosies.</strong> {e(c.confusions)}</p>"]
+    if c.avertissement:
+        portrait.append(f"  <p><strong>{e(c.avertissement)}</strong></p>")
+    lignes += a_cote("À quoi il ressemble, et ses sosies", portrait,
+                     note="<strong>Ces lignes aident à chercher, jamais à identifier.</strong>",
+                     ident="ressemblance", classe="prudence")
+    if parent:
+        sujet = article(parent["de"])
+        lignes += formulaire_lettre(
+            f"Prévenez-moi quand {sujet} pousse près de chez moi",
+            f"Un e-mail quand {sujet} pousse dans votre département, puis chaque jeudi en saison : le week-end "
+            "espèce par espèce et les forêts publiques les mieux placées.",
+            departements=departements, espece=parent["code"], racine=R)
+    lignes += en_cuisine(x, p)
     return haut + "\n".join(lignes) + "\n" + pied(R)
 
 
@@ -296,6 +356,12 @@ def page_index(especes: list[dict], nat: dict, jours: list[date], genere_le: str
     lignes += ["  </ul>", LEGENDE_MOIS,
                f'  <p class="muet">« Excellent », « bon » : la réputation de l\'espèce en cuisine. Dates {CENTRE} ; {SUD}. '
                "Une saison dit quand chercher, pas si ça pousse.</p>"]
+    lignes += a_cote("Aussi à chercher", [
+        "  <p>Des champignons sans verdict du jour : la carte les compte avec une autre espèce, ou pas du "
+        "tout.</p>", '  <ul class="saisons especes-liste">'] + [
+        f'    <li>{nom_espece(asdict(c), "../", "", 52)}<span class="saveur">{SAVEURS[c.portrait.saveur]}'
+        f'<small>{"avec le " + next(x for x in especes if x["code"] == c.parent)["nom"].lower() if c.parent else "hors carte"}'
+        f"</small></span>{calendrier_mois(list(c.saison), mois)}</li>" for c in COMPLEMENTS] + ["  </ul>"])
     lignes += a_cote("Mois par mois", ["  <p>" + ", ".join(
         f'<a href="../{chemin_mois(m)}">{nom}</a>' for m, nom in enumerate(MOIS, start=1)) + ".</p>"])
     return haut + "\n".join(lignes) + "\n" + pied("../")
@@ -319,5 +385,12 @@ def ecrire(site: Path, departements: list[dict], regles: dict, legendes: dict, r
         # L'ancienne adresse (avant le 2026-11-07) renvoie à la nouvelle.
         (dossier / f"{x['code']}.html").write_text(
             renvoi(f"{x['code'].replace('_', '-')}/", chemin, x["nom"]), encoding="utf-8")
+    for c in COMPLEMENTS:
+        chemin = chemin_espece(c.code)
+        (site / chemin).mkdir(parents=True, exist_ok=True)
+        (site / chemin / "index.html").write_text(
+            page_complement(c, jours, genere_le, photos.get(c.code), departements,
+                            next((x for x in especes if x["code"] == c.parent), None)), encoding="utf-8")
     (dossier / "index.html").write_text(page_index(especes, nat, jours, genere_le), encoding="utf-8")
-    return [f"{DOSSIER}/"] + [chemin_espece(x["code"]) for x in especes]
+    return [f"{DOSSIER}/"] + [chemin_espece(x.code if isinstance(x, Complement) else x["code"])
+                              for x in [*especes, *COMPLEMENTS]]
