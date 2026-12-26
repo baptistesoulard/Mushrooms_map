@@ -16,7 +16,7 @@ const ETAPES = (etroit) => [
   [etroit ? "Tirez le panneau vers le haut" : "Le panneau, à gauche",
     "En haut, l'espèce (un toucher ouvre la liste illustrée) et le jour. Puis quatre onglets : « Ici » " +
     "classe les espèces pour la zone affichée ; « Département » donne le verdict, la semaine et les " +
-    "communes ; « L'espèce », sa fiche ; « Mes outils », la carte fine et l'exploration des forêts."],
+    "communes ; « L'espèce », sa fiche ; « Mes outils », votre carnet, le département à emporter sans réseau, la carte fine et l'exploration des forêts."],
 ];
 
 function dejaVu() {
