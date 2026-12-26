@@ -115,5 +115,41 @@
   "source": "https://commons.wikimedia.org/wiki/File:Sparassis_crispa_3.jpg",
   "largeur": 500,
   "hauteur": 409
+ },
+ "cepe_ete": {
+  "fichier": "Boletus_reticulatus_modified.jpg",
+  "auteur": "czech_mushrooms",
+  "licence": "CC0",
+  "lien_licence": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "https://commons.wikimedia.org/wiki/File:Boletus_reticulatus_modified.jpg",
+  "largeur": 500,
+  "hauteur": 502
+ },
+ "cepe_bronze": {
+  "fichier": "Boletus_aereus_8.jpg",
+  "auteur": "František ŠARŽÍK",
+  "licence": "CC BY 3.0",
+  "lien_licence": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Boletus_aereus_8.jpg",
+  "largeur": 500,
+  "hauteur": 532
+ },
+ "saint_georges": {
+  "fichier": "Calocybe_gambosa_080420wa_cropped.jpg",
+  "auteur": "Strobilomyces, recadrée par Ak ccm",
+  "licence": "CC BY-SA 3.0",
+  "lien_licence": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Calocybe_gambosa_080420wa_cropped.jpg",
+  "largeur": 500,
+  "hauteur": 354
+ },
+ "pleurote": {
+  "fichier": "Pleurotus_ostreatus_JPG7.jpg",
+  "auteur": "Jean-Pol GRANDMONT",
+  "licence": "CC BY 3.0",
+  "lien_licence": "https://creativecommons.org/licenses/by/3.0",
+  "source": "https://commons.wikimedia.org/wiki/File:Pleurotus_ostreatus_JPG7.jpg",
+  "largeur": 500,
+  "hauteur": 375
  }
 }
