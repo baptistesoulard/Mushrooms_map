@@ -955,6 +955,10 @@ figure.dessin { display: grid; place-items: center; background: var(--surface-2)
 .lettre-champs label { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-m); flex: 1 1 200px; min-width: 0; }
 .lettre-champs input[type="email"], .lettre-champs select { font: inherit; font-size: 1rem; height: 46px; padding: 0 12px; border: 1px solid var(--texte-3); border-radius: var(--rayon); background: var(--surface); color: var(--texte); width: 100%; min-width: 0; }
 .lettre-champs .bouton { min-height: 46px; }
+.lettre-especes { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.lettre-especes[hidden] { display: none; }
+.lettre-especes legend { padding: 0; margin-bottom: 6px; font-size: var(--t-s); }
+.lettre-champs .lettre-especes label { flex-direction: row; flex: 0 0 auto; align-items: center; gap: 6px; font-size: var(--t-s); }
 .lettre-choisis { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; flex-basis: 100%; order: 1; }
 .lettre-choisis:empty { display: none; }
 .page .lettre-choisis li { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 2px 4px 2px 10px; border: 1px solid var(--accent); border-radius: var(--rayon-s); font-size: var(--t-s); }

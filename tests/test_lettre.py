@@ -333,3 +333,88 @@ def test_bienvenue_retenue_groupe_par_groupe(monkeypatch, jeudi):
     panne = False
     assert L.main(["bienvenue"]) == 0 and L.retenus(L.ACCUEILLIS) == {"1", "2", "3"}
     assert jeudi == ["un@exemple.invalid", "deux@exemple.invalid", "trois@exemple.invalid"]
+
+
+# --- Les alertes (2026-12-26) ---------------------------------------------------------------------
+
+def abonne(n, alerte="3", deps="74", **autres):
+    return {"id": n, "email": f"{n}@exemple.invalid", "attributes": {"DEPARTEMENT": deps, "ALERTE": alerte, **autres}}
+
+
+def test_choix_alerte():
+    assert L.choix_alerte({"ALERTE": "3"}) == (3, ())
+    assert L.choix_alerte({"ALERTE": "4:girolle,cepe,inconnue"}) == (4, ("cepe", "girolle"))
+    for rien in ({}, {"ALERTE": ""}, {"ALERTE": "2"}, {"ALERTE": "oui"}):
+        assert L.choix_alerte(rien) is None
+
+
+def test_seuil_et_especes_choisis():
+    assert L.au_seuil(RESUMES, ("74", "85"), 3, ()) == {"74/cepe": 4}
+    assert L.au_seuil(RESUMES, ("74",), 3, ("girolle",)) == {}
+    r = {"74": resume([3], [4])}
+    assert L.au_seuil(r, ("74",), 4, ()) == {"74/girolle": 4}
+
+
+def test_une_alerte_puis_plus_rien_tant_que_ca_dure():
+    etat, j = {}, date(2026, 12, 26)
+    g = L.alertes_a_envoyer([abonne(1), abonne(2, "")], RESUMES, j, etat)
+    assert list(g) == [((("74/cepe", 4),),)] and [c["id"] for c in g[next(iter(g))]] == [1]
+    assert L.alertes_a_envoyer([abonne(1)], RESUMES, j, etat) == g          # pas encore parti : toujours dû
+    L.retenir_alertes(etat, g[next(iter(g))], next(iter(g))[0], j)
+    for k in range(20):                                                     # reste au seuil : pas de rappel
+        assert not L.alertes_a_envoyer([abonne(1)], RESUMES, date.fromordinal(j.toordinal() + k), etat)
+
+
+def test_retour_annonce_apres_une_semaine_sous_le_seuil():
+    j = date(2026, 12, 1)
+    sec = {"74": resume([1], [1])}
+    for absence, attendu in ((3, False), (8, True)):
+        etat = {}
+        g = L.alertes_a_envoyer([abonne(1)], RESUMES, j, etat)
+        L.retenir_alertes(etat, [abonne(1)], next(iter(g))[0], j)
+        L.alertes_a_envoyer([abonne(1)], sec, date(2026, 12, 2), etat)
+        retour = date.fromordinal(j.toordinal() + absence)
+        assert bool(L.alertes_a_envoyer([abonne(1)], RESUMES, retour, etat)) is attendu
+
+
+def test_ecart_entre_deux_alertes_et_quota():
+    j = date(2026, 12, 1)
+    etat = {"abonnes": {"1": {"le": "2026-11-30", "vu": {}}}}
+    assert not L.alertes_a_envoyer([abonne(1)], RESUMES, j, etat)           # la veille : on attend
+    assert L.alertes_a_envoyer([abonne(1)], RESUMES, date(2026, 12, 3), etat)
+    g = L.alertes_a_envoyer([abonne(1), abonne(2)], RESUMES, date(2026, 12, 3), etat, quota=1)
+    assert [c["id"] for cs in g.values() for c in cs] == [2]                # jamais servi : d'abord
+
+
+def test_composer_alerte():
+    c = L.composer_alerte((("74/cepe", 4), ("85/girolle", 3)), CARTE, RESUMES, "https://exemple.invalid/stop")
+    assert c["sujet"] == "Alerte champimétéo : cèpe, girolle (2 de vos départements)"
+    assert "Haute-Savoie : cèpe favorable aujourd’hui." in c["texte"] and "jeudi 24 décembre" in c["texte"]
+    assert "https://exemple.invalid/stop" in c["html"] and "jamais si votre récolte se mange" in c["texte"]
+    assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
+
+
+@pytest.fixture
+def samedi(jeudi, monkeypatch):
+    monkeypatch.setattr(L, "jour_de_la_carte", lambda: date(2026, 12, 24))
+    monkeypatch.setattr(L, "abonnes", lambda cle, liste: [abonne(1), abonne(2, "4"), abonne(3, "")])
+    monkeypatch.setattr(L, "carte_du_jour", lambda jour: dict(CARTE))
+    partis = []
+    monkeypatch.setattr(L, "envoyer", lambda cle, exp, courriel, dest, des: partis.extend(dest))
+    return partis
+
+
+def test_alertes_une_fois_et_jamais_la_nuit(samedi, monkeypatch, capsys):
+    monkeypatch.setattr(L, "jour_de_la_carte", lambda: date(2026, 12, 26))
+    monkeypatch.setattr(L, "heure_de_paris", lambda: 3)
+    assert L.main(["alertes"]) == 0 and samedi == []
+    monkeypatch.setattr(L, "heure_de_paris", lambda: 8)
+    assert L.main(["alertes"]) == 0 and sorted(samedi) == ["1@exemple.invalid", "2@exemple.invalid"]
+    assert L.main(["alertes"]) == 0 and len(samedi) == 2
+    assert "@" not in capsys.readouterr().out and "@" not in L.ALERTES.read_text()
+
+
+def test_pas_d_alerte_le_jeudi_ni_pour_ce_que_la_lettre_a_dit(samedi, monkeypatch):
+    assert L.main(["alertes"]) == 0 and samedi == []                        # 24 décembre : un jeudi
+    monkeypatch.setattr(L, "jour_de_la_carte", lambda: date(2026, 12, 25))
+    assert L.main(["alertes"]) == 0 and samedi == []

@@ -349,12 +349,29 @@ function plusieursDepartements(f, choix) {
   };
 }
 
+// Les alertes : les espèces ne se montrent qu'une fois un seuil choisi ; « 4:cepe,girolle » part dans ALERTE.
+function alertes(f) {
+  const seuil = f.querySelector("[data-lettre-alerte]");
+  const especes = f.querySelector(".lettre-especes");
+  const champ = el("input", { type: "hidden", name: "ALERTE" });
+  seuil.removeAttribute("name");
+  f.append(champ);
+  const montrer = () => { especes.hidden = !seuil.value; };
+  seuil.addEventListener("change", montrer);
+  montrer();
+  return () => {
+    const codes = [...especes.querySelectorAll("input:checked")].map((c) => c.value);
+    champ.value = seuil.value && codes.length ? `${seuil.value}:${codes.join(",")}` : seuil.value;
+  };
+}
 function lettre(f) {
   const choix = f.querySelector("[data-lettre-departement]");
   const valide = choix ? plusieursDepartements(f, choix) : () => true;
+  const composer = f.querySelector("[data-lettre-alerte]") ? alertes(f) : () => {};
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!valide()) return;
+    composer();
     const bouton = f.querySelector('button[type="submit"]');
     bouton.disabled = true;
     try {

@@ -305,3 +305,15 @@ def test_formulaire_lettre(monkeypatch):
                                           espece="cepe"))
     assert f.index('value="2A"') < f.index('value="85"')
     assert '<input type="hidden" name="ESPECE" value="cepe">' in f
+
+
+def test_formulaire_alertes(monkeypatch):
+    """Le choix d'une alerte ne paraît qu'une fois le service d'envoi prêt à le garder (`config.ALERTES`)."""
+    from champi import config
+    monkeypatch.setattr(config, "LETTRE", "https://exemple.sibforms.com/serve/ABC")
+    monkeypatch.setattr(config, "ALERTES", False)
+    assert "ALERTE" not in "\n".join(pages.formulaire_lettre("T", "P", departement="85"))
+    monkeypatch.setattr(config, "ALERTES", True)
+    f = "\n".join(pages.formulaire_lettre("T", "P", departement="85", espece="cepe"))
+    assert '<select name="ALERTE" data-lettre-alerte>' in f
+    assert 'value="cepe" checked' in f and '<fieldset class="lettre-especes" hidden>' in f

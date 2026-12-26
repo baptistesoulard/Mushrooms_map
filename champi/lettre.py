@@ -10,6 +10,11 @@ pour dire que rien ne pousse.
 
     python3 -m champi.lettre quand      # écrit a_faire=oui|non, essai=oui|non, semaine=AAAA-Sss
     python3 -m champi.lettre envoyer    # l'envoi du jeudi (ou l'essai : à l'adresse du compte Brevo)
+    python3 -m champi.lettre alertes    # les alertes, n'importe quel jour, à qui les a demandées
+
+Les alertes (2026-12-26) : l'attribut `ALERTE` d'un contact (« 3 », « 4 » ou « 4:cepe,girolle » : le
+verdict à partir duquel écrire, et les espèces, toutes par défaut). Un e-mail quand, dans l'un de ses
+départements, une de ces espèces ATTEINT ce verdict aujourd'hui (`alertes_a_envoyer`).
 
 Un service muet n'annule pas la lettre (2026-12-22) : chaque appel réessaie (`ATTENTES`), et ce qui est
 parti est retenu aussitôt (`SERVIS`, les identifiants Brevo). Le départ suivant du workflow, vendredi
@@ -51,6 +56,11 @@ ATTENTES = (5, 30, 120, 300)  # secondes avant chaque nouvel essai, quand un ser
 SERVIS = Path(".lettre/servis.txt")             # les abonnés servis cette semaine
 ENVOYEE = Path(".lettre/envoyee")               # la lettre de la semaine est partie à tous
 ACCUEILLIS = Path(".bienvenue/accueillis.txt")  # les abonnés qui ont eu leur lettre de bienvenue
+ALERTES = Path(".alertes/etat.json")            # ce que chacun a déjà reçu en alerte
+SEUILS_ALERTE = (3, 4)        # « par endroits », « favorable »
+ECART_ALERTE = 3              # jours au moins entre deux alertes à la même personne
+REARMEMENT = 7                # jours passés sous le seuil avant qu'un retour soit annoncé à nouveau
+ALERTES_PAR_JOUR = 200        # sous les 300 e-mails par jour de Brevo gratuit, qui servent aussi à la bienvenue
 NIVEAUX = ["hors saison", "défavorable", "possible", "par endroits", "favorable"]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 NOM = "Champimétéo"
@@ -147,6 +157,146 @@ def frise(resume: dict, codes: list[str], especes: dict, jours: list[str], legen
     return (f'<table role="presentation" cellpadding="0" cellspacing="3" style="border-collapse:separate;margin:.4em 0 0 -3px">'
             f'<tr><td></td>{tete}</tr>{"".join(lignes)}</table>'
             + (f'<p style="font:12px/1.9 {TEXTE};color:{GRIS};margin:2px 0 .4em">{texte_legende}</p>' if legende else ""))
+
+
+# --- Les alertes (testables sans réseau) ---------------------------------------------------------
+
+def choix_alerte(attributs: dict) -> tuple[int, tuple[str, ...]] | None:
+    """(seuil, espèces) d'après l'attribut `ALERTE`, ou None sans alerte. Aucune espèce : toutes."""
+    seuil, _, codes = str(attributs.get("ALERTE") or "").partition(":")
+    if seuil.strip() not in {str(s) for s in SEUILS_ALERTE}:
+        return None
+    connus = {x.code for x in E.ESPECES}
+    return int(seuil), tuple(sorted({c.strip() for c in codes.split(",")} & connus))
+
+
+def au_seuil(resumes: dict[str, dict], deps, seuil: int, especes: tuple[str, ...], rang: int = 0) -> dict[str, int]:
+    """{« département/espèce » : verdict} de ce qui atteint `seuil` ce jour-là. Une espèce jugée par
+    département (la morille) n'a qu'un cran, « c'est la période » : il vaut pour les deux seuils."""
+    trouve = {}
+    for d in deps:
+        for x, jours in resumes.get(d, {}).items():
+            if especes and x not in especes:
+                continue
+            n = int(jours[rang].get("niveau", 0)) if rang < len(jours) else 0
+            if n >= (SEUIL if _regle(x)["par_departement"] else seuil):
+                trouve[f"{d}/{x}"] = n
+    return trouve
+
+
+def alertes_a_envoyer(contacts: list[dict], resumes: dict[str, dict], jour: date, etat: dict,
+                      quota: int = ALERTES_PAR_JOUR) -> dict[tuple, list[dict]]:
+    """Les abonnés à alerter, réunis par même e-mail : {(nouveautés,): contacts}, où les nouveautés sont
+    des couples (« département/espèce », verdict). Est nouveau ce qui atteint le seuil sans l'avoir
+    atteint, pour cet abonné, depuis `REARMEMENT` jours. Met à jour dans `etat` ce qui reste au seuil ; les
+    nouveautés ne sont retenues qu'une fois l'e-mail parti (`retenir_alertes`) : ce qui attend (`ECART_ALERTE`,
+    quota du jour) reviendra. Les moins récemment servis d'abord."""
+    abonnes_ = etat.setdefault("abonnes", {})
+    dus = []
+    for c in contacts:
+        attributs = c.get("attributes", {})
+        choix, deps = choix_alerte(attributs), choix_abonne(attributs)[0]
+        if not choix or not deps:
+            continue
+        memoire = abonnes_.setdefault(str(c["id"]), {})
+        vu = {k: v for k, v in memoire.get("vu", {}).items() if (jour - date.fromisoformat(v)).days <= REARMEMENT}
+        dessus = au_seuil(resumes, deps, *choix)
+        vu.update({k: jour.isoformat() for k in dessus if k in vu})
+        memoire["vu"] = vu
+        nouveau = tuple(sorted((k, n) for k, n in dessus.items() if k not in vu))
+        dernier = memoire.get("le", "")
+        if nouveau and (not dernier or (jour - date.fromisoformat(dernier)).days >= ECART_ALERTE):
+            dus.append((dernier, c, nouveau))
+    groupes: dict[tuple, list[dict]] = {}
+    for _, c, nouveau in sorted(dus, key=lambda t: t[0])[:max(0, quota)]:
+        groupes.setdefault((nouveau,), []).append(c)
+    return groupes
+
+
+def retenir_alertes(etat: dict, paquet: list[dict], nouveau: tuple, jour: date) -> None:
+    for c in paquet:
+        memoire = etat["abonnes"].setdefault(str(c["id"]), {})
+        memoire["le"] = jour.isoformat()
+        memoire.setdefault("vu", {}).update({k: jour.isoformat() for k, _ in nouveau})
+
+
+def marquer_annonce(contacts: list[dict], resumes: dict[str, dict], jours: list[str], etat: dict) -> None:
+    """Le jeudi, pas d'alerte : la lettre part. Ce qu'elle annonce (au seuil aujourd'hui et « par endroits »
+    ou mieux ce week-end) est retenu comme déjà dit."""
+    rangs = jours_du_week_end(jours)
+    for c in contacts:
+        attributs = c.get("attributes", {})
+        choix = choix_alerte(attributs)
+        deps, espece = choix_abonne(attributs)
+        if not choix or not deps:
+            continue
+        lettre = {f"{d}/{x}" for d in deps for x, _ in ce_week_end(resumes.get(d, {}), rangs, espece)}
+        vu = etat.setdefault("abonnes", {}).setdefault(str(c["id"]), {}).setdefault("vu", {})
+        vu.update({k: jours[0] for k in au_seuil(resumes, deps, *choix) if k in lettre})
+
+
+def composer_alerte(nouveau: tuple, carte: dict, resumes: dict[str, dict], desinscription: str = "",
+                    adresse: str = ADRESSE) -> dict | None:
+    """L'e-mail d'alerte : par département, les espèces qui viennent d'atteindre le verdict demandé, leur
+    semaine, où chercher, et le bouton vers la carte."""
+    especes = {x["code"]: x["nom"] for x in carte["especes"]}
+    par_code = {d["code"]: d for d in carte["departements"]}
+    fiches = {x.code: x for x in E.ESPECES}
+    blocs: dict[str, list[tuple[str, int]]] = {}
+    for cle_, n in sorted(nouveau, key=lambda t: (t[0].split("/")[0], -t[1], t[0])):
+        d, x = cle_.split("/")
+        if d in par_code and d in resumes:
+            blocs.setdefault(d, []).append((x, n))
+    if not blocs:
+        return None
+    codes = list(dict.fromkeys(x for lignes in blocs.values() for x, _ in lignes))
+    noms = [especes.get(x, x) for x in codes]
+    premiers = ", ".join(v.lower() for v in noms[:3]) + (" et d'autres" if len(noms) > 3 else "")
+    d0, l0 = next(iter(blocs.items()))
+    lieu = par_code[d0]["nom"] if len(blocs) == 1 else f"{len(blocs)} de vos départements"
+    sujet = f"Alerte champimétéo : {premiers} ({lieu})"
+    chapeau = (f"{par_code[d0]['nom']} : {especes.get(l0[0][0], l0[0][0]).lower()} "
+               f"{mot(_regle(l0[0][0]), l0[0][1])} aujourd’hui.")
+    jour = date.fromisoformat(carte["jours"][0]["date"])
+    le = f"{JOURS[jour.weekday()]} {'1er' if jour.day == 1 else jour.day} {MOIS[jour.month - 1]}"
+    e = html.escape
+    h = _entete(sujet, chapeau, f"L’alerte de la pousse · {le}", "Votre alerte champimétéo",
+                "Ce qui vient d’atteindre le niveau que vous attendez. Un indice, pas une promesse de récolte.",
+                chapeau, adresse)
+    t = [f"{NOM} · alerte", "", f"Votre alerte champimétéo, {le}", chapeau, ""]
+    sosies: dict[str, str] = {}
+    premier = True
+    for c, lignes in blocs.items():
+        d = par_code[c]
+        page, carte_url = adresse + d.get("page", ""), f'{adresse}carte/?departement={c}'
+        h.append(f'<tr><td style="padding:24px 24px 28px;border-bottom:6px solid {PAPIER}">'
+                 f'<h2 style="margin:0 0 12px;font:500 26px/1.2 {TITRE}"><a href="{e(page)}" style="color:{ENCRE};text-decoration:none">'
+                 f'{e(d["nom"])} <span style="color:{GRIS};font-size:18px">({e(c)})</span></a></h2>')
+        t += [f"{d['nom'].upper()} ({c})", page]
+        for x, n in lignes:
+            nom = especes.get(x, x)
+            if x in fiches and x not in sosies and sosie_a_connaitre(fiches[x].confusions):
+                sosies[x] = sosie_a_connaitre(fiches[x].confusions)
+            marque = (f' <span title="Sosie à connaître, en bas de l’e-mail" style="font:15px {TEXTE};color:{ROUGE}">⚠</span>'
+                      if x in sosies else "")
+            h.append(f'<p style="margin:0 0 8px"><a href="{e(adresse)}{e(_chemin_espece(x))}" style="font:bold 17px {TITRE};color:{ENCRE};text-decoration:none">{e(nom)}</a>{marque} '
+                     f'{_pastille(n, mot(_regle(x), n))}</p>')
+            t.append(f"- {nom} : {mot(_regle(x), n)}" + (" ⚠" if x in sosies else ""))
+        if FRISE:
+            h.append(frise(resumes[c], [x for x, _ in lignes], especes, [j["date"] for j in carte["jours"]],
+                           legende=premier))
+        altitude, communes = _ou_chercher(resumes[c][lignes[0][0]], 0)
+        conseils = ([altitude] if altitude else []) + (
+            [f"Communes les mieux placées : {', '.join(communes)}."] if communes else [])
+        if conseils:
+            h.append(f'<p style="margin:12px 0 0;font:14px/1.5 {TEXTE};color:{ENCRE}"><strong>Où chercher · '
+                     f'{e(especes.get(lignes[0][0], lignes[0][0]))}.</strong> {e(" ".join(conseils))}</p>')
+            t.append(" ".join(["Où chercher :", *conseils]))
+        h.append(_bouton(carte_url, "Ouvrir la carte du département") + "</td></tr>")
+        t += [f"La carte : {carte_url}", ""]
+        premier = False
+    _pied(h, t, sosies, especes, desinscription, adresse)
+    return {"sujet": sujet, "html": "".join(h), "texte": "\n".join(t)}
 
 
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -742,11 +892,12 @@ def retenus(chemin: Path) -> set[str]:
 
 
 def distribuer(groupes: dict[tuple, list[dict]], ecrire, cle: str, expediteur: str, desinscription: str,
-               retenir: Path | None) -> tuple[int, int]:
+               retenir) -> tuple[int, int]:
     """Envoie à chaque groupe le courriel que donne `ecrire(départements, espèce)` (None : rien à lui dire).
     Rend le nombre d'abonnés servis et celui des envois en échec.
 
-    Chaque paquet parti est retenu aussitôt dans `retenir` : si la suite casse, personne ne recevra deux fois
+    Chaque paquet parti est retenu aussitôt dans `retenir` (un fichier, ou une fonction qui reçoit le paquet
+    et son choix) : si la suite casse, personne ne recevra deux fois
     la même lettre. Un refus de Brevo ne prive que son groupe ; un service muet arrête l'envoi."""
     servis = echecs = 0
     muet = False
@@ -767,7 +918,9 @@ def distribuer(groupes: dict[tuple, list[dict]], ecrire, cle: str, expediteur: s
                 echecs += len(paquet)
                 continue
             servis += len(paquet)
-            if retenir:
+            if callable(retenir):
+                retenir(paquet, choix)
+            elif retenir:
                 retenir.parent.mkdir(parents=True, exist_ok=True)
                 with open(retenir, "a", encoding="utf-8") as f:
                     f.write("".join(f"{c['id']}\n" for c in paquet))
@@ -810,6 +963,11 @@ def main(argv: list[str]) -> int:
             print("Bienvenue : pas la nuit, au prochain passage.")
             return 0
         return accueillir(cle, liste, essai, desinscription, expediteur)
+    if argv[:1] == ["alertes"]:
+        if not essai and heure_de_paris() not in DE_JOUR:
+            print("Alertes : pas la nuit, au prochain passage.")
+            return 0
+        return alerter(cle, liste, essai, desinscription, expediteur, jour)
     if not essai and ENVOYEE.exists():
         print("Lettre : déjà envoyée cette semaine.")
         return 0
@@ -843,6 +1001,65 @@ def pour_l_essai(cle: str, liste: str) -> dict[tuple, list[dict]]:
     """Un seul groupe : l'adresse du compte Brevo, avec tous les départements des abonnés."""
     deps = sorted({c for a in abonnes(cle, liste) for c in choix_abonne(a.get("attributes", {}))[0]}) or ["74"]
     return {(tuple(deps), ""): [{"email": adresse_du_compte(cle)}]}
+
+
+def alerter(cle: str, liste: str, essai: bool, desinscription: str, expediteur: str, jour: date) -> int:
+    """Les alertes du jour. En essai : une seule, à l'adresse du compte Brevo, rien de retenu."""
+    carte = carte_du_jour(jour)
+    if carte is None:
+        print("Alertes : la carte du jour n'est pas en ligne, rien n'est envoyé.")
+        return 1
+    if essai:
+        return essayer_alerte(cle, liste, carte, desinscription, expediteur)
+    contacts = [c for c in abonnes(cle, liste) if choix_alerte(c.get("attributes", {}))]
+    if not contacts:
+        print("Alertes : personne n'en demande.")
+        return 0
+    resumes = lire_resumes({d for c in contacts for d in choix_abonne(c.get("attributes", {}))[0]})
+    etat = json.loads(ALERTES.read_text(encoding="utf-8")) if ALERTES.exists() else {}
+
+    def garder() -> None:
+        ALERTES.parent.mkdir(parents=True, exist_ok=True)
+        ALERTES.write_text(json.dumps(etat), encoding="utf-8")
+
+    if jour.weekday() == JOURS_ENVOI[0]:
+        marquer_annonce(contacts, resumes, [j["date"] for j in carte["jours"]], etat)
+        garder()
+        print("Alertes : pas le jeudi, la lettre part.")
+        return 0
+    if etat.get("jour") != jour.isoformat():
+        etat.update(jour=jour.isoformat(), partis=0)
+    groupes = alertes_a_envoyer(contacts, resumes, jour, etat, ALERTES_PAR_JOUR - etat["partis"])
+    garder()
+
+    def retenir(paquet, choix) -> None:
+        retenir_alertes(etat, paquet, choix[0], jour)
+        etat["partis"] += len(paquet)
+        garder()
+
+    servis, echecs = distribuer(
+        groupes, lambda nouveau: composer_alerte(nouveau, carte, resumes, desinscription),
+        cle, expediteur, desinscription, retenir)
+    print(f"Alertes : {servis} e-mail(s) envoyé(s), {len(contacts)} abonné(s) aux alertes"
+          f"{f', {echecs} en échec : le départ suivant les reprendra' if echecs else ''}.")
+    return 1 if echecs else 0
+
+
+def essayer_alerte(cle: str, liste: str, carte: dict, desinscription: str, expediteur: str) -> int:
+    """Une alerte d'essai, au seuil « par endroits » sur les départements des abonnés ; quand rien n'y est,
+    la même mise en page sur un verdict INVENTÉ, objet marqué."""
+    deps = next(iter(pour_l_essai(cle, liste)))[0]
+    resumes = lire_resumes(deps)
+    nouveau = tuple(au_seuil(resumes, deps, SEUIL, ()).items())
+    marque = "[Essai] "
+    if not nouveau:
+        d, x = next(iter(resumes)), carte["especes"][0]["code"]
+        nouveau, marque = ((f"{d}/{x}", 4),), "[Essai, verdict inventé] "
+    courriel = composer_alerte(nouveau, carte, resumes, desinscription)
+    envoyer(cle, expediteur, dict(courriel, sujet=marque + courriel["sujet"]), [adresse_du_compte(cle)],
+            desinscription)
+    print("Alertes : essai envoyé à l'adresse du compte Brevo.")
+    return 0
 
 
 def accueillir(cle: str, liste: str, essai: bool, desinscription: str, expediteur: str) -> int:

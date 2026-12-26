@@ -36,6 +36,9 @@ ADRESSE = (os.environ.get("CHAMPI_ADRESSE") or "https://champimeteo.fr/").rstrip
 # du service d'envoi, qui garde les inscrits, confirme l'adresse et désinscrit. Vide (variable du dépôt
 # LETTRE_FORMULAIRE non renseignée) : aucun formulaire n'est écrit.
 LETTRE = os.environ.get("CHAMPI_LETTRE", "").strip()
+# Les alertes par e-mail : proposées dans le formulaire une fois l'attribut ALERTE créé chez le service
+# d'envoi (variable du dépôt LETTRE_ALERTES = oui), sinon le choix serait perdu en route.
+ALERTES = os.environ.get("CHAMPI_ALERTES", "").strip().lower() == "oui"
 
 # Carte fine (cases de 50 m) chiffrée, `chiffre.py` et `site/fin.js` : sel et coût de PBKDF2-SHA256.
 # Les changer change la clé : chacun redonne le mot de passe.
