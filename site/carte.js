@@ -4,10 +4,12 @@
 // modele.js) : par zones de 250 m pour tout le monde (data/zones/*.png, champi/zones.py), puis,
 // de plus près (FIN), par cases de 50 m avec le mot de passe de la carte fine (habitat/fin/,
 // déchiffré par fin.js).
+import { installerCarnet } from "./carnet.js";
 import { evenement } from "./compteur.js";
 import { installerFeuille } from "./feuille.js";
 import { cleDuLien, cleGardee, dechiffrer, deriver, garder, importer, lienAcces, lireLien, oublier } from "./fin.js";
 import { installerGuide } from "./guide.js";
+import { installerHorsLigne, PLAN, wmts } from "./horsligne.js";
 import { niveau as niveauZone, partsZone } from "./ici.js";
 import { liensItineraire } from "./itineraire.js";
 import { datesSaison, evaluer, facteurHabitat, facteurSaison, indices, indicesTypiques, meteoTypique, partsHabitat,
@@ -529,12 +531,9 @@ async function demarrer() {
     if (!vueFaite && map.getSize().x > 0) { vueFaite = true; vueInitiale(); }
   }).observe($("carte"));
   map.attributionControl.setPrefix(false);
-  const wmts = (couche, format, style = "normal", jeu = "PM") =>
-    `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=${style}` +
-    `&TILEMATRIXSET=${jeu}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER=${couche}&FORMAT=${format}`;
   // Les fonds : le plan IGN grisé par défaut (les couleurs de l'indice ressortent), le même avec
   // l'estompage du relief (vallées, versants), ou les photographies aériennes. Le choix est gardé.
-  const plan = () => L.tileLayer(wmts("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "image/png"),
+  const plan = () => L.tileLayer(PLAN,
     { maxZoom: 19, className: "fond-gris", attribution: "Fond © IGN" });
   const fonds = {
     plan: [plan()],
@@ -1823,7 +1822,7 @@ async function demarrer() {
     if (f < 0) {
       div.append(el("p", {}, h.urbain[i] && h.essence[i]
         ? "Bois en zone urbanisée (parc, quartier, zone d'activités) : pas d'indice."
-        : "Hors forêt : pas d'indice."));
+        : "Hors forêt : pas d'indice."), el("p", { class: "actions-case" }, carnet.bouton(ll)));
       return div;
     }
     const k = h.cases;
@@ -1919,7 +1918,7 @@ async function demarrer() {
   }
 
   function actionsCase(ll, com) {
-    const actions = el("p", { class: "actions-case" }, el("a", {
+    const actions = el("p", { class: "actions-case" }, carnet.bouton(ll), " · ", el("a", {
       href: `https://www.geoportail.gouv.fr/carte?c=${ll.lng.toFixed(5)},${ll.lat.toFixed(5)}&z=16&permalink=yes`,
       target: "_blank", rel: "noopener",
     }, "Géoportail (IGN)"));
@@ -1947,7 +1946,8 @@ async function demarrer() {
       return div;
     }
     if (f < 0) {
-      div.append(el("p", {}, "Pas de forêt dans cette zone de 250 m : pas d'indice."));
+      div.append(el("p", {}, "Pas de forêt dans cette zone de 250 m : pas d'indice."),
+        el("p", { class: "actions-case" }, carnet.bouton(ll)));
       return div;
     }
     const k = z.cases;
@@ -1987,7 +1987,8 @@ async function demarrer() {
     }
     div.append(quoi(), el("h4", {}, `${com.nom} (${com.dep})`));
     if (code > carte.echelle) {
-      div.append(el("p", {}, `Trop peu de prés dans cette commune pour noter les conditions ${e.de}.`));
+      div.append(el("p", {}, `Trop peu de prés dans cette commune pour noter les conditions ${e.de}.`),
+        el("p", { class: "actions-case" }, carnet.bouton(ll)));
       return div;
     }
     const v = code / carte.echelle, kc = classeDe(v, carte.classes);
@@ -1999,6 +2000,7 @@ async function demarrer() {
     div.append(el("p", {}, "Les prés sont presque tous privés : la carte ne les note pas un par un. Dans un pré, " +
       "les champignons appartiennent au propriétaire, il faut son accord. ",
       el("a", { href: "avant-de-partir.html#proprietaire" }, "Les règles")));
+    div.append(el("p", { class: "actions-case" }, carnet.bouton(ll)));
     return div;
   }
 
@@ -2174,6 +2176,24 @@ async function demarrer() {
     const compte = (seuil) => c.filter((d) => d.part_bon >= seuil).length;
     return compte(S.bon) * 1e4 + compte(S.endroits) * 100 + c.reduce((s, d) => s + d.indice, 0);
   }
+
+  const carnet = installerCarnet({
+    map, especes, ordre: carte.especes.map((e) => e.code), especeChoisie: () => etat.espece,
+    lieuEn: async (lat, lon) => {
+      const [x, y] = versMerc(lat, lon);
+      const bx = Math.floor(x / B.cote), by = Math.floor(y / B.cote);
+      if (!blocsPresents.has(`${bx}_${by}`)) return null;
+      const [commune, communes] = await Promise.all([communesBloc(`${bx}_${by}`), annexes("habitat/communes.json")]);
+      const col = Math.floor((x - bx * B.cote) / B.pas), lig = Math.floor(((by + 1) * B.cote - y) / B.pas);
+      return communes[commune[lig * B.taille + col] - 1]?.nom ?? null;
+    },
+    aller: (lat, lon) => {
+      map.closePopup();
+      map.setView([lat, lon], 15);
+      if (feuille.etroit()) feuille.poser("bas");
+    },
+  });
+  installerHorsLigne({ carte, departements: deps, choisi: () => etat.departement, fineOuverte: () => cleFine !== null });
 
   legende();
   installerFine();

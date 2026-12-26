@@ -95,12 +95,19 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   ouvertes retraitées) et le code restent publics ; la protection vise la carte affichée, pas un
   développeur décidé. Aucune observation publique ponctuelle n'est affichée. Un passage éventuel
   en service payant est décidé ailleurs : voir `CLAUDE.local.md` s'il existe.
-- **Ni coins ni alertes (décision du 2026-11-27)** : « Mes coins » (noter, sauvegarder, partager,
-  importer, synchro et groupe par dépôt GitHub) et les alertes Web Push sont retirés pour simplifier
-  le site : ni `coins.js`, ni `alertes.js`, ni `champi/alertes.py`, ni secrets VAPID ou ALERTES, ni
-  pywebpush. Les données déjà gardées dans les navigateurs (`champi-coins`, `champi-synchro`…) restent
-  inertes. « Mes outils » garde la carte fine et l'exploration. L'accueil renvoie encore un ancien
-  lien `#depot=…` vers la carte, qui l'ignore.
+- **Carnet et département sans réseau (2026-12-26)**, pour l'appli ajoutée à l'écran d'accueil.
+  « Mon carnet » (`carnet.js`, onglet Mes outils) : un point, une date, une espèce, une note, gardés
+  dans le navigateur seulement (`champi-carnet`), noté depuis la fenêtre d'une case ou à sa position ;
+  sauvegarde et restauration par fichier. Ni groupe, ni synchronisation, ni envoi. Les coins d'avant
+  (`champi-coins`) y sont repris une fois, les siens seulement. « Télécharger mon département »
+  (`horsligne.js`, un seul à la fois) : données du jour, résumés, zones, communes, cases de 50 m
+  chiffrées avec la carte fine, et le plan IGN (Licence Ouverte, WMTS sans limite de débit) jusqu'au
+  zoom 13, ou 14 (« plan plus détaillé »), recompressé en JPEG (13 Ko au lieu de 100) ; les données se
+  refont à l'ouverture quand la carte en ligne est plus récente. `sw.js` la sert quand le réseau
+  manque et agrandit l'image gardée de plus près. Rien n'y entre sans ce bouton. Test.
+- **Pas d'alertes (décision du 2026-11-27)** : ni `alertes.js`, ni `champi/alertes.py`, ni secrets
+  VAPID ou ALERTES, ni pywebpush. La lettre du jeudi en tient lieu. La synchro et le groupe des anciens
+  coins restent retirés. L'accueil renvoie encore un ancien lien `#depot=…` vers la carte, qui l'ignore.
 - **La position est demandée à l'ouverture** (choix de l'utilisateur, 2026-10-31) pour se
   placer sur son département, sauf si le navigateur l'a déjà refusée (`navigator.permissions`) :
   on n'insiste pas, le bouton dit comment réautoriser. Elle est suivie tant que la page est
@@ -389,7 +396,8 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
 - **Appli installable et hors ligne** (`manifest.webmanifest`, `sw.js`) : le site et les données
   du jour en « réseau d'abord » (copie au-delà de 5 s), l'habitat en « copie d'abord ». Changer
   le format des blocs (`france.FORMAT`) oblige à incrémenter `sw.VERSION`, sinon les anciennes
-  copies restent. Ni fonds IGN ni compteur dans ces caches.
+  copies restent. Ni compteur ni, sauf le département
+  téléchargé, fonds IGN dans ces caches.
 - **Zones protégées : hachurées, sans indice** (réserves, arrêtés de biotope, cœurs de parcs
   nationaux). Leur règlement varie ; le site ne dit jamais qu'on peut y cueillir.
 - **La rédaction ne lit pas de données** : `redaction.rediger(espèce, faits)`, testable sur

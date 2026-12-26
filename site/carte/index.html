@@ -170,6 +170,32 @@
     </section>
 
     <section class="onglet" role="tabpanel" id="onglet-outils" aria-labelledby="tab-outils" hidden>
+      <div class="section carnet">
+        <h2>Mon carnet</h2>
+        <p class="muet">Vos trouvailles, gardées sur ce téléphone seulement. Touchez un endroit de la carte, ou :</p>
+        <p class="actions"><button type="button" class="bouton" id="carnet-ici">Noter à ma position</button></p>
+        <p class="muet" id="carnet-resume"></p>
+        <ul class="carnet-liste" id="carnet-liste"></ul>
+        <p class="actions">
+          <button type="button" class="lien" id="carnet-sauver" hidden>Sauvegarder</button>
+          <button type="button" class="lien" id="carnet-restaurer">Restaurer une sauvegarde</button>
+          <input type="file" id="carnet-fichier" accept=".json,application/json" hidden></p>
+        <p class="muet" id="carnet-message" aria-live="polite"></p>
+      </div>
+
+      <div class="section horsligne" id="horsligne">
+        <h2>Sans réseau en forêt</h2>
+        <p class="muet" id="horsligne-etat"></p>
+        <label class="departement"><span>Département</span><select id="horsligne-departement"></select></label>
+        <label class="case"><input type="checkbox" id="horsligne-detail"> Plan plus détaillé (petits chemins)</label>
+        <p class="muet" id="horsligne-taille"></p>
+        <p class="actions">
+          <button type="button" class="bouton" id="horsligne-telecharger">Télécharger mon département</button>
+          <button type="button" class="lien" id="horsligne-arreter" hidden>Arrêter</button>
+          <button type="button" class="lien" id="horsligne-supprimer" hidden>Supprimer</button></p>
+        <p class="muet" id="horsligne-message" role="status"></p>
+      </div>
+
       <div class="section fine" id="fine" hidden>
         <h2>Carte fine (cases de 50 m)</h2>
         <p class="muet" id="fine-etat"></p>
@@ -230,6 +256,19 @@
     <button type="button" class="fermer" id="dialogue-especes-fermer" aria-label="Fermer la liste">×</button>
   </header>
   <div class="liste-especes" id="liste-especes"></div>
+</dialog>
+<dialog class="guide dialogue-carnet" id="dialogue-carnet" aria-labelledby="dialogue-carnet-titre">
+  <form id="carnet-form">
+    <h2 id="dialogue-carnet-titre">Noter une trouvaille</h2>
+    <p class="muet" id="carnet-precision"></p>
+    <label><span>Espèce</span> <select name="espece"></select></label>
+    <label><span>Date</span> <input type="date" name="date" required></label>
+    <label><span>Note (facultatif)</span> <input type="text" name="note" maxlength="200"></label>
+    <div class="guide-actions">
+      <button type="button" class="lien" id="carnet-annuler">Annuler</button>
+      <button type="submit" class="bouton principal">Enregistrer</button>
+    </div>
+  </form>
 </dialog>
 <dialog class="guide" id="guide" aria-labelledby="guide-titre">
   <p class="muet" id="guide-etape"></p>
