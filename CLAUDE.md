@@ -105,6 +105,9 @@ champi.validation (à la main, France et trois régions ; workflow « Validation
   zoom 13, ou 14 (« plan plus détaillé »), recompressé en JPEG (13 Ko au lieu de 100) ; les données se
   refont à l'ouverture quand la carte en ligne est plus récente. `sw.js` la sert quand le réseau
   manque et agrandit l'image gardée de plus près. Rien n'y entre sans ce bouton. Test.
+- **Mention de gratuité (2026-12-27)** : « Gratuit jusqu'à fin août 2027 » (`details.gratuit`, texte complet au
+  toucher) à côté du téléchargement du département, des jours à venir de la carte (un jour après aujourd'hui
+  choisi) et des alertes. Pas sur « Mon carnet », aucun prix sur le site.
 - **Pas de notifications push (décision du 2026-11-27)** : ni `alertes.js`, ni `champi/alertes.py`, ni
   secrets VAPID ou ALERTES, ni pywebpush. La lettre du jeudi et les alertes par e-mail (plus bas) en
   tiennent lieu. La synchro et le groupe des anciens
