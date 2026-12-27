@@ -1326,6 +1326,7 @@ async function demarrer() {
       choix.push(el("label", { class: "typique", title: "L'indice moyen de chaque mois, sur trois années passées" }, input, "Saison typique"));
     }
     refaire(zone, ...choix);
+    $("gratuit-jours").hidden = Boolean(etat.typique) || !(carte.jours[etat.jour].date > aujourdhui);
     const mois = $("choix-mois");
     mois.hidden = !(t && etat.typique);
     if (!mois.hidden) {
