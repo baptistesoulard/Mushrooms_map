@@ -316,4 +316,5 @@ def test_formulaire_alertes(monkeypatch):
     monkeypatch.setattr(config, "ALERTES", True)
     f = "\n".join(pages.formulaire_lettre("T", "P", departement="85", espece="cepe"))
     assert '<select name="ALERTE" data-lettre-alerte>' in f
+    assert f"<summary>{pages.e(config.GRATUIT)}</summary>" in f
     assert 'value="cepe" checked' in f and '<fieldset class="lettre-especes" hidden>' in f

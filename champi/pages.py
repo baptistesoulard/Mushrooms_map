@@ -448,6 +448,7 @@ def choix_alertes(espece: str | None) -> list[str]:
             '<option value="">Non, la lettre du jeudi suffit</option>'
             f'<option value="3">Dès « {NIVEAUX_COURTS[3]} »</option>'
             f'<option value="4">Seulement « {NIVEAUX_COURTS[4]} »</option></select></label>',
+            f'  <details class="gratuit"><summary>{e(config.GRATUIT)}</summary><p>{e(config.GRATUIT_DETAIL)}</p></details>',
             '  <fieldset class="lettre-especes" hidden><legend>Alertes pour (rien de coché : toutes les espèces)</legend>'
             f'{cases}</fieldset>']
 

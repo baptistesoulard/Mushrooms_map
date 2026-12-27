@@ -42,7 +42,7 @@ from pathlib import Path
 
 from . import especes as E
 from .redaction import mot
-from .config import ADRESSE, USER_AGENT
+from .config import ADRESSE, GRATUIT_DETAIL, USER_AGENT
 from .portraits import PORTRAITS
 from .publication import PARIS, jour_de_la_carte
 
@@ -295,6 +295,9 @@ def composer_alerte(nouveau: tuple, carte: dict, resumes: dict[str, dict], desin
         h.append(_bouton(carte_url, "Ouvrir la carte du département") + "</td></tr>")
         t += [f"La carte : {carte_url}", ""]
         premier = False
+    h.append(f'<tr><td style="padding:14px 24px 0;font:13px/1.5 {TEXTE};color:{GRIS}"><strong>Les alertes.</strong> '
+             f'{e(GRATUIT_DETAIL)}</td></tr>')
+    t += [f"Les alertes. {GRATUIT_DETAIL}", ""]
     _pied(h, t, sosies, especes, desinscription, adresse)
     return {"sujet": sujet, "html": "".join(h), "texte": "\n".join(t)}
 

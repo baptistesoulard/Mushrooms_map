@@ -390,6 +390,7 @@ def test_composer_alerte():
     c = L.composer_alerte((("74/cepe", 4), ("85/girolle", 3)), CARTE, RESUMES, "https://exemple.invalid/stop")
     assert c["sujet"] == "Alerte champimétéo : cèpe, girolle (2 de vos départements)"
     assert "Haute-Savoie : cèpe favorable aujourd’hui." in c["texte"] and "jeudi 24 décembre" in c["texte"]
+    assert "31 août 2027" in c["texte"]
     assert "https://exemple.invalid/stop" in c["html"] and "jamais si votre récolte se mange" in c["texte"]
     assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
 

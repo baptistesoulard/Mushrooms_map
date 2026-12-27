@@ -39,6 +39,10 @@ LETTRE = os.environ.get("CHAMPI_LETTRE", "").strip()
 # Les alertes par e-mail : proposées dans le formulaire une fois l'attribut ALERTE créé chez le service
 # d'envoi (variable du dépôt LETTRE_ALERTES = oui), sinon le choix serait perdu en route.
 ALERTES = os.environ.get("CHAMPI_ALERTES", "").strip().lower() == "oui"
+# La mention des alertes (formulaire et e-mail) : la pastille, puis le texte complet.
+GRATUIT = "Gratuit jusqu'à fin août 2027"
+GRATUIT_DETAIL = ("Cette fonction est gratuite au moins jusqu'au 31 août 2027. Elle pourra ensuite devenir payante. "
+                  "Vous serez prévenu avant, et rien ne sera débité automatiquement.")
 
 # Carte fine (cases de 50 m) chiffrée, `chiffre.py` et `site/fin.js` : sel et coût de PBKDF2-SHA256.
 # Les changer change la clé : chacun redonne le mot de passe.
