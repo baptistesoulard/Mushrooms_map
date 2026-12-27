@@ -18,6 +18,7 @@ from pathlib import Path
 
 from .climatologie import en_mots
 from . import config
+from .especes import ESPECES
 from .config import ADRESSE
 from .icones import svg_marque
 from .depot import decalage_paris
@@ -437,6 +438,21 @@ def pied_site(racine: str) -> str:
 {FIN_PIED}"""
 
 
+def choix_alertes(espece: str | None) -> list[str]:
+    """Les alertes, en plus de la lettre : le verdict attendu (`ALERTE` : « 3 » ou « 4 ») et, avec
+    JavaScript, les espèces (`pages.js` écrit « 4:cepe,girolle » ; aucune cochée : toutes)."""
+    cases = "".join(
+        f'<label><input type="checkbox" value="{e(x.code)}"{" checked" if x.code == espece else ""}> {e(x.nom)}</label>'
+        for x in ESPECES)
+    return ['  <label>Alertes, n\'importe quel jour <select name="ALERTE" data-lettre-alerte>'
+            '<option value="">Non, la lettre du jeudi suffit</option>'
+            f'<option value="3">Dès « {NIVEAUX_COURTS[3]} »</option>'
+            f'<option value="4">Seulement « {NIVEAUX_COURTS[4]} »</option></select></label>',
+            f'  <details class="gratuit"><summary>{e(config.GRATUIT)}</summary><p>{e(config.GRATUIT_DETAIL)}</p></details>',
+            '  <fieldset class="lettre-especes" hidden><legend>Alertes pour (rien de coché : toutes les espèces)</legend>'
+            f'{cases}</fieldset>']
+
+
 def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
                       departements: list[dict] | None = None, espece: str | None = None,
                       racine: str = "") -> list[str]:
@@ -471,12 +487,15 @@ def formulaire_lettre(titre: str, phrase: str, departement: str | None = None,
                       f'<option value="">Choisir un département ou une région…</option>{options}</select></label>')
     if espece:
         lignes.append(f'  <input type="hidden" name="ESPECE" value="{e(espece)}">')
+    if config.ALERTES:
+        lignes += choix_alertes(espece)
     lignes += ['  <input type="text" name="email_address_check" value="" tabindex="-1" autocomplete="off" '
                'class="piege" aria-hidden="true">',
                '  <input type="hidden" name="locale" value="fr">',
                '  <button type="submit" class="bouton principal">M\'inscrire</button>',
                "  </div>",
-               '  <p class="muet">Gratuit, le jeudi, seulement quand ça pousse. Votre adresse ne sert qu\'à cette '
+               '  <p class="muet">' + ("Gratuit, seulement quand ça pousse." if config.ALERTES
+                                      else "Gratuit, le jeudi, seulement quand ça pousse.") + ' Votre adresse ne sert qu\'à cette '
                "lettre : jamais vendue ni prêtée, gardée par Brevo (société française, données dans l'Union "
                'européenne) ; désinscription en un clic. <a href="' + racine + 'a-propos.html#lettre">Vos données</a></p>',
                "  </div>", "  </form>"]

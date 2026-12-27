@@ -39,6 +39,7 @@ env:
   CHAMPI_ADRESSE: ${{ vars.SITE_ADRESSE }}
   # La lettre de la pousse : l'adresse du formulaire Brevo ; vide, aucun formulaire n'est écrit.
   CHAMPI_LETTRE: ${{ vars.LETTRE_FORMULAIRE }}
+  CHAMPI_ALERTES: ${{ vars.LETTRE_ALERTES }}
 
 jobs:
   # Un départ programmé qui trouve la carte du jour en ligne s'arrête ici, en quelques secondes.
@@ -148,6 +149,7 @@ jobs:
       LETTRE_DESINSCRIPTION: ${{ vars.LETTRE_DESINSCRIPTION }}
       LETTRE_EXPEDITEUR: ${{ vars.LETTRE_EXPEDITEUR }}
       LETTRE_ESSAI: ${{ inputs.lettre_essai && 'oui' || '' }}
+      LETTRE_ALERTES: ${{ vars.LETTRE_ALERTES }}
     steps:
       - uses: actions/checkout@v4
       - id: quand
@@ -190,6 +192,22 @@ jobs:
         with:
           path: .bienvenue
           key: bienvenue-${{ github.run_id }}-${{ github.run_attempt }}
+      # Les alertes, à qui les demande (variable LETTRE_ALERTES = oui), à chaque passage de jour : ce que chacun a
+      # déjà reçu vit dans le cache « alertes-… » (des identifiants Brevo), jamais dans git.
+      - if: ${{ !cancelled() && env.BREVO_CLE != '' && env.LETTRE_LISTE != '' && env.LETTRE_ALERTES == 'oui' && steps.quand.outputs.essai != 'oui' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: .alertes
+          key: alertes-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: alertes-
+      - id: alertes
+        if: ${{ !cancelled() && env.BREVO_CLE != '' && env.LETTRE_LISTE != '' && env.LETTRE_ALERTES == 'oui' }}
+        run: python -m champi.lettre alertes
+      - if: always() && steps.alertes.outcome != 'skipped' && steps.quand.outputs.essai != 'oui' && hashFiles('.alertes/*') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .alertes
+          key: alertes-${{ github.run_id }}-${{ github.run_attempt }}
 
   # Un e-mail à l'adresse du compte Brevo quand un travail a échoué, ou que la carte du jour manquait encore
   # après 7 h (champi/veille.py), en plus de ceux que GitHub envoie lui-même pour un échec.

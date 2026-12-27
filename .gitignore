@@ -1,6 +1,7 @@
 cache/
 .lettre/
 .bienvenue/
+.alertes/
 __pycache__/
 *.pyc
 .pytest_cache/
