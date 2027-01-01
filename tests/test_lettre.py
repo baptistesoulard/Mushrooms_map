@@ -358,7 +358,7 @@ def test_seuil_et_especes_choisis():
 def test_une_alerte_puis_plus_rien_tant_que_ca_dure():
     etat, j = {}, date(2026, 12, 26)
     g = L.alertes_a_envoyer([abonne(1), abonne(2, "")], RESUMES, j, etat)
-    assert list(g) == [((("74/cepe", 4),),)] and [c["id"] for c in g[next(iter(g))]] == [1]
+    assert list(g) == [((("74/cepe", 4),), 3)] and [c["id"] for c in g[next(iter(g))]] == [1]
     assert L.alertes_a_envoyer([abonne(1)], RESUMES, j, etat) == g          # pas encore parti : toujours dû
     L.retenir_alertes(etat, g[next(iter(g))], next(iter(g))[0], j)
     for k in range(20):                                                     # reste au seuil : pas de rappel
@@ -388,11 +388,41 @@ def test_ecart_entre_deux_alertes_et_quota():
 
 def test_composer_alerte():
     c = L.composer_alerte((("74/cepe", 4), ("85/girolle", 3)), CARTE, RESUMES, "https://exemple.invalid/stop")
-    assert c["sujet"] == "Alerte champimétéo : cèpe, girolle (2 de vos départements)"
-    assert "Haute-Savoie : cèpe favorable aujourd’hui." in c["texte"] and "jeudi 24 décembre" in c["texte"]
+    assert c["sujet"] == "Cèpe et girolle : du nouveau dans 2 de vos départements"
+    assert "Haute-Savoie : cèpe favorable · Vendée : girolle par endroits" in c["html"] and "jeudi 24 décembre" in c["texte"]
+    assert "dès « par endroits »" in c["texte"].replace("\xa0", " ")
     assert "31 août 2027" in c["texte"]
     assert "https://exemple.invalid/stop" in c["html"] and "jamais si votre récolte se mange" in c["texte"]
     assert "probabilit" not in c["html"].lower() and "chance" not in c["html"].lower()
+
+
+@pytest.mark.parametrize("nouveau, titre", [
+    ((("74/cepe", 4),), "Cèpe favorable en Haute-Savoie"),
+    ((("74/cepe", 4), ("74/girolle", 3)), "Cèpe et girolle : du nouveau en Haute-Savoie"),
+    ((("74/cepe", 4), ("85/cepe", 4)), "Cèpe favorable dans 2 de vos départements"),
+    ((("74/cepe", 4), ("85/cepe", 3)), "Cèpe : ça pousse dans 2 de vos départements"),
+])
+def test_titre_de_l_alerte(nouveau, titre):
+    c = L.composer_alerte(nouveau, CARTE, RESUMES, seuil=4)
+    assert c["sujet"] == titre and titre in c["html"] and "dès « favorable »" in c["texte"].replace("\xa0", " ")
+
+
+def test_la_lettre_resume_tous_les_departements_au_meme_verdict():
+    memes = {"74": RESUMES["74"], "85": RESUMES["74"]}
+    c = L.composer(("74", "85"), "", CARTE, memes)
+    assert "Cèpe favorable samedi, par endroits dimanche dans vos 2 départements." in c["texte"]
+    trois = L.composer(("74", "85", "01"), "", CARTE, memes)
+    assert "dans 2 de vos départements." in trois["texte"]
+
+
+def test_l_alerte_d_essai_dit_la_meme_semaine_que_son_titre(monkeypatch):
+    partis = []
+    monkeypatch.setattr(L, "pour_l_essai", lambda cle, liste: {(("74",), ""): []})
+    monkeypatch.setattr(L, "lire_resumes", lambda deps: {"74": resume([0] * 8, [0] * 8)})
+    monkeypatch.setattr(L, "adresse_du_compte", lambda cle: "compte@exemple.invalid")
+    monkeypatch.setattr(L, "envoyer", lambda cle, exp, courriel, dest, des: partis.append(courriel))
+    assert L.essayer_alerte("cle", "3", CARTE, "", "") == 0
+    assert "Cèpe favorable en Haute-Savoie" in partis[0]["sujet"] and 'title="favorable"' in partis[0]["html"]
 
 
 @pytest.fixture

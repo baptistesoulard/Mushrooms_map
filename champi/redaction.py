@@ -13,6 +13,21 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août
         "septembre", "octobre", "novembre", "décembre"]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
+# « en Vendée », « dans les Landes », « à Paris » : la préposition de chaque département, comme on
+# le dit (et comme on le tape dans un moteur de recherche). Les autres prennent « en ».
+_PREPOSITIONS = {"dans le ": "14 15 18 25 29 30 32 39 41 45 46 56 59 62 63 67 68 69 81 83 84 90 94 95",
+                 "dans la ": "26 42 50 51 55 58 72 80 86",
+                 "dans l'": "01 02 03 10 11 27 34 36 60 61 89 91",
+                 "dans les ": "04 05 06 08 13 22 40 64 65 66 78 79 88 92",
+                 "à ": "75"}
+PREPOSITION = {code: p for p, codes in _PREPOSITIONS.items() for code in codes.split()}
+
+
+def dans(code: str, nom: str) -> str:
+    """« en Vendée », « dans les Landes », « dans l'Ain », « à Paris »."""
+    return PREPOSITION.get(code, "en ") + nom
+
+
 NIVEAUX = {
     0: "Hors saison",
     1: "Conditions défavorables",
