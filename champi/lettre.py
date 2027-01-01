@@ -41,7 +41,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import especes as E
-from .redaction import mot
+from .redaction import dans, mot
 from .config import ADRESSE, GRATUIT_DETAIL, USER_AGENT
 from .portraits import PORTRAITS
 from .publication import PARIS, jour_de_la_carte
@@ -187,7 +187,7 @@ def au_seuil(resumes: dict[str, dict], deps, seuil: int, especes: tuple[str, ...
 def alertes_a_envoyer(contacts: list[dict], resumes: dict[str, dict], jour: date, etat: dict,
                       quota: int = ALERTES_PAR_JOUR) -> dict[tuple, list[dict]]:
     """Les abonnés à alerter, réunis par même e-mail : {(nouveautés,): contacts}, où les nouveautés sont
-    des couples (« département/espèce », verdict). Est nouveau ce qui atteint le seuil sans l'avoir
+    des couples (« département/espèce », verdict), et le seuil demandé : {(nouveautés, seuil): contacts}. Est nouveau ce qui atteint le seuil sans l'avoir
     atteint, pour cet abonné, depuis `REARMEMENT` jours. Met à jour dans `etat` ce qui reste au seuil ; les
     nouveautés ne sont retenues qu'une fois l'e-mail parti (`retenir_alertes`) : ce qui attend (`ECART_ALERTE`,
     quota du jour) reviendra. Les moins récemment servis d'abord."""
@@ -209,7 +209,7 @@ def alertes_a_envoyer(contacts: list[dict], resumes: dict[str, dict], jour: date
             dus.append((dernier, c, nouveau))
     groupes: dict[tuple, list[dict]] = {}
     for _, c, nouveau in sorted(dus, key=lambda t: t[0])[:max(0, quota)]:
-        groupes.setdefault((nouveau,), []).append(c)
+        groupes.setdefault((nouveau, choix_alerte(c["attributes"])[0]), []).append(c)
     return groupes
 
 
@@ -235,9 +235,31 @@ def marquer_annonce(contacts: list[dict], resumes: dict[str, dict], jours: list[
         vu.update({k: jours[0] for k in au_seuil(resumes, deps, *choix) if k in lettre})
 
 
+def _titre_alerte(blocs: dict, par_code: dict, especes: dict) -> str:
+    """« Cèpe favorable dans l’Ain », « Cèpe et girolle : du nouveau dans 3 de vos départements »."""
+    if len(blocs) == 1:
+        d = next(iter(blocs))
+        ou = dans(d, par_code[d]["nom"]).replace("'", "’")
+    else:
+        ou = f"dans {len(blocs)} de vos départements"
+    codes = list(dict.fromkeys(x for lignes in blocs.values() for x, _ in lignes))
+    noms = [especes.get(x, x) for x in codes]
+    if len(codes) == 1:
+        x, niveaux = codes[0], {n for lignes in blocs.values() for _, n in lignes}
+        if _regle(x)["par_departement"]:
+            return f"{noms[0]} : {mot(_regle(x), max(niveaux))} {ou}"
+        if len(niveaux) == 1:
+            return f"{noms[0]} {mot(_regle(x), niveaux.pop())} {ou}"
+        return f"{noms[0]} : ça pousse {ou}"
+    if len(noms) > 3:
+        return f"{len(noms)} champignons : du nouveau {ou}"
+    liste = ", ".join([noms[0]] + [n.lower() for n in noms[1:-1]]) + " et " + noms[-1].lower()
+    return f"{liste} : du nouveau {ou}"
+
+
 def composer_alerte(nouveau: tuple, carte: dict, resumes: dict[str, dict], desinscription: str = "",
-                    adresse: str = ADRESSE) -> dict | None:
-    """L'e-mail d'alerte : par département, les espèces qui viennent d'atteindre le verdict demandé, leur
+                    adresse: str = ADRESSE, seuil: int = SEUIL) -> dict | None:
+    """L'e-mail d'alerte : le titre dit quoi et où, la phrase dessous pourquoi on écrit ; puis par département, les espèces qui viennent d'atteindre le verdict demandé, leur
     semaine, où chercher, et le bouton vers la carte."""
     especes = {x["code"]: x["nom"] for x in carte["especes"]}
     par_code = {d["code"]: d for d in carte["departements"]}
@@ -249,21 +271,20 @@ def composer_alerte(nouveau: tuple, carte: dict, resumes: dict[str, dict], desin
             blocs.setdefault(d, []).append((x, n))
     if not blocs:
         return None
-    codes = list(dict.fromkeys(x for lignes in blocs.values() for x, _ in lignes))
-    noms = [especes.get(x, x) for x in codes]
-    premiers = ", ".join(v.lower() for v in noms[:3]) + (" et d'autres" if len(noms) > 3 else "")
-    d0, l0 = next(iter(blocs.items()))
-    lieu = par_code[d0]["nom"] if len(blocs) == 1 else f"{len(blocs)} de vos départements"
-    sujet = f"Alerte champimétéo : {premiers} ({lieu})"
-    chapeau = (f"{par_code[d0]['nom']} : {especes.get(l0[0][0], l0[0][0]).lower()} "
-               f"{mot(_regle(l0[0][0]), l0[0][1])} aujourd’hui.")
+    titre = _titre_alerte(blocs, par_code, especes)
+    sujet = titre                       # l’expéditeur dit déjà « Champimétéo »
+    apercu = " · ".join(f"{par_code[c]['nom']} : " + ", ".join(f"{especes.get(x, x).lower()} {mot(_regle(x), n)}" for x, n in lignes)
+                        for c, lignes in list(blocs.items())[:3])
+    if all(_regle(x)["par_departement"] for lignes in blocs.values() for x, _ in lignes):
+        demande = "vous avez demandé une alerte"
+    else:
+        demande = f"vous avez demandé à être prévenu dès «\u00a0{NIVEAUX[seuil].replace(' ', chr(160))}\u00a0»"
+    chapeau = f"C’est nouveau aujourd’hui, et {demande}. Un indice, pas une promesse de récolte."
     jour = date.fromisoformat(carte["jours"][0]["date"])
     le = f"{JOURS[jour.weekday()]} {'1er' if jour.day == 1 else jour.day} {MOIS[jour.month - 1]}"
     e = html.escape
-    h = _entete(sujet, chapeau, f"L’alerte de la pousse · {le}", "Votre alerte champimétéo",
-                "Ce qui vient d’atteindre le niveau que vous attendez. Un indice, pas une promesse de récolte.",
-                chapeau, adresse)
-    t = [f"{NOM} · alerte", "", f"Votre alerte champimétéo, {le}", chapeau, ""]
+    h = _entete(sujet, apercu, f"L’alerte de la pousse · {le}", titre, chapeau, "", adresse)
+    t = [f"{NOM} · alerte", "", titre, le, chapeau, ""]
     sosies: dict[str, str] = {}
     premier = True
     for c, lignes in blocs.items():
@@ -399,7 +420,7 @@ def _entete(sujet: str, apercu: str, sur_titre: str, titre: str, chapeau: str, p
             adresse: str = ADRESSE) -> list[str]:
     """Le début de l'e-mail : l'aplat vert, comme l'en-tête du site (`pages.barre`, `pages.bandeau`) :
     la marque, un filet, le sur-titre en petites capitales, le grand titre, le chapeau, la phrase en
-    italique, le bouton. `apercu` : le texte gris sous l'objet dans la boîte de réception."""
+    italique (s'il y en a une), le bouton. `apercu` : le texte gris sous l'objet dans la boîte de réception."""
     e = html.escape
     return ['<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -415,12 +436,12 @@ def _entete(sujet: str, apercu: str, sur_titre: str, titre: str, chapeau: str, p
             f'<span style="font:500 25px {TITRE};color:{BANDE_TEXTE};vertical-align:middle;padding-left:10px;letter-spacing:.01em">'
             f'Champi<i style="font-weight:400;color:{BANDE_TEXTE_2}">météo</i></span></a>'
             f'<div style="border-top:1px solid {BANDE_TRAIT};margin:14px 0 22px;font-size:0;line-height:0">&nbsp;</div>'
-            f'<p style="display:inline-block;margin:0;padding-top:8px;border-top:1px solid {BANDE_TRAIT};font:600 15px/1.5 {TITRE};'
+            f'<p style="margin:0;font:600 15px/1.5 {TITRE};'
             f'font-variant:small-caps;letter-spacing:.1em;color:{BANDE_TEXTE_2}">{e(sur_titre)}</p>'
             f'<h1 style="margin:8px 0 12px;font:500 36px/1.06 {TITRE};letter-spacing:-.02em;color:{BANDE_TEXTE}">{e(titre)}</h1>'
             f'<p style="margin:0 0 16px;font:17px/1.5 {TEXTE};color:{BANDE_TEXTE_2}">{e(chapeau)}</p>'
-            f'<p style="margin:0;padding:14px 0;border-top:1px solid {BANDE_TRAIT};border-bottom:1px solid {BANDE_TRAIT};'
-            f'font:italic 21px/1.35 {TITRE};color:{BANDE_TEXTE}">{e(phrase)}</p>'
+            + (f'<p style="margin:0;padding:14px 0;border-top:1px solid {BANDE_TRAIT};border-bottom:1px solid {BANDE_TRAIT};'
+               f'font:italic 21px/1.35 {TITRE};color:{BANDE_TEXTE}">{e(phrase)}</p>' if phrase else "") +
             f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 0"><tr>'
             f'<td style="background:{BANDE_TEXTE};border-radius:12px"><a href="{e(adresse)}carte/" style="display:inline-block;'
             f'padding:12px 22px;font:600 17px {TEXTE};color:{VERT};text-decoration:none">Voir la carte</a></td></tr></table>'
@@ -447,12 +468,31 @@ def _pied(h: list[str], t: list[str], sosies: dict[str, str], especes: dict, des
              f'<p style="margin:0;font:bold 14px/1.5 {TEXTE};color:{ENCRE}">{e(avert)}</p></td></tr></table></td></tr>')
     h.append(f'<tr><td bgcolor="{VERT}" style="background:{VERT};padding:20px 24px;font:12px/1.6 {TEXTE};color:#dfe9e1">'
              f'{e(pied)}<br>Vous recevez cet e-mail parce que vous vous êtes inscrit sur '
-             f'<a href="{e(adresse)}" style="color:#ffffff">champimeteo.fr</a>. Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée.')
-    t += [avert, "", pied, "Votre adresse ne sert qu’à cette lettre, jamais vendue ni prêtée."]
+             f'<a href="{e(adresse)}" style="color:#ffffff">champimeteo.fr</a>. Votre adresse ne sert qu’à la lettre et aux alertes, jamais vendue ni prêtée.')
+    t += [avert, "", pied, "Votre adresse ne sert qu’à la lettre et aux alertes, jamais vendue ni prêtée."]
     if desinscription:
         h.append(f' <a href="{e(desinscription)}" style="color:#ffffff">Se désinscrire</a>.')
         t.append(f"Se désinscrire : {desinscription}")
     h.append("</td></tr></table></td></tr></table></body></html>")
+
+
+def _resume_week_end(blocs: list, deps: tuple[str, ...], especes: dict, noms_jours: list[str]) -> str:
+    """La phrase du haut de la lettre : l'espèce la mieux placée, et TOUS les départements où elle a ces
+    verdicts-là (pas seulement le premier), puis ce qui reste à surveiller."""
+    x, niveaux = max((ligne for _, lignes in blocs for ligne in lignes), key=lambda t: (max(t[1]), sum(t[1])))
+    memes = [d for d, lignes in blocs if (x, niveaux) in lignes]
+    nom, quand = especes.get(x, x), _verdicts(niveaux, noms_jours, x)
+    quoi = f"{nom} : {quand}" if _regle(x)["par_departement"] else f"{nom.lower()} {quand}"
+    autres = len(blocs) - len(memes)
+    if len(memes) == 1:
+        texte, suite = f"{memes[0]['nom']} : {quoi}", "de vos départements"
+    else:
+        tous = "vos " if len(memes) == len(deps) else ""
+        texte = f"{quoi} dans {tous}{len(memes)} {'départements' if tous else 'de vos départements'}"
+        texte, suite = texte[0].upper() + texte[1:], "département" + ("s" if autres > 1 else "")
+    if autres:
+        texte += f", et {autres} autre{'s' if autres > 1 else ''} {suite} à surveiller"
+    return texte + "."
 
 
 def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str, dict],
@@ -482,11 +522,8 @@ def composer(deps: tuple[str, ...], espece: str, carte: dict, resumes: dict[str,
     sujet = f"Votre champimétéo du week-end : {premieres} ({lieu})"
     date_samedi = date.fromisoformat(carte["jours"][rangs[0]]["date"])
     meilleur = max(max(n) for _, lignes in blocs for _, n in lignes)
-    d0, l0 = blocs[0]
     accroche = ("Ça pousse !" if meilleur >= 4 else "Ça frémit par endroits.")
-    chapeau = (f"{d0['nom']} : {especes.get(l0[0][0], l0[0][0]).lower()} {_verdicts(l0[0][1], noms_jours, l0[0][0])}"
-               + (f", et {len(blocs) - 1} autre{'s' if len(blocs) > 2 else ''} de vos départements à surveiller."
-                  if len(blocs) > 1 else "."))
+    chapeau = _resume_week_end(blocs, deps, especes, noms_jours)
     version = "".join(ch for ch in str(carte.get("genere_le", ""))[:16] if ch.isdigit())
 
     e = html.escape
@@ -1041,7 +1078,7 @@ def alerter(cle: str, liste: str, essai: bool, desinscription: str, expediteur: 
         garder()
 
     servis, echecs = distribuer(
-        groupes, lambda nouveau: composer_alerte(nouveau, carte, resumes, desinscription),
+        groupes, lambda nouveau, seuil: composer_alerte(nouveau, carte, resumes, desinscription, seuil=seuil),
         cle, expediteur, desinscription, retenir)
     print(f"Alertes : {servis} e-mail(s) envoyé(s), {len(contacts)} abonné(s) aux alertes"
           f"{f', {echecs} en échec : le départ suivant les reprendra' if echecs else ''}.")
@@ -1058,6 +1095,8 @@ def essayer_alerte(cle: str, liste: str, carte: dict, desinscription: str, exped
     if not nouveau:
         d, x = next(iter(resumes)), carte["especes"][0]["code"]
         nouveau, marque = ((f"{d}/{x}", 4),), "[Essai, verdict inventé] "
+        semaine = resumes[d].get(x) or [{}] * len(carte["jours"])
+        resumes[d] = dict(resumes[d], **{x: [dict(j, niveau=n) for j, n in zip(semaine, [4, 4, 4, 3, 3, 2, 2, 1])]})
     courriel = composer_alerte(nouveau, carte, resumes, desinscription)
     envoyer(cle, expediteur, dict(courriel, sujet=marque + courriel["sujet"]), [adresse_du_compte(cle)],
             desinscription)
